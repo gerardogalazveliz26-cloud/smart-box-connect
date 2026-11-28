@@ -1,8 +1,8 @@
 {
   "enabled": true,
-  "versionCode": 21,
-  "versionName": "2.4.4",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/nexumid-iptv-v2.4.4/nexumid-iptv-2.4.4.apk",
-  "sha256": "df0fe6d34ac8e7cbd1f0ec7b9923bfb5e58323e454518d9a28d735b06b31b44c",
-  "notes": "NexumID IPTV 2.4.4"
+  "versionCode": 22,
+  "versionName": "2.4.5",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/nexumid-iptv-v2.4.5/nexumid-iptv-2.4.5.apk",
+  "sha256": "285ceab85891417a4b7e1428f340a4665edd7141cb7c3b50e2a0a8fddd525ee4",
+  "notes": "NexumID IPTV 2.4.5"
 }
