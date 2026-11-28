@@ -16,7 +16,8 @@ export function LiveScreen(opts) {
   let col = 0, full = false, playing = null, playingList = [], prevChannel = null;
   let epgTimer = 0, osdTimer = 0, numTimer = 0, numBuf = "", catTimer = 0;
 
-  const hole = h("div", { class: "live-hole" });
+  // Fondo opaco alrededor de la vista previa: el video de AVPlay se ve solo donde la página es transparente.
+  const hole = h("div", { class: "live-bg" }, [h("div", { class: "lb-top" }), h("div", { class: "lb-bottom" }), h("div", { class: "lb-left" }), h("div", { class: "lb-right" })]);
   const clockEl = h("div", { class: "clock" }, clock(Date.now()));
   const title = h("div", { class: "live-title" }, "TV en vivo");
   const state = h("div", { class: "live-state" });
@@ -106,7 +107,9 @@ export function LiveScreen(opts) {
     chList.setItems(channels, Math.max(0, idx), empty);
   }
 
-  function play(ch, goFull) {
+  let openTimer = 0;
+  /** delay: al cambiar de canal rápido (▲▼ / CH±) solo se abre el último. */
+  function play(ch, goFull, delay) {
     if (!ch) return;
     if (playing && playing.id !== ch.id) prevChannel = playing;
     playing = ch;
@@ -116,25 +119,34 @@ export function LiveScreen(opts) {
     Store.lastChannel = { id: ch.id, cat: c ? c.id : "all" };
     Store.pushRecent(ch.id);
     chList.refresh();
-    state.textContent = "";
-    pl.open(api().liveUrl(ch.id, Store.liveFormat), {
-      live: true,
-      onState(s) {
-        state.textContent = s === "loading" ? "Conectando…" : s === "error" ? "Este canal no está disponible ahora" : "";
-        state.className = "live-state" + (s === "error" ? " err" : "");
-      },
-      onError() { state.textContent = "Este canal no está disponible ahora"; if (full) showOsd(); },
-    });
-    if (goFull) setFull(true); else if (!full) pl.setRect(PREVIEW.x, PREVIEW.y, PREVIEW.w, PREVIEW.h);
+    state.className = "live-state";
+    state.textContent = "Conectando…";
+    if (goFull) setFull(true);
     if (full) showOsd();
-    loadEpg(ch);
+    clearTimeout(openTimer);
+    const open = () => {
+      if (playing !== ch) return;
+      // primero la posición, después abrir: así el video nunca aparece en el lugar equivocado
+      if (full) pl.fullscreen(); else pl.setRect(PREVIEW.x, PREVIEW.y, PREVIEW.w, PREVIEW.h);
+      pl.open(api().liveUrl(ch.id, Store.liveFormat), {
+        live: true,
+        onState(s) {
+          state.textContent = s === "loading" ? "Conectando…" : s === "error" ? "Este canal no está disponible ahora" : "";
+          state.className = "live-state" + (s === "error" ? " err" : "");
+        },
+        onError() { state.textContent = "Este canal no está disponible ahora"; if (full) showOsd(); },
+      });
+    };
+    if (delay) { pl.stop(); openTimer = setTimeout(open, delay); } else open();
+    clearTimeout(epgTimer);
+    epgTimer = setTimeout(() => loadEpg(ch), delay ? delay + 200 : 0);
   }
 
   function zap(d) {
     if (!playing || !playingList.length) return;
     let i = playingList.findIndex((x) => x.id === playing.id);
     i = (i + d + playingList.length) % playingList.length;
-    play(playingList[i], false);
+    play(playingList[i], false, 450);
     const j = channels.findIndex((x) => x.id === playing.id);
     if (j >= 0) chList.go(j);
   }
@@ -262,7 +274,7 @@ export function LiveScreen(opts) {
       this._tick = setInterval(() => { clockEl.textContent = clock(Date.now()); }, 15000);
     },
     onHide() { clearInterval(this._tick); },
-    destroy() { clearTimeout(epgTimer); clearTimeout(osdTimer); clearTimeout(numTimer); pl.stop(); },
+    destroy() { clearTimeout(openTimer); clearTimeout(epgTimer); clearTimeout(osdTimer); clearTimeout(numTimer); pl.stop(); },
     onKey(k) {
       if (k >= 48 && k <= 57) { digit(k - 48); return true; }
       if (k === KEYS.CH_UP) { if (playing) zap(1); return true; }

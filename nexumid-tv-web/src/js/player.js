@@ -165,9 +165,9 @@ class Player {
   _applyRect() {
     const r = this.rect;
     if (this.av) {
-      // AVPlay usa la resolución de la app; se convierte desde el diseño de 1920x1080.
-      const sx = (window.innerWidth || W) / W, sy = (window.innerHeight || H) / H;
-      try { this.av.setDisplayRect(Math.round(r.x * sx), Math.round(r.y * sy), Math.round(r.w * sx), Math.round(r.h * sy)); } catch (e) { /* aún no abierto */ }
+      // AVPlay siempre usa coordenadas de 1920x1080, sea cual sea la resolución de la app
+      // (en televisores HD la app corre a 1280x720 y no hay que convertir).
+      try { this.av.setDisplayRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)); } catch (e) { /* aún no abierto */ }
     } else {
       const sx = (window.innerWidth || W) / W, sy = (window.innerHeight || H) / H;
       const s = this.video.style;

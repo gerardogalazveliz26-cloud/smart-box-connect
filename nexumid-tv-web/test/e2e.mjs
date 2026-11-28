@@ -18,7 +18,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 const errors = [];
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+// VIEWPORT=1280x720 simula un televisor HD (la app corre a 1280x720)
+const vp = (process.env.VIEWPORT || "1920x1080").split("x").map(Number);
+const page = await browser.newPage({ viewport: { width: vp[0], height: vp[1] } });
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/webapis\.js|favicon|404/.test(m.text())) errors.push("console: " + m.text()); });
 
@@ -178,6 +180,8 @@ if (AVPLAY) {
   check(log.some((x) => /open http.*\/live\/demo\/1234\/\d+\.ts/.test(x)), "AVPlay abre la URL .ts del canal");
   check(log.some((x) => x.startsWith("seekTo")), "AVPlay recibe saltos");
   check(log.indexOf("prepareAsync") > log.indexOf("setListener"), "orden open → setListener → prepareAsync");
+  check(log.indexOf("rect 1130,150,740,416") >= 0 && log.indexOf("rect 1130,150,740,416") < log.indexOf("prepareAsync"), "vista previa en coordenadas 1920x1080 antes de preparar");
+  check(log.indexOf("rect 0,0,1920,1080") >= 0, "pantalla completa en 1920x1080");
 }
 
 // Baja desde el panel: al reiniciar la app vuelve a la pantalla de activación
