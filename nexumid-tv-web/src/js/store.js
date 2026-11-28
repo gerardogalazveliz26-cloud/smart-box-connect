@@ -79,6 +79,8 @@ export const Store = {
   set pin(v) { set("pin", v); },
   get userAgent() { return get("ua", "") || DEFAULT_UA; },
   set userAgent(v) { set("ua", v); },
+  get livePreview() { return get("live_preview", true); },
+  set livePreview(v) { set("live_preview", v); },
   get aspect() { return get("aspect", 0); },
   set aspect(v) { set("aspect", v); },
   get cfg() { return get("cfg", {}); },

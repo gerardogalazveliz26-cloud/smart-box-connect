@@ -35,7 +35,7 @@ class Player {
       v.addEventListener("waiting", () => this._state("loading"));
       v.addEventListener("ended", () => this._ended());
       v.addEventListener("error", () => this._error("No se pudo reproducir"));
-      v.addEventListener("timeupdate", () => this.opts.onTime && this.opts.onTime(v.currentTime * 1000));
+      v.addEventListener("timeupdate", () => this._tick(v.currentTime * 1000));
     } else {
       const o = document.createElement("object");
       o.id = "avplayer";
@@ -62,6 +62,10 @@ class Player {
   _start() {
     const token = ++this.token;
     this._state("loading");
+    this.lastT = -1;
+    this.lastMove = Date.now();
+    this.progress = 0; // cuántas veces avanzó el tiempo (para saber si el vigilante puede confiar en él)
+    this._watch();
     const url = this.url;
     if (!this.av) {
       const v = this.video;
@@ -80,21 +84,37 @@ class Player {
       av.open(url);
       av.setListener({
         onbufferingstart: () => { if (token === this.token) this._state("loading"); },
-        onbufferingcomplete: () => { if (token === this.token && this.state === "loading") this._state("playing"); },
-        oncurrentplaytime: (t) => { if (token === this.token && this.opts.onTime) this.opts.onTime(t); },
+        onbufferingcomplete: () => {
+          if (token !== this.token) return;
+          this._applyRect();
+          if (this.state === "loading") this._state("playing");
+        },
+        oncurrentplaytime: (t) => { if (token === this.token) this._tick(t); },
         onstreamcompleted: () => { if (token === this.token) this._ended(); },
         onerror: (e) => { if (token === this.token) this._error(String(e)); },
         onevent: () => {},
         onsubtitlechange: (dur, text) => { if (token === this.token && this.opts.onSubtitle) this.opts.onSubtitle(text, dur); },
       });
       try { av.setStreamingProperty("USER_AGENT", Store.userAgent); } catch (e) { /* no soportado */ }
-      if (this.opts.live) { try { av.setTimeoutForBuffering(15); } catch (e) { /* nada */ } }
+      if (this.opts.live) {
+        try { av.setTimeoutForBuffering(15); } catch (e) { /* nada */ }
+        // un poco más de colchón en TV en vivo: menos congelamientos cuando el servidor se atrasa
+        try { av.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 5); } catch (e) { /* nada */ }
+        try { av.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", 10); } catch (e) { /* nada */ }
+      }
       this._applyRect();
-      try { av.setDisplayMethod(ASPECTS[Store.aspect % ASPECTS.length].id); } catch (e) { /* nada */ }
       av.prepareAsync(() => {
         if (token !== this.token) return;
+        // algunos modelos ignoran la posición si se fija antes de preparar: se vuelve a aplicar aquí
+        this._applyRect();
         const go = () => {
-          try { av.play(); this._state("playing"); } catch (e) { this._error(e.message || "play"); }
+          if (token !== this.token) return;
+          try {
+            av.play();
+            this._state("playing");
+            this._applyRect();
+            setTimeout(() => { if (token === this.token) this._applyRect(); }, 800);
+          } catch (e) { this._error(e.message || "play"); }
         };
         if (this.opts.startAt && !this.opts.live) {
           try { av.seekTo(this.opts.startAt, go, go); return; } catch (e) { /* sin salto */ }
@@ -106,8 +126,37 @@ class Player {
     }
   }
 
+  _tick(t) {
+    if (t !== this.lastT) {
+      if (this.lastT >= 0 && t > this.lastT) this.progress++;
+      this.lastT = t;
+      this.lastMove = Date.now();
+    }
+    if (this.opts.onTime) this.opts.onTime(t);
+  }
+
+  /** Vigilante: si el video se congela o no termina de cargar, se reconecta solo. */
+  _watch() {
+    clearInterval(this.watchdog);
+    this.loadSince = Date.now();
+    this.watchdog = setInterval(() => {
+      if (!this.url || document.hidden) { this.lastMove = Date.now(); return; }
+      const now = Date.now();
+      if (this.state === "playing" && this.progress >= 2 && now - this.lastMove > 10000) this._stall();
+      else if (this.state === "loading" && now - this.loadSince > 25000) this._stall();
+    }, 2000);
+  }
+
+  _stall() {
+    if (this.opts.live) { this._error("congelado"); return; }
+    // película o episodio: se vuelve a abrir donde iba
+    if (this.lastT > 0) this.opts.startAt = this.lastT;
+    this._error("congelado");
+  }
+
   _state(s) {
     if (s === "playing") this.retries = 0;
+    if (s === "loading" && this.state !== "loading") this.loadSince = Date.now();
     this.state = s;
     if (this.opts.onState) this.opts.onState(s);
   }
@@ -119,8 +168,8 @@ class Player {
   }
 
   _error(msg) {
-    // TV en vivo: reconexión automática
-    if (this.opts.live && this.retries < 6 && this.url) {
+    // TV en vivo (y películas congeladas): reconexión automática
+    if (this.url && ((this.opts.live && this.retries < 6) || (msg === "congelado" && this.retries < 3))) {
       this.retries++;
       this._state("loading");
       clearTimeout(this.timer);
@@ -129,7 +178,7 @@ class Player {
         if (this.url !== url) return;
         this._close();
         this._start();
-      }, 1500 * this.retries);
+      }, msg === "congelado" ? 300 : 1500 * this.retries);
       return;
     }
     this._state("error");
@@ -148,6 +197,7 @@ class Player {
   stop() {
     this.token++;
     clearTimeout(this.timer);
+    clearInterval(this.watchdog);
     if (this.url) this._close();
     this.url = null;
     this.state = "idle";
@@ -167,7 +217,10 @@ class Player {
     if (this.av) {
       // AVPlay siempre usa coordenadas de 1920x1080, sea cual sea la resolución de la app
       // (en televisores HD la app corre a 1280x720 y no hay que convertir).
-      try { this.av.setDisplayRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)); } catch (e) { /* aún no abierto */ }
+      try {
+        this.av.setDisplayRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h));
+        this.av.setDisplayMethod(ASPECTS[Store.aspect % ASPECTS.length].id);
+      } catch (e) { /* aún no abierto */ }
     } else {
       const sx = (window.innerWidth || W) / W, sy = (window.innerHeight || H) / H;
       const s = this.video.style;

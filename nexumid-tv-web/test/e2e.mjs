@@ -40,7 +40,7 @@ await page.addInitScript(([code, avplay]) => {
         setStreamingProperty(k) { window.__av.push("prop " + k); },
         setTimeoutForBuffering() {},
         prepareAsync(ok) { window.__av.push("prepareAsync"); state = "READY"; setTimeout(() => { listener.onbufferingstart && listener.onbufferingstart(); listener.onbufferingcomplete && listener.onbufferingcomplete(); ok(); }, 200); },
-        play() { window.__av.push("play"); state = "PLAYING"; clearInterval(timer); timer = setInterval(() => { t += 500; listener.oncurrentplaytime && listener.oncurrentplaytime(t); }, 500); },
+        play() { window.__av.push("play"); state = "PLAYING"; clearInterval(timer); timer = setInterval(() => { if (!window.__freeze) t += 500; listener.oncurrentplaytime && listener.oncurrentplaytime(t); }, 500); },
         pause() { window.__av.push("pause"); state = "PAUSED"; clearInterval(timer); },
         stop() { window.__av.push("stop"); clearInterval(timer); state = "IDLE"; },
         close() { window.__av.push("close"); state = "NONE"; },
@@ -82,6 +82,19 @@ check(!(await page.locator(".cats").innerText()).includes("XXX"), "control paren
 await key("Enter");
 await page.waitForTimeout(1500);
 await shot("tv-en-vivo");
+if (AVPLAY) {
+  const log = await page.evaluate(() => window.__av);
+  const p = log.lastIndexOf("play");
+  check(p >= 0 && log.indexOf("rect 1130,150,740,416", p) > p, "la posición de la vista previa se vuelve a aplicar después de play");
+  // canal congelado: el vigilante debe reconectar solo
+  const opens = log.filter((x) => x.startsWith("open")).length;
+  await page.evaluate(() => { window.__freeze = true; });
+  await page.waitForTimeout(15000);
+  await page.evaluate(() => { window.__freeze = false; });
+  const opens2 = (await page.evaluate(() => window.__av)).filter((x) => x.startsWith("open")).length;
+  check(opens2 > opens, "canal congelado se reconecta solo");
+  await page.waitForTimeout(1500);
+}
 await key("Enter");
 await page.waitForTimeout(1000);
 check(await page.locator(".live.full").count() === 1, "segundo OK abre pantalla completa");

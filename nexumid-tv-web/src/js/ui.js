@@ -240,7 +240,7 @@ export class VList {
       if (!item) { c.style.display = "none"; c._i = -1; continue; }
       c.style.display = "";
       const foc = i === this.index;
-      c.className = "vcell" + (foc ? " sel" : "") + (foc && this.active ? " focused" : "");
+      c.className = "vcell" + (foc ? " sel" : "") + (foc && this.active ? " focused" : "") + (this.o.cellClass ? this.o.cellClass(item) : "");
       if (c._i !== i || c._item !== item || c._dirty) {
         c._i = i; c._item = item; c._dirty = false;
         c.innerHTML = "";
@@ -267,7 +267,11 @@ export class VList {
   go(i) {
     this.index = Math.max(0, Math.min(i, this.items.length - 1));
     this._ensure();
-    this.render();
+    // con la tecla apretada llegan muchos movimientos seguidos: se dibuja una sola vez por cuadro
+    if (!this._raf) {
+      const raf = window.requestAnimationFrame || ((f) => setTimeout(f, 16));
+      this._raf = raf(() => { this._raf = 0; this.render(); });
+    }
     if (this.o.onFocus) this.o.onFocus(this.items[this.index], this.index);
   }
 

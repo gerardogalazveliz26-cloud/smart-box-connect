@@ -1,6 +1,6 @@
 {
   "name": "nexumid-tv-web",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "NexumID IPTV para Samsung Tizen",
   "directories": {
     "test": "test"

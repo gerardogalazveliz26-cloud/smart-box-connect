@@ -40,12 +40,12 @@ export function LiveScreen(opts) {
       el.appendChild(img(ch.icon, "ch-logo"));
       el.appendChild(h("div", { class: "ch-name" }, ch.name));
       if (Store.isFav("live", ch.id)) el.appendChild(h("div", { class: "ch-fav" }, "★"));
-      if (playing && playing.id === ch.id) el.classList.add("playing");
     },
     onFocus(ch) { clearTimeout(epgTimer); epgTimer = setTimeout(() => loadEpg(ch), 500); },
+    cellClass(ch) { return playing && playing.id === ch.id ? " playing" : ""; },
   });
 
-  const hint = h("div", { class: "hint" }, "OK: ver  ·  OK dos veces: pantalla completa  ·  Rojo: favorito  ·  Números: ir al canal");
+  const hint = h("div", { class: "hint" }, Store.livePreview ? "OK: ver  ·  OK dos veces: pantalla completa  ·  Rojo: favorito  ·  Números: ir al canal" : "OK: ver en pantalla completa  ·  Rojo: favorito  ·  Números: ir al canal");
   const el = h("div", { class: "screen live" }, [
     hole,
     h("div", { class: "topbar" }, [title, h("div", { class: "spacer" }), clockEl]),
@@ -81,7 +81,7 @@ export function LiveScreen(opts) {
       if (lastCh && !opts.cat) {
         const idx = channels.findIndex((c) => c.id === lastCh.id);
         if (idx >= 0) chList.go(idx);
-        play(lastCh, false);
+        if (Store.livePreview) play(lastCh, false);
       }
       setCol(channels.length ? 1 : 0);
     } catch (e) {
@@ -108,6 +108,10 @@ export function LiveScreen(opts) {
   }
 
   let openTimer = 0;
+  /** Marca el canal que suena sin volver a dibujar la lista (más liviano en televisores lentos). */
+  function markPlaying() {
+    chList.render(); // solo cambia clases: las celdas visibles no se vuelven a crear
+  }
   /** delay: al cambiar de canal rápido (▲▼ / CH±) solo se abre el último. */
   function play(ch, goFull, delay) {
     if (!ch) return;
@@ -118,7 +122,7 @@ export function LiveScreen(opts) {
     const c = catList.current;
     Store.lastChannel = { id: ch.id, cat: c ? c.id : "all" };
     Store.pushRecent(ch.id);
-    chList.refresh();
+    markPlaying();
     state.className = "live-state";
     state.textContent = "Conectando…";
     if (goFull) setFull(true);
@@ -155,7 +159,8 @@ export function LiveScreen(opts) {
     full = f;
     el.classList.toggle("full", f);
     if (f) { pl.fullscreen(); showOsd(); } else {
-      pl.setRect(PREVIEW.x, PREVIEW.y, PREVIEW.w, PREVIEW.h);
+      if (!Store.livePreview) { clearTimeout(openTimer); pl.stop(); state.textContent = ""; }
+      else pl.setRect(PREVIEW.x, PREVIEW.y, PREVIEW.w, PREVIEW.h);
       osd.style.display = "none";
       const j = playing ? channels.findIndex((x) => x.id === playing.id) : -1;
       if (j >= 0) chList.go(j);
@@ -304,7 +309,8 @@ export function LiveScreen(opts) {
       if (k === KEYS.ENTER) {
         const ch = chList.current;
         if (!ch) return true;
-        if (playing && playing.id === ch.id && pl.url) setFull(true); else play(ch, false);
+        if (!Store.livePreview) play(ch, true);
+        else if (playing && playing.id === ch.id && pl.url) setFull(true); else play(ch, false);
         return true;
       }
       if (k === KEYS.RIGHT) { if (playing) setFull(true); return true; }

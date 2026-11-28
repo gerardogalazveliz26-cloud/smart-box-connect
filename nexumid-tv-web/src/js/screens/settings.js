@@ -40,6 +40,11 @@ export function SettingsScreen(opts) {
     list.appendChild(row("Formato de TV en vivo", Store.liveFormat === "m3u8" ? "HLS (.m3u8)" : "MPEG-TS (.ts)", () => {
       choose("Formato de TV en vivo", ["MPEG-TS (.ts) — recomendado", "HLS (.m3u8)"], Store.liveFormat === "m3u8" ? 1 : 0, (i) => { Store.liveFormat = i === 1 ? "m3u8" : "ts"; draw(idx()); });
     }));
+    list.appendChild(row("Vista previa en TV en vivo", Store.livePreview ? "Activada" : "Desactivada (OK abre en pantalla completa)", () => {
+      Store.livePreview = !Store.livePreview;
+      toast(Store.livePreview ? "Vista previa activada" : "OK abrirá los canales en pantalla completa");
+      draw(idx());
+    }));
     list.appendChild(row("Formato de imagen", ["Original", "Pantalla completa", "Ajustar"][Store.aspect % 3], () => { toast(player().cycleAspect()); draw(idx()); }));
     list.appendChild(row("User-Agent", Store.userAgent === DEFAULT_UA ? "Predeterminado" : Store.userAgent, () => {
       askText("User-Agent (vacío = predeterminado)", Store.userAgent === DEFAULT_UA ? "" : Store.userAgent, (v) => { Store.userAgent = v.trim(); draw(idx()); });
