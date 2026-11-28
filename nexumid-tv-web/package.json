@@ -1,0 +1,22 @@
+{
+  "name": "nexumid-tv-web",
+  "version": "1.0.0",
+  "description": "NexumID IPTV para Samsung Tizen",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/crypto.test.mjs"
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  },
+  "private": true,
+  "type": "module"
+}
