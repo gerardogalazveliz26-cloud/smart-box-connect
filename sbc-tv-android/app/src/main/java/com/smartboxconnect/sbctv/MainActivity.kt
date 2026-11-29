@@ -160,9 +160,7 @@ class MainActivity : AppCompatActivity() {
     private val reintentar = Runnable { sonando?.let { estado(getString(R.string.reconectando)); reproducir(it, true) } }
     private val vigilarCarga = Runnable {
         if (player.playbackState == Player.STATE_BUFFERING) {
-            // Un +18 que no arranca en 20 s se oculta; los demás canales se reintentan.
-            val c = sonando
-            if (c != null && esAdulto(c) && senalVigente(c.url) != true) ocultarSinSenal(c) else reintentar.run()
+            reintentar.run()
         }
     }
     private val irAMarcado = Runnable { confirmarMarcado() }
@@ -189,8 +187,8 @@ class MainActivity : AppCompatActivity() {
         return if (System.currentTimeMillis() - cuando < 24 * 3_600_000L) ok else null
     }
 
-    /** Canales +18 visibles: todos menos los que fallaron en las últimas 24 h. */
-    private fun adultosConSenal() = canales.filter { esAdulto(it) && senalVigente(it.url) != false }
+    /** Canales +18: se muestran todos (su disponibilidad depende del servidor; se avisa al entrar). */
+    private fun adultosConSenal() = canales.filter { esAdulto(it) }
 
     private fun marcarSenal(c: Canal, ok: Boolean) {
         if (!esAdulto(c) || senal[c.url]?.first == ok && senalVigente(c.url) != null) return
@@ -198,21 +196,6 @@ class MainActivity : AppCompatActivity() {
         prefs.senal = senal
     }
 
-    /** Un canal +18 no dio señal: se quita de la lista y se pasa al siguiente que funcione. */
-    private fun ocultarSinSenal(c: Canal): Boolean {
-        if (!esAdulto(c)) return false
-        val antes = adultosConSenal()
-        val pos = antes.indexOf(c)
-        marcarSenal(c, false)
-        Toast.makeText(this, getString(R.string.adultos_oculto, c.nombre), Toast.LENGTH_SHORT).show()
-        if (categorias.getOrNull(catActual) == ADULTOS) mostrarCategoria(enfocar = false)
-        val siguientes = adultosConSenal()
-        if (siguientes.isEmpty() || pos < 0) return true
-        val sig = siguientes[pos.coerceAtMost(siguientes.size - 1)]
-        reproducir(sig)
-        visibles.indexOf(sig).takeIf { it >= 0 }?.let { if (!completa) enfocar(it) else foco = it }
-        return true
-    }
     private var decodificadorVideo = ""
     private val revisarPanel = object : Runnable {
         override fun run() {
@@ -593,7 +576,6 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
                 pbCargando.visibility = View.GONE
-                if (c != null && ocultarSinSenal(c)) return
                 marcaAgua.visibility = View.VISIBLE
                 estado(getString(R.string.sin_senal))
                 programarReintento()
@@ -889,7 +871,7 @@ class MainActivity : AppCompatActivity() {
         tvVacio.text = when {
             q.isNotEmpty() -> getString(R.string.sin_resultados, busqueda.trim())
             cat == FAVORITOS -> getString(R.string.sin_favoritos)
-            cat == ADULTOS -> getString(R.string.adultos_sin_senal)
+            cat == ADULTOS -> getString(R.string.sin_adultos)
             else -> getString(R.string.sin_canales)
         }
         mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS || cat == ADULTOS))
@@ -921,7 +903,7 @@ class MainActivity : AppCompatActivity() {
         if (categorias.isEmpty()) return
         val destino = categorias[(i + categorias.size) % categorias.size]
         if (destino == ADULTOS && !adultosDesbloqueado) {
-            pedirClaveAdultos { adultosDesbloqueado = true; cambiarCategoria(i) }
+            pedirClaveAdultos { adultosDesbloqueado = true; cambiarCategoria(i); avisoAdultos() }
             return
         }
         if (destino != ADULTOS) adultosDesbloqueado = false
@@ -1035,6 +1017,18 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         cambiarCategoria(i)
         if (adultosDesbloqueado && visibles.isNotEmpty()) enfocar(0)
+    }
+
+    /** Aviso al entrar a +18: la señal depende del servidor y la app es gratuita. */
+    private fun avisoAdultos() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.aviso_adultos_titulo)
+            .setMessage(R.string.aviso_adultos)
+            .setPositiveButton(R.string.entendido, null)
+            .setNeutralButton(R.string.apoyar_donacion) { _, _ ->
+                Redes.todas.lastOrNull()?.let { abrirEnlace(it.url) }
+            }
+            .show()
     }
 
     @SuppressLint("InflateParams")

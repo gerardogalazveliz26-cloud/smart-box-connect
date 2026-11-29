@@ -112,4 +112,8 @@
     <string name="adultos_no_favoritos">Los canales +18 no se agregan a favoritos.</string>
     <string name="adultos_sin_senal">No quedan canales +18 con señal. Los que fallaron se vuelven a mostrar en 24 horas.</string>
     <string name="adultos_oculto">%1$s no da señal: se ocultó y pasamos al siguiente.</string>
+    <string name="aviso_adultos_titulo">Aviso importante</string>
+    <string name="aviso_adultos">La disponibilidad de todos los canales está sujeta a la disponibilidad del servidor, por lo que puede que muchos canales estén sin señal. Sin embargo, hay varios que sí funcionan.\n\nRecuerda que SBC TV es una app gratis y el costo de desarrollo lo asume su creador. ¡Gracias por tu apoyo!</string>
+    <string name="entendido">Entendido</string>
+    <string name="apoyar_donacion">Apoyar con una donación</string>
 </resources>
