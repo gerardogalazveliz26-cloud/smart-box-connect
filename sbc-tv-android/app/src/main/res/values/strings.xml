@@ -110,7 +110,6 @@
     <string name="clave_incorrecta">Clave incorrecta</string>
     <string name="sin_adultos">No hay canales para adultos en la lista.</string>
     <string name="adultos_no_favoritos">Los canales +18 no se agregan a favoritos.</string>
-    <string name="adultos_verificando">Adultos · verificando %1$d/%2$d</string>
-    <string name="adultos_verificando_largo">Revisando qué canales dan señal… (%1$d de %2$d)\n\nSolo se mostrarán los que funcionan.</string>
-    <string name="adultos_sin_senal">Ningún canal +18 dio señal en la última revisión. Se vuelven a probar en unas horas.</string>
+    <string name="adultos_sin_senal">No quedan canales +18 con señal. Los que fallaron se vuelven a mostrar en 24 horas.</string>
+    <string name="adultos_oculto">%1$s no da señal: se ocultó y pasamos al siguiente.</string>
 </resources>
