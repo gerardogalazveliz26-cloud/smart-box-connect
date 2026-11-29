@@ -5,6 +5,15 @@
     android:layout_height="match_parent"
     android:background="@drawable/fondo_app">
 
+    <!-- Fondo con trazos de luz (en gama baja se oculta y queda el degradado) -->
+    <ImageView
+        android:id="@+id/fondoImagen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:src="@drawable/fondo_premium" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -24,45 +33,62 @@
                 android:background="@drawable/fondo_barra"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="8dp">
+                android:paddingStart="16dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="10dp">
 
                 <ImageView
                     android:id="@+id/logoBarra"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="58dp"
+                    android:layout_height="58dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/logo" />
+                    android:src="@drawable/icono_sbctv" />
 
                 <LinearLayout
                     android:id="@+id/marcaTexto"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:orientation="vertical">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <TextView
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginEnd="14dp"
+                        android:background="@drawable/divisor" />
+
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-black"
-                        android:letterSpacing="0.04"
-                        android:text="@string/marca"
-                        android:textColor="@color/texto"
-                        android:textSize="19sp" />
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/fuente"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:letterSpacing="0.08"
-                        android:maxWidth="160dp"
-                        android:singleLine="true"
-                        android:textAllCaps="true"
-                        android:textColor="@color/acento2"
-                        android:textSize="10sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-black"
+                            android:includeFontPadding="false"
+                            android:shadowColor="#801EA0FF"
+                            android:shadowRadius="10"
+                            android:text="@string/marca"
+                            android:textColor="@color/texto"
+                            android:textSize="25sp" />
+
+                        <TextView
+                            android:id="@+id/fuente"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.22"
+                            android:maxWidth="170dp"
+                            android:singleLine="true"
+                            android:textAllCaps="true"
+                            android:textColor="#C8D4E6"
+                            android:textSize="10sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -70,7 +96,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="18dp"
-                    android:layout_marginEnd="12dp"
+                    android:layout_marginEnd="10dp"
                     android:layout_weight="1"
                     android:clipToPadding="false"
                     android:paddingTop="3dp"
@@ -79,27 +105,37 @@
                 <TextView
                     android:id="@+id/btnFavoritos"
                     style="@style/BotonBarra"
-                    android:text="@string/favoritos" />
+                    android:drawableStart="@drawable/ic_estrella"
+                    android:text="@string/favoritos_boton" />
 
                 <TextView
                     android:id="@+id/btnBuscar"
                     style="@style/BotonBarra"
+                    android:drawableStart="@drawable/ic_buscar"
                     android:text="@string/buscar" />
 
                 <TextView
                     android:id="@+id/btnListas"
                     style="@style/BotonBarra"
                     android:layout_marginEnd="0dp"
+                    android:drawableStart="@drawable/ic_lista"
                     android:text="@string/listas" />
+
+                <View
+                    android:id="@+id/divisorReloj"
+                    android:layout_width="1dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="16dp"
+                    android:background="@drawable/divisor" />
 
                 <TextView
                     android:id="@+id/reloj"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp"
-                    android:fontFamily="sans-serif-light"
+                    android:fontFamily="sans-serif-black"
                     android:textColor="@color/texto"
-                    android:textSize="20sp" />
+                    android:textSize="26sp" />
             </LinearLayout>
 
             <!-- En celular vertical las categorías bajan a esta segunda fila. -->
@@ -132,7 +168,11 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="0.34"
-                android:background="@drawable/fondo_lista">
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/fondo_lista"
+                android:padding="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -218,7 +258,7 @@
                 android:layout_weight="0.66"
                 android:background="@drawable/marco_video"
                 android:focusable="false"
-                android:padding="2dp">
+                android:padding="10dp">
 
                 <androidx.media3.ui.PlayerView
                     android:id="@+id/video"
@@ -297,7 +337,7 @@
                     android:alpha="0.18"
                     android:visibility="gone"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/logo" />
+                    android:src="@drawable/icono_sbctv" />
 
                 <TextView
                     android:id="@+id/estado"
@@ -420,6 +460,27 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- destellos azules del marco -->
+                <View
+                    android:id="@+id/luzArriba"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_gravity="top"
+                    android:layout_marginStart="60dp"
+                    android:layout_marginTop="-9dp"
+                    android:layout_marginEnd="60dp"
+                    android:background="@drawable/linea_luz" />
+
+                <View
+                    android:id="@+id/luzAbajo"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_gravity="bottom"
+                    android:layout_marginStart="60dp"
+                    android:layout_marginEnd="60dp"
+                    android:layout_marginBottom="-9dp"
+                    android:background="@drawable/linea_luz" />
+
                 <TextView
                     android:id="@+id/marcado"
                     android:layout_width="wrap_content"
@@ -439,56 +500,50 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- ===== Pantalla de inicio ===== -->
-    <LinearLayout
+    <!-- ===== Pantalla de inicio: arte de la mascota con el logo ===== -->
+    <FrameLayout
         android:id="@+id/splash"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/fondo_splash"
         android:clickable="true"
-        android:focusable="false"
-        android:gravity="center"
-        android:orientation="horizontal"
-        android:padding="24dp">
+        android:focusable="false">
+
+        <ImageView
+            android:id="@+id/splashFondo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:src="@drawable/fondo_premium"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/splashArte"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <!-- degradado inferior para leer el estado -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/sombra_inferior" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="34dp"
             android:gravity="center_horizontal"
             android:orientation="vertical">
 
-            <ImageView
-                android:id="@+id/splashLogo"
-                android:layout_width="190dp"
-                android:layout_height="190dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/logo" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:fontFamily="sans-serif-black"
-                android:letterSpacing="0.06"
-                android:text="@string/marca"
-                android:textColor="@color/texto"
-                android:textSize="26sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:letterSpacing="0.14"
-                android:text="@string/lema"
-                android:textAllCaps="true"
-                android:textColor="@color/tenue"
-                android:textSize="10sp" />
-
             <ProgressBar
                 style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="200dp"
+                android:layout_width="240dp"
                 android:layout_height="4dp"
-                android:layout_marginTop="18dp"
                 android:indeterminate="true"
                 android:indeterminateTint="@color/acento2"
                 android:progressBackgroundTint="@color/panel2" />
@@ -497,32 +552,14 @@
                 android:id="@+id/splashEstado"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:letterSpacing="0.12"
+                android:layout_marginTop="12dp"
+                android:letterSpacing="0.16"
+                android:shadowColor="#000000"
+                android:shadowRadius="6"
                 android:text="@string/preparando"
                 android:textAllCaps="true"
-                android:textColor="@color/acento2"
-                android:textSize="11sp" />
+                android:textColor="@color/texto"
+                android:textSize="12sp" />
         </LinearLayout>
-
-        <FrameLayout
-            android:id="@+id/splashMascotaCaja"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="28dp">
-
-            <View
-                android:layout_width="280dp"
-                android:layout_height="280dp"
-                android:layout_gravity="center"
-                android:background="@drawable/halo" />
-
-            <ImageView
-                android:id="@+id/splashMascota"
-                android:layout_width="210dp"
-                android:layout_height="315dp"
-                android:importantForAccessibility="no"
-                android:scaleType="fitCenter" />
-        </FrameLayout>
-    </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

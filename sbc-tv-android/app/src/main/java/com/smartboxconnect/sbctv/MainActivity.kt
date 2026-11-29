@@ -193,6 +193,8 @@ class MainActivity : AppCompatActivity() {
         pbCargando = findViewById(R.id.cargando)
         ivInfoLogo = findViewById(R.id.infoLogo)
         tvInfoCategoria = findViewById(R.id.infoCategoria)
+        // Gama baja: sin la imagen de fondo (queda el degradado) para ahorrar memoria.
+        if (gamaBaja) findViewById<View>(R.id.fondoImagen).visibility = View.GONE
         prepararSplash()
 
         adCanales = CanalesAdapter(
@@ -759,28 +761,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun prepararSplash() {
         splashDesde = System.currentTimeMillis()
-        // En celular vertical, logo arriba y mascota abajo.
-        (splash as LinearLayout).orientation = if (esVertical()) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        // La mascota se decodifica al tamaño de la vista (poca memoria en equipos de gama baja).
-        findViewById<ImageView>(R.id.splashMascota).load(R.drawable.mascota) { crossfade(false) }
+        // Las imágenes se decodifican al tamaño de la vista (poca memoria en equipos de gama baja).
         findViewById<ImageView>(R.id.vacioMascota).load(R.drawable.mascota) { crossfade(false) }
         findViewById<ImageView>(R.id.bienvenidaMascota).load(R.drawable.mascota) { crossfade(false) }
+        val arte = findViewById<ImageView>(R.id.splashArte)
         if (esVertical()) {
-            val dp = resources.displayMetrics.density
-            findViewById<View>(R.id.splashMascotaCaja).layoutParams =
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                    .apply { topMargin = (24 * dp).toInt() }
+            // Celular vertical: el arte completo (16:9) centrado sobre el fondo de luces.
+            arte.scaleType = ImageView.ScaleType.FIT_CENTER
+            if (!gamaBaja) findViewById<View>(R.id.splashFondo).visibility = View.VISIBLE
         }
+        arte.load(R.drawable.splash_arte) { crossfade(false) }
         if (!gamaBaja) {
-            findViewById<View>(R.id.splashLogo).apply {
-                scaleX = 0.85f; scaleY = 0.85f; alpha = 0f
-                animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(600).start()
-            }
-            // La mascota entra desde abajo.
-            findViewById<View>(R.id.splashMascotaCaja).apply {
-                translationY = 60 * resources.displayMetrics.density; alpha = 0f
-                animate().translationY(0f).alpha(1f).setStartDelay(250).setDuration(650).start()
-            }
+            arte.alpha = 0f; arte.scaleX = 1.06f; arte.scaleY = 1.06f
+            arte.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).start()
         }
         // Por si la carga tarda demasiado, la pantalla de inicio no se queda para siempre.
         handler.postDelayed({ ocultarSplash() }, 15_000)
@@ -809,7 +802,7 @@ class MainActivity : AppCompatActivity() {
         tvInfoNum.text = c.numero.toString()
         tvInfoNombre.text = if (c.url in favUrls) "★ ${c.nombre}" else c.nombre
         tvInfoCategoria.text = c.categoria
-        if (c.logo.isNotBlank()) ivInfoLogo.load(c.logo) { size(192, 128) } else ivInfoLogo.setImageResource(R.drawable.logo)
+        if (c.logo.isNotBlank()) ivInfoLogo.load(c.logo) { size(192, 128) } else ivInfoLogo.setImageResource(R.drawable.icono_sbctv)
         info.visibility = View.VISIBLE
         handler.removeCallbacks(ocultarInfo)
         handler.postDelayed(ocultarInfo, 4_000)
@@ -839,7 +832,6 @@ class MainActivity : AppCompatActivity() {
     private fun aplicarDisposicion() {
         val vertical = esVertical()
         val dp = resources.displayMetrics.density
-        val margen = if (completa || vertical) 0 else (16 * dp).toInt()
 
         barra.visibility = if (completa) View.GONE else View.VISIBLE
         acomodarBarra(vertical)
@@ -848,7 +840,13 @@ class MainActivity : AppCompatActivity() {
             ((if (vertical) 84 else 150) * dp).toInt(), ((if (vertical) 126 else 225) * dp).toInt(),
         )
         listaWrap.visibility = if (completa) View.GONE else View.VISIBLE
-        pantalla.setBackgroundResource(if (completa || vertical) R.color.negro else R.drawable.marco_video)
+        // Marco plateado con luces solo en TV/horizontal; en pantalla completa o vertical, video de borde a borde.
+        val conMarco = !completa && !vertical
+        pantalla.setBackgroundResource(if (conMarco) R.drawable.marco_video else R.color.negro)
+        val pad = if (conMarco) (10 * dp).toInt() else 0
+        pantalla.setPadding(pad, pad, pad, pad)
+        findViewById<View>(R.id.luzArriba).visibility = if (conMarco) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.luzAbajo).visibility = if (conMarco) View.VISIBLE else View.GONE
 
         // Solo se reordenan las vistas si cambia la orientación, para no recrear la superficie del video.
         val orden = if (vertical) listOf(pantalla, listaWrap) else listOf(listaWrap, pantalla)
@@ -861,12 +859,17 @@ class MainActivity : AppCompatActivity() {
             cuerpo.orientation = LinearLayout.VERTICAL
             val alto = if (completa) MP else resources.displayMetrics.widthPixels * 9 / 16
             pantalla.layoutParams = LinearLayout.LayoutParams(MP, alto)
-            listaWrap.layoutParams = LinearLayout.LayoutParams(MP, 0, 1f)
+            listaWrap.layoutParams = LinearLayout.LayoutParams(MP, 0, 1f).apply {
+                val m = (10 * dp).toInt(); setMargins(m, m, m, m)
+            }
         } else {
             cuerpo.orientation = LinearLayout.HORIZONTAL
-            listaWrap.layoutParams = LinearLayout.LayoutParams(0, MP, 0.34f)
-            pantalla.layoutParams = LinearLayout.LayoutParams(0, MP, if (completa) 1f else 0.66f).apply {
-                setMargins(margen, margen, margen, margen)
+            listaWrap.layoutParams = LinearLayout.LayoutParams(0, MP, 0.32f).apply {
+                setMargins((16 * dp).toInt(), (8 * dp).toInt(), 0, (16 * dp).toInt())
+            }
+            pantalla.layoutParams = LinearLayout.LayoutParams(0, MP, if (completa) 1f else 0.68f).apply {
+                if (completa) setMargins(0, 0, 0, 0)
+                else setMargins((18 * dp).toInt(), (8 * dp).toInt(), (18 * dp).toInt(), (16 * dp).toInt())
             }
         }
 
@@ -900,8 +903,9 @@ class MainActivity : AppCompatActivity() {
         // En vertical el logo ocupa el espacio libre (alineado a la izquierda) y empuja los botones a la derecha.
         logo.scaleType = if (vertical) ImageView.ScaleType.FIT_START else ImageView.ScaleType.FIT_CENTER
         logo.layoutParams = LinearLayout.LayoutParams(
-            if (vertical) 0 else (46 * dp).toInt(), (46 * dp).toInt(), if (vertical) 1f else 0f,
+            if (vertical) 0 else (58 * dp).toInt(), ((if (vertical) 48 else 58) * dp).toInt(), if (vertical) 1f else 0f,
         )
+        findViewById<View>(R.id.divisorReloj).visibility = if (vertical) View.GONE else View.VISIBLE
     }
 
     /* ---------------- Listas (fuentes) ---------------- */

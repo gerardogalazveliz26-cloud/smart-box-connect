@@ -65,7 +65,7 @@ class CapturasTest {
             root.findViewById<TextView>(R.id.infoNum).text = "2"
             root.findViewById<TextView>(R.id.infoNombre).text = "★ TV+"
             root.findViewById<TextView>(R.id.infoCategoria).text = "Chile"
-            root.findViewById<ImageView>(R.id.infoLogo).setImageResource(R.drawable.logo)
+            root.findViewById<ImageView>(R.id.infoLogo).setImageResource(R.drawable.icono_sbctv)
         }
     }
 
@@ -94,7 +94,7 @@ class CapturasTest {
     @Test
     fun inicio_tv() {
         paparazzi.snapshot(paparazzi.inflate<View>(R.layout.activity_main).also {
-            it.findViewById<ImageView>(R.id.splashMascota).setImageResource(R.drawable.mascota)
+            it.findViewById<ImageView>(R.id.splashArte).setImageResource(R.drawable.splash_arte)
         })
     }
 
@@ -138,8 +138,14 @@ class CapturasTest {
         val dp = root.resources.displayMetrics.density
         root.findViewById<ImageView>(R.id.logoBarra).apply {
             scaleType = ImageView.ScaleType.FIT_START
-            layoutParams = LinearLayout.LayoutParams(0, (46 * dp).toInt(), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f)
         }
+        root.findViewById<View>(R.id.divisorReloj).visibility = View.GONE
+        pantalla.setBackgroundColor(0xFF000000.toInt())
+        pantalla.setPadding(0, 0, 0, 0)
+        root.findViewById<View>(R.id.luzArriba).visibility = View.GONE
+        root.findViewById<View>(R.id.luzAbajo).visibility = View.GONE
+        (listaWrap.layoutParams as LinearLayout.LayoutParams).setMargins((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
         paparazzi.snapshot(root)
     }
 
@@ -147,8 +153,11 @@ class CapturasTest {
     fun inicio_celular() {
         paparazzi.unsafeUpdateConfig(deviceConfig = celular)
         val root = paparazzi.inflate<View>(R.layout.activity_main)
-        (root.findViewById<View>(R.id.splash) as LinearLayout).orientation = LinearLayout.VERTICAL
-        root.findViewById<ImageView>(R.id.splashMascota).setImageResource(R.drawable.mascota)
+        root.findViewById<View>(R.id.splashFondo).visibility = View.VISIBLE
+        root.findViewById<ImageView>(R.id.splashArte).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.splash_arte)
+        }
         paparazzi.snapshot(root)
     }
 }
