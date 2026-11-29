@@ -90,7 +90,7 @@ class CheckerViewModel : ViewModel() {
         trabajo?.cancel()
         pausado = false
         resultados.keys.retainAll(lista.map { it.url }.toSet())
-        val pendientes = lista.filter { it.url !in resultados }
+        val pendientes = lista.filter { !resultados.containsKey(it.url) }
         publicar {
             it.copy(
                 fase = Estado.Fase.REVISANDO, mensaje = "", total = lista.size, revisados = resultados.size,
