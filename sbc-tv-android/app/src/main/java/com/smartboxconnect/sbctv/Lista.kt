@@ -57,7 +57,7 @@ object Lista {
                         nombre = limpiarNombre(nombre?.takeIf { it.isNotBlank() } ?: info["tvg-name"] ?: "")
                             .ifBlank { "Canal ${crudos.size + 1}" },
                         categoria = info["group-title"]?.takeIf { it.isNotBlank() } ?: "General",
-                        logo = info["tvg-logo"].orEmpty(),
+                        logo = (info["tvg-logo"] ?: info["logo"] ?: info["tvg-logo-small"]).orEmpty().trim(),
                         url = l,
                         userAgent = ua.ifBlank { info["user-agent"].orEmpty() },
                         referer = ref,

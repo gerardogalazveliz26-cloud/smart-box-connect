@@ -6,8 +6,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import coil.dispose
-import coil.load
 
 class CanalesAdapter(
     private val alElegir: (posicion: Int) -> Unit,
@@ -72,15 +70,7 @@ class CanalesAdapter(
         h.estrella.visibility = if (esFavorito(c)) View.VISIBLE else View.GONE
         h.iniciales.text = iniciales(c.nombre)
         h.iniciales.visibility = View.VISIBLE
-        if (c.logo.isNotBlank()) {
-            h.logo.load(c.logo) {
-                size(160, 104)
-                listener(onSuccess = { _, _ -> h.iniciales.visibility = View.INVISIBLE })
-            }
-        } else {
-            h.logo.dispose()
-            h.logo.setImageDrawable(null)
-        }
+        Logos.cargar(h.logo, h.logo.parent as View, h.iniciales, c.logo, 176, 112)
     }
 
     private fun iniciales(nombre: String): String =

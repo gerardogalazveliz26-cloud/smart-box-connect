@@ -802,7 +802,12 @@ class MainActivity : AppCompatActivity() {
         tvInfoNum.text = c.numero.toString()
         tvInfoNombre.text = if (c.url in favUrls) "★ ${c.nombre}" else c.nombre
         tvInfoCategoria.text = c.categoria
-        if (c.logo.isNotBlank()) ivInfoLogo.load(c.logo) { size(192, 128) } else ivInfoLogo.setImageResource(R.drawable.icono_sbctv)
+        if (c.logo.isNotBlank()) {
+            Logos.cargar(ivInfoLogo, ivInfoLogo.parent as View, View(this), c.logo, 192, 128)
+        } else {
+            (ivInfoLogo.parent as View).setBackgroundResource(R.drawable.fondo_logo)
+            ivInfoLogo.setImageResource(R.drawable.icono_sbctv)
+        }
         info.visibility = View.VISIBLE
         handler.removeCallbacks(ocultarInfo)
         handler.postDelayed(ocultarInfo, 4_000)
