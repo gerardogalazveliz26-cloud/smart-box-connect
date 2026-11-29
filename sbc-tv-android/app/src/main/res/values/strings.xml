@@ -64,4 +64,36 @@
     <string name="una_pista_audio">Este canal tiene una sola pista de audio</string>
     <string name="pista_n">Pista %1$d</string>
     <string name="audio_pista">Audio: %1$s (%2$d de %3$d)</string>
+    <string name="categorias">Categorías</string>
+    <string name="categorias_sub">Elige una categoría para ver solo esos canales.</string>
+    <string name="n_canales">%1$d canales</string>
+    <string name="un_canal">1 canal</string>
+    <string name="ayuda">Ayuda</string>
+    <string name="ayuda_titulo">¿Cómo se usa SBC TV?</string>
+    <string name="ayuda_sub">Pasos simples para TV, TV Box y celular.</string>
+    <string-array name="ayuda_tv">
+        <item>Con las flechas ▲▼ del control, ubícate sobre el canal que quieres guardar.</item>
+        <item>Mantén presionado el botón OK (centro) unos 2 segundos. También sirve la tecla amarilla.</item>
+        <item>Aparece una ★ junto al canal: ya está en tus favoritos.</item>
+        <item>Para verlos, sube con ▲ hasta la barra y elige ★ Favoritos.</item>
+        <item>Para quitar uno, repite el paso 2 sobre ese canal.</item>
+    </string-array>
+    <string-array name="ayuda_celular">
+        <item>Busca el canal en la lista (o usa la lupa para encontrarlo).</item>
+        <item>Mantén el dedo sobre el canal 1 segundo.</item>
+        <item>Aparece una ★ junto al canal: ya está en tus favoritos.</item>
+        <item>Toca el botón ★ de arriba para ver solo tus favoritos.</item>
+        <item>Para quitar uno, vuelve a mantener el dedo sobre el canal.</item>
+    </string-array>
+    <string-array name="ayuda_trucos">
+        <item>Categorías: Deportes, Noticias, Películas, Infantil… todo ordenado por tipo de canal.</item>
+        <item>CH+ / CH− o ▲▼ en pantalla completa: canal siguiente o anterior.</item>
+        <item>Teclas numéricas: escribe el número del canal y espera un segundo.</item>
+        <item>Si un canal no suena o tiene otro idioma: tecla verde o tecla de audio.</item>
+        <item>Atrás: sale de la pantalla completa. En el celular, toca el video para agrandarlo.</item>
+    </string-array>
+    <string name="ayuda_tv_titulo">Favoritos en TV y TV Box</string>
+    <string name="ayuda_celular_titulo">Favoritos en celular y tablet</string>
+    <string name="ayuda_trucos_titulo">Más trucos</string>
+    <string name="titulo_resultados">Resultados · %1$d</string>
 </resources>

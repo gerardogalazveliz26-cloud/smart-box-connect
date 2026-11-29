@@ -34,8 +34,8 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 17
-        versionName = "1.9.5"
+        versionCode = 18
+        versionName = "2.0.0"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
@@ -52,7 +52,8 @@ android {
             "CONFIG_URL",
             "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-config.json\""
         )
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        // Todos los procesadores: ARM (casi todos los equipos) y x86 (algunos TV Box, Chromebooks y emuladores).
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
     }
 
     signingConfigs {

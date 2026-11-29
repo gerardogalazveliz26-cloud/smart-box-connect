@@ -93,4 +93,17 @@ class ListaTest {
         val c = Lista.m3u("#EXTM3U\n#EXTINF:-1 TYC SPORTS\nhttp://a/1.m3u8\n#EXTINF:-1, CLARO SPORTS\nhttp://a/2.m3u8\n")
         assertEquals(listOf("TYC SPORTS", "CLARO SPORTS"), c.map { it.nombre })
     }
+
+    @Test
+    fun categoriasPorPalabrasClave() {
+        assertEquals('d', Categorias.codigo("PLUTO TV SPORTS", ""))
+        assertEquals('d', Categorias.codigo("TYC SPORTS", ""))
+        assertEquals('n', Categorias.codigo("CNN en Español", ""))
+        assertEquals('i', Categorias.codigo("Discovery Kids", ""))
+        assertEquals('s', Categorias.codigo("Tlnovelas", ""))
+        assertEquals('p', Categorias.codigo("HBO 2", ""))
+        assertEquals('o', Categorias.codigo("History HD", ""))
+        assertEquals('p', Categorias.codigo("Canal 45", "PELICULAS"))
+        assertEquals('v', Categorias.codigo("UCV Televisión", "Chile"))
+    }
 }

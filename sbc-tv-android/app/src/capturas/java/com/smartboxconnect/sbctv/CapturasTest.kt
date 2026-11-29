@@ -38,6 +38,15 @@ class CapturasTest {
         root.findViewById<TextView>(R.id.fuente).text = "Lista principal"
         root.findViewById<TextView>(R.id.reloj).text = "21:45"
         root.findViewById<View>(R.id.btnTodos).isActivated = true
+        root.findViewById<View>(R.id.marcaTexto).visibility = View.GONE
+        root.findViewById<TextView>(R.id.tituloLista).text = "Todos los canales · 12"
+        listOf(R.id.btnComunidad).forEach { id ->
+            root.findViewById<TextView>(id).apply {
+                text = ""; compoundDrawablePadding = 0
+                val p = (14 * root.resources.displayMetrics.density).toInt()
+                setPadding(p, paddingTop, p, paddingBottom)
+            }
+        }
         root.findViewById<View>(R.id.categorias).visibility = View.INVISIBLE
         listOf(R.id.btnBuscar, R.id.btnListas).forEach { id ->
             root.findViewById<TextView>(id).apply {
@@ -124,6 +133,53 @@ class CapturasTest {
         paparazzi.unsafeUpdateConfig(deviceConfig = celular)
         val root = paparazzi.inflate<View>(R.layout.activity_main)
         llenarComunidad(root, vertical = true)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun categorias_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        root.findViewById<View>(R.id.panelCategorias).visibility = View.VISIBLE
+        val grid = root.findViewById<RecyclerView>(R.id.gridCategorias)
+        grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(root.context, 3)
+        grid.adapter = TilesAdapter {}.apply {
+            activa = "Deportes"
+            items = Categorias.todas.mapIndexed { i, c -> c to (30 - i * 2) }
+        }
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun ayuda_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        root.findViewById<View>(R.id.panelAyuda).visibility = View.VISIBLE
+        root.findViewById<ImageView>(R.id.ayudaMascota).setImageResource(R.drawable.mascota)
+        val cont = root.findViewById<LinearLayout>(R.id.tarjetasAyuda)
+        listOf(
+            R.string.ayuda_tv_titulo to R.array.ayuda_tv,
+            R.string.ayuda_celular_titulo to R.array.ayuda_celular,
+            R.string.ayuda_trucos_titulo to R.array.ayuda_trucos,
+        ).forEach { (titulo, pasos) ->
+            val t = LayoutInflater.from(root.context).inflate(R.layout.tarjeta_ayuda, cont, false)
+            t.findViewById<ImageView>(R.id.ayudaIcono).apply {
+                setImageResource(R.drawable.ic_cat_series)
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2FA8FF.toInt(), 0xFF1565D8.toInt()),
+                ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+            }
+            t.findViewById<TextView>(R.id.ayudaTitulo).setText(titulo)
+            t.findViewById<View>(R.id.ayudaLinea).setBackgroundResource(R.drawable.linea_telegram)
+            val lista = t.findViewById<LinearLayout>(R.id.ayudaPasos)
+            root.resources.getStringArray(pasos).forEachIndexed { i, texto ->
+                val p = LayoutInflater.from(root.context).inflate(R.layout.item_paso, lista, false)
+                p.findViewById<TextView>(R.id.pasoNumero).text = (i + 1).toString()
+                p.findViewById<TextView>(R.id.pasoTexto).text = texto
+                lista.addView(p)
+            }
+            cont.addView(t)
+        }
         paparazzi.snapshot(root)
     }
 

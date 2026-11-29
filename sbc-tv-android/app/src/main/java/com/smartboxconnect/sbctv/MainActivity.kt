@@ -112,6 +112,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnFavoritos: View
     private lateinit var btnTodos: View
     private lateinit var panelSocial: View
+    private lateinit var panelCategorias: View
+    private lateinit var panelAyuda: View
+    private lateinit var tvTituloLista: TextView
+    private lateinit var adTiles: TilesAdapter
     private lateinit var splash: View
     private lateinit var marcaAgua: View
     private lateinit var bienvenida: View
@@ -195,6 +199,9 @@ class MainActivity : AppCompatActivity() {
         btnFavoritos = findViewById(R.id.btnFavoritos)
         btnTodos = findViewById(R.id.btnTodos)
         panelSocial = findViewById(R.id.panelSocial)
+        panelCategorias = findViewById(R.id.panelCategorias)
+        panelAyuda = findViewById(R.id.panelAyuda)
+        tvTituloLista = findViewById(R.id.tituloLista)
         splash = findViewById(R.id.splash)
         marcaAgua = findViewById(R.id.marcaAgua)
         bienvenida = findViewById(R.id.bienvenida)
@@ -230,6 +237,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnFavoritos).setOnClickListener { abrirFavoritos() }
         btnTodos.setOnClickListener { abrirTodos() }
         findViewById<View>(R.id.btnComunidad).setOnClickListener { abrirComunidad() }
+        findViewById<View>(R.id.btnCategorias).setOnClickListener { abrirCategorias() }
+        findViewById<View>(R.id.btnAyuda).setOnClickListener { abrirAyuda() }
+        findViewById<View>(R.id.btnCerrarCategorias).setOnClickListener { cerrarCategorias() }
+        findViewById<View>(R.id.btnCerrarAyuda).setOnClickListener { cerrarAyuda() }
+        adTiles = TilesAdapter { cat ->
+            cerrarCategorias()
+            cambiarCategoria(categorias.indexOf(cat.nombre).coerceAtLeast(0))
+            if (visibles.isNotEmpty()) enfocar(0)
+        }
+        findViewById<RecyclerView>(R.id.gridCategorias).apply {
+            adapter = adTiles
+            itemAnimator = null
+        }
         findViewById<View>(R.id.btnCerrarRedes).setOnClickListener { cerrarComunidad() }
         findViewById<View>(R.id.btnBuscar).setOnClickListener {
             if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
@@ -256,6 +276,8 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this) {
             when {
                 panelSocial.visibility == View.VISIBLE -> cerrarComunidad()
+                panelCategorias.visibility == View.VISIBLE -> cerrarCategorias()
+                panelAyuda.visibility == View.VISIBLE -> cerrarAyuda()
                 completa -> pantallaCompleta(false)
                 etBuscar.visibility == View.VISIBLE -> cerrarBuscador()
                 else -> finish()
@@ -298,7 +320,6 @@ class MainActivity : AppCompatActivity() {
     private fun depurar(origen: Origen, lista: List<Canal>): List<Canal> {
         if (origen.clave != PRINCIPAL) return lista
         return lista.filter { !it.esYoutube() && Lista.clave(it.nombre) !in excluir }
-            .let { l -> if (conCategorias) l else l.map { it.copy(categoria = "") } }
     }
 
     /** Lee updates/sbc-tv-listas.json (lo escribe el panel). Si no hay internet, usa la última copia. */
@@ -577,17 +598,19 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val resultados = withContext(Dispatchers.IO) {
                 Logos.cargarIndice(this@MainActivity) // para buscar logos por nombre
+                Categorias.cargarIndice(this@MainActivity) // categorías reales de los canales
                 origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
-            val listas = resultados.mapNotNull { it.first }.map { depurar(origen, it) }
+            val listas = resultados.mapNotNull { it.first }.map { Categorias.asignar(depurar(origen, it)) }
             if (silencioso) {
                 if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas)))
                 return@launch
             }
             migrarFavoritos(origen, listas.flatten())
+            // Los favoritos guardados también pasan a su categoría real.
+            Categorias.asignar(favoritos).let { if (it != favoritos) { favoritos = it; prefs.favoritos = it } }
             canales = Lista.ordenar(Lista.unir(listas))
-            categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
-                .filter { it.isNotBlank() && it != TODAS && it != FAVORITOS }
+            categorias = categoriasDe(canales)
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
             pintarChips()
             mostrarCategoria(enfocar = true)
@@ -612,8 +635,7 @@ class MainActivity : AppCompatActivity() {
         val enfocado = visibles.getOrNull(foco)
         val listaConFoco = lista.hasFocus()
         canales = nuevos
-        categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
-            .filter { it.isNotBlank() && it != TODAS && it != FAVORITOS }
+        categorias = categoriasDe(canales)
         catActual = categorias.indexOf(catNombre).coerceAtLeast(0)
         pintarChips()
         mostrarCategoria(enfocar = false)
@@ -659,6 +681,10 @@ class MainActivity : AppCompatActivity() {
             else -> canales.filter { it.categoria == cat }
         }
         adCanales.canales = visibles
+        tvTituloLista.text = when {
+            q.isNotEmpty() -> getString(R.string.titulo_resultados, visibles.size)
+            else -> "$cat · ${visibles.size}"
+        }
         tvVacio.text = when {
             q.isNotEmpty() -> getString(R.string.sin_resultados, busqueda.trim())
             cat == FAVORITOS -> getString(R.string.sin_favoritos)
@@ -680,7 +706,9 @@ class MainActivity : AppCompatActivity() {
         btnFavoritos.isActivated = categorias.getOrNull(catActual) == FAVORITOS
         btnTodos.isActivated = categorias.getOrNull(catActual) == TODAS
         // Sin categorías (todo en una lista): no se muestra la fila de chips.
-        val hayChips = chips.size > 1
+        // Las categorías se eligen en el panel «Categorías»; la fila de chips ya no se muestra.
+        val hayChips = false
+        findViewById<View>(R.id.btnCategorias).isActivated = Categorias.de(categorias.getOrNull(catActual).orEmpty()) != null
         rvCategorias.visibility = if (hayChips) View.VISIBLE else View.INVISIBLE
         findViewById<View>(R.id.filaCategorias).visibility =
             if (hayChips && rvCategorias.parent === findViewById<View>(R.id.filaCategorias)) View.VISIBLE else View.GONE
@@ -807,6 +835,90 @@ class MainActivity : AppCompatActivity() {
         val nombre = f.label ?: f.language?.let { java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() } }
             ?: getString(R.string.pista_n, n + 1)
         Toast.makeText(this, getString(R.string.audio_pista, nombre, n + 1, pistas.size), Toast.LENGTH_SHORT).show()
+    }
+
+    /* ---------------- Categorías ---------------- */
+
+    /** Todos, Favoritos y luego las categorías reales que tienen canales, en el orden de Categorias.todas. */
+    private fun categoriasDe(lista: List<Canal>): List<String> {
+        val presentes = lista.map { it.categoria }.toSet()
+        return listOf(TODAS, FAVORITOS) + Categorias.todas.map { it.nombre }.filter { it in presentes }
+    }
+
+    private fun abrirCategorias() {
+        if (completa) pantallaCompleta(false)
+        val conteo = canales.groupingBy { it.categoria }.eachCount()
+        adTiles.activa = categorias.getOrNull(catActual)
+        adTiles.items = Categorias.todas.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
+        val vertical = esVertical()
+        val grid = findViewById<RecyclerView>(R.id.gridCategorias)
+        grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, if (vertical) 1 else 3)
+        val pad = ((if (vertical) 14 else 40) * resources.displayMetrics.density).toInt()
+        (grid.parent as View).setPadding(pad, (if (vertical) 64 else 18).let { (it * resources.displayMetrics.density).toInt() }, pad, 0)
+        panelCategorias.visibility = View.VISIBLE
+        if (!gamaBaja) { panelCategorias.alpha = 0f; panelCategorias.animate().alpha(1f).setDuration(200).start() }
+        val i = adTiles.items.indexOfFirst { it.first.nombre == adTiles.activa }.coerceAtLeast(0)
+        grid.scrollToPosition(i)
+        grid.post { grid.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
+    }
+
+    private fun cerrarCategorias() {
+        panelCategorias.visibility = View.GONE
+        findViewById<View>(R.id.btnCategorias).requestFocus()
+    }
+
+    /* ---------------- Ayuda ---------------- */
+
+    private fun abrirAyuda() {
+        if (completa) pantallaCompleta(false)
+        val cont = findViewById<LinearLayout>(R.id.tarjetasAyuda)
+        val vertical = esVertical()
+        cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        if (cont.childCount == 0) {
+            findViewById<ImageView>(R.id.ayudaMascota).load(R.drawable.mascota) { crossfade(false) }
+            listOf(
+                Triple(R.string.ayuda_tv_titulo, R.array.ayuda_tv, Triple(R.drawable.ic_cat_series, 0xFF2FA8FF.toInt(), 0xFF1565D8.toInt())),
+                Triple(R.string.ayuda_celular_titulo, R.array.ayuda_celular, Triple(R.drawable.ic_celular, 0xFFEC4899.toInt(), 0xFF9D174D.toInt())),
+                Triple(R.string.ayuda_trucos_titulo, R.array.ayuda_trucos, Triple(R.drawable.ic_cat_entretenimiento, 0xFF22C55E.toInt(), 0xFF15803D.toInt())),
+            ).forEach { (titulo, pasos, estilo) ->
+                val t = LayoutInflater.from(this).inflate(R.layout.tarjeta_ayuda, cont, false)
+                val (icono, c1, c2) = estilo
+                t.findViewById<ImageView>(R.id.ayudaIcono).apply {
+                    setImageResource(icono)
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2),
+                    ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+                }
+                t.findViewById<TextView>(R.id.ayudaTitulo).setText(titulo)
+                t.findViewById<View>(R.id.ayudaLinea).background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(c1, c2),
+                )
+                val lista = t.findViewById<LinearLayout>(R.id.ayudaPasos)
+                resources.getStringArray(pasos).forEachIndexed { i, texto ->
+                    val p = LayoutInflater.from(this).inflate(R.layout.item_paso, lista, false)
+                    p.findViewById<TextView>(R.id.pasoNumero).text = (i + 1).toString()
+                    p.findViewById<TextView>(R.id.pasoTexto).text = texto
+                    lista.addView(p)
+                }
+                cont.addView(t)
+            }
+        }
+        for (i in 0 until cont.childCount) {
+            cont.getChildAt(i).layoutParams = LinearLayout.LayoutParams(
+                if (vertical) LinearLayout.LayoutParams.MATCH_PARENT else 0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, if (vertical) 0f else 1f,
+            ).apply { val m = (8 * resources.displayMetrics.density).toInt(); setMargins(m, m, m, m) }
+        }
+        val pad = ((if (vertical) 14 else 40) * resources.displayMetrics.density).toInt()
+        (cont.parent as View).setPadding(pad, ((if (vertical) 64 else 16) * resources.displayMetrics.density).toInt(), pad, pad)
+        panelAyuda.visibility = View.VISIBLE
+        if (!gamaBaja) { panelAyuda.alpha = 0f; panelAyuda.animate().alpha(1f).setDuration(200).start() }
+        findViewById<View>(R.id.scrollAyuda).requestFocus()
+    }
+
+    private fun cerrarAyuda() {
+        panelAyuda.visibility = View.GONE
+        findViewById<View>(R.id.btnAyuda).requestFocus()
     }
 
     /* ---------------- Comunidad ---------------- */
@@ -1023,17 +1135,21 @@ class MainActivity : AppCompatActivity() {
             })
         }
         segunda.visibility = if (vertical) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.marcaTexto).visibility = if (vertical) View.GONE else View.VISIBLE
+        // El nombre «SBC TV» ya está en el ícono: se oculta para que quepan todos los botones.
+        findViewById<View>(R.id.marcaTexto).visibility = View.GONE
         // Celular vertical: botones solo con ícono para que quepa el logo.
         listOf(
             R.id.btnTodos to R.string.todos_los_canales,
+            R.id.btnCategorias to R.string.categorias,
             R.id.btnFavoritos to R.string.favoritos_boton,
+            R.id.btnAyuda to R.string.ayuda,
             R.id.btnBuscar to R.string.buscar,
             R.id.btnComunidad to R.string.comunidad,
             R.id.btnListas to R.string.listas,
         ).forEach { (id, texto) ->
             // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones.
-            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas
+            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas ||
+                id == R.id.btnComunidad || id == R.id.btnAyuda
             findViewById<TextView>(id).apply {
                 text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)
@@ -1138,7 +1254,9 @@ class MainActivity : AppCompatActivity() {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
         val k = e.keyCode
         // En el panel de Comunidad el control remoto solo navega entre sus botones.
-        if (panelSocial.visibility == View.VISIBLE) return super.dispatchKeyEvent(e)
+        if (panelSocial.visibility == View.VISIBLE || panelCategorias.visibility == View.VISIBLE ||
+            panelAyuda.visibility == View.VISIBLE
+        ) return super.dispatchKeyEvent(e)
         // Escribiendo en el buscador: las teclas van al texto; ▼ baja a los resultados.
         if (etBuscar.hasFocus()) {
             if (k == KeyEvent.KEYCODE_DPAD_DOWN && visibles.isNotEmpty()) {

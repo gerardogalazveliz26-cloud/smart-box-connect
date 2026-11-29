@@ -109,6 +109,12 @@
                     android:text="@string/todos_los_canales" />
 
                 <TextView
+                    android:id="@+id/btnCategorias"
+                    style="@style/BotonBarra"
+                    android:drawableStart="@drawable/ic_categorias"
+                    android:text="@string/categorias" />
+
+                <TextView
                     android:id="@+id/btnFavoritos"
                     style="@style/BotonBarra"
                     android:drawableStart="@drawable/ic_estrella"
@@ -125,6 +131,13 @@
                     style="@style/BotonBarra"
                     android:drawableStart="@drawable/ic_comunidad"
                     android:text="@string/comunidad" />
+
+                <TextView
+                    android:id="@+id/btnAyuda"
+                    style="@style/BotonBarra"
+                    android:contentDescription="@string/ayuda"
+                    android:drawableStart="@drawable/ic_ayuda"
+                    android:text="" />
 
                 <TextView
                     android:id="@+id/btnListas"
@@ -190,6 +203,23 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:orientation="vertical">
+
+                    <!-- Qué se está viendo: «TODOS LOS CANALES · 120», «DEPORTES · 12»… -->
+                    <TextView
+                        android:id="@+id/tituloLista"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.12"
+                        android:paddingStart="14dp"
+                        android:paddingTop="8dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="4dp"
+                        android:singleLine="true"
+                        android:textAllCaps="true"
+                        android:textColor="@color/acento2"
+                        android:textSize="12sp" />
 
                     <EditText
                         android:id="@+id/etBuscar"
@@ -511,6 +541,11 @@
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- ===== Categorías y Ayuda ===== -->
+    <include layout="@layout/panel_categorias" />
+
+    <include layout="@layout/panel_ayuda" />
 
     <!-- ===== Comunidad: Telegram, Instagram y donaciones ===== -->
     <include layout="@layout/panel_social" />

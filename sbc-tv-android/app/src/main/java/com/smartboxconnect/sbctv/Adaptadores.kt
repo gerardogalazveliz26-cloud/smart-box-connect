@@ -109,3 +109,37 @@ class CategoriasAdapter(private val alElegir: (posicion: Int) -> Unit) :
         h.texto.isActivated = pos == activa
     }
 }
+
+/** Mosaico del panel «Categorías»: ícono con los colores de la categoría, nombre y cantidad de canales. */
+class TilesAdapter(private val alElegir: (Categorias.Cat) -> Unit) : RecyclerView.Adapter<TilesAdapter.VH>() {
+
+    var items: List<Pair<Categorias.Cat, Int>> = emptyList()
+        set(v) { field = v; notifyDataSetChanged() }
+    var activa: String? = null
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val icono: ImageView = v.findViewById(R.id.tileIcono)
+        val nombre: TextView = v.findViewById(R.id.tileNombre)
+        val cuenta: TextView = v.findViewById(R.id.tileCuenta)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val vh = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_tile_categoria, parent, false))
+        vh.itemView.setOnClickListener { items.getOrNull(vh.bindingAdapterPosition)?.let { alElegir(it.first) } }
+        return vh
+    }
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        val (cat, n) = items[pos]
+        h.icono.setImageResource(cat.icono)
+        h.icono.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(cat.color1, cat.color2),
+        ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+        h.nombre.text = cat.nombre
+        val ctx = h.itemView.context
+        h.cuenta.text = if (n == 1) ctx.getString(R.string.un_canal) else ctx.getString(R.string.n_canales, n)
+        h.itemView.isActivated = cat.nombre == activa
+    }
+}
