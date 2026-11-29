@@ -66,6 +66,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var player: ExoPlayer
     private lateinit var http: OkHttpDataSource.Factory
+    private val clienteRapido = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .build()
     private val cliente = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -190,15 +194,54 @@ class MainActivity : AppCompatActivity() {
         aplicarDisposicion()
         reloj.run()
 
-        if (prefs.fuentes.isEmpty() && BuildConfig.LISTA_PREDETERMINADA.isNotBlank()) {
-            prefs.fuentes = listOf(Fuente(getString(R.string.mi_lista), BuildConfig.LISTA_PREDETERMINADA))
+        estado(getString(R.string.cargando_lista))
+        lifecycleScope.launch {
+            // Lista precargada: primero la del archivo de configuración del repo (se puede cambiar sin
+            // reinstalar); si no se puede leer, la que viene dentro del APK.
+            val remota = withContext(Dispatchers.IO) { leerConfig() }
+            val precargada = remota ?: BuildConfig.LISTA_PREDETERMINADA.takeIf { it.isNotBlank() }
+                ?.let { Fuente(BuildConfig.LISTA_NOMBRE.ifBlank { getString(R.string.mi_lista) }, it) }
+            precargada?.let { aplicarPrecargada(it) }
+            if (prefs.fuentes.isEmpty()) {
+                estado(getString(R.string.sin_lista))
+                dialogoAgregar(primeraVez = true)
+            } else {
+                cargarLista()
+            }
         }
-        if (prefs.fuentes.isEmpty()) {
-            estado(getString(R.string.sin_lista))
-            dialogoAgregar(primeraVez = true)
-        } else {
-            cargarLista()
+    }
+
+    /** Lee updates/sbc-tv-config.json: {"enabled": true, "nombre": "...", "url": "..."}. */
+    private fun leerConfig(): Fuente? = runCatching {
+        val req = Request.Builder().url(BuildConfig.CONFIG_URL).header("Cache-Control", "no-cache").build()
+        clienteRapido.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) return null
+            val o = org.json.JSONObject(r.body?.string().orEmpty())
+            val url = o.optString("url").trim()
+            if (!o.optBoolean("enabled", true) || !url.startsWith("http", ignoreCase = true)) return null
+            Fuente(o.optString("nombre").ifBlank { getString(R.string.mi_lista) }, url)
         }
+    }.getOrNull()
+
+    /**
+     * Agrega o actualiza la lista precargada sin tocar las listas que agregó el usuario.
+     * Si el usuario la borró, no se vuelve a agregar (salvo que cambie la URL).
+     */
+    private fun aplicarPrecargada(f: Fuente) {
+        val anterior = prefs.precargada
+        val lista = prefs.fuentes.toMutableList()
+        val i = lista.indexOfFirst { it.url == anterior }
+        when {
+            i >= 0 -> lista[i] = f
+            lista.any { it.url == f.url } -> Unit
+            f.url == prefs.precargadaBorrada -> Unit
+            else -> {
+                lista.add(0, f)
+                if (lista.size > 1) prefs.actual = prefs.actual + 1
+            }
+        }
+        prefs.fuentes = lista
+        prefs.precargada = f.url
     }
 
     /* ---------------- Reproductor ---------------- */
@@ -294,23 +337,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun pareceHtml(t: String): Boolean {
+        val inicio = t.trimStart().take(500).lowercase()
+        return inicio.startsWith("<!doctype") || inicio.startsWith("<html") || inicio.contains("<head") || inicio.contains("<body")
+    }
+
     private fun cargarLista() {
         val fuente = prefs.fuenteActual ?: return dialogoAgregar(primeraVez = true)
         tvFuente.text = fuente.nombre
         favoritos = prefs.favoritos(fuente.url)
         estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
+            var error = R.string.error_lista
             val resultado = withContext(Dispatchers.IO) {
                 val cache = archivoCache(fuente.url)
-                val texto = runCatching { descargar(fuente.url) }
-                    .onSuccess { t -> runCatching { cache.writeText(t) } }
-                    .getOrNull()
-                    ?: runCatching { cache.readText() }.getOrNull()
-                texto?.let { runCatching { Lista.parsear(it) }.getOrNull() }
+                val descargado = runCatching { descargar(fuente.url) }.getOrNull()
+                // Solo se guarda en caché si de verdad es una lista con canales.
+                val desdeRed = descargado?.let { t ->
+                    runCatching { Lista.parsear(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
+                        ?.also { runCatching { cache.writeText(t) } }
+                }
+                desdeRed ?: run {
+                    if (descargado != null) {
+                        error = if (pareceHtml(descargado)) R.string.error_no_es_lista else R.string.error_formato
+                    }
+                    runCatching { Lista.parsear(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
+                }
             }
             if (resultado == null) {
-                estado(getString(R.string.error_lista))
-                mostrarVacio(true)
+                estado(getString(error))
+                mostrarVacio(false)
                 return@launch
             }
             canales = resultado
@@ -587,6 +643,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.confirmar_borrar, f.nombre))
             .setPositiveButton(R.string.borrar) { _, _ ->
                 runCatching { archivoCache(f.url).delete() }
+                if (f.url == prefs.precargada) prefs.precargadaBorrada = f.url
                 val todas = prefs.fuentes
                 val borrar = prefs.actual.coerceIn(0, todas.size - 1)
                 prefs.fuentes = todas.filterIndexed { i, _ -> i != borrar }

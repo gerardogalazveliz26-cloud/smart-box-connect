@@ -33,4 +33,6 @@
     <string name="sin_favoritos">Aún no tienes favoritos.\n\nMantén presionado OK sobre un canal (o la tecla amarilla del control) para agregarlo. En el celular, mantén el dedo sobre el canal.</string>
     <string name="fav_agregado">★ %1$s agregado a favoritos</string>
     <string name="fav_quitado">%1$s quitado de favoritos</string>
+    <string name="error_no_es_lista">La dirección de la lista abre una página web, no una lista de canales. Usa el enlace directo a la lista M3U (botón Listas).</string>
+    <string name="error_formato">La lista no tiene canales o no está en formato M3U o JSON.</string>
 </resources>

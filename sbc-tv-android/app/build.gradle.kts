@@ -5,6 +5,7 @@ plugins {
 
 val keystorePath: String? = System.getenv("SBCTV_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 val listaPredeterminada = (project.findProperty("sbctv.listaPredeterminada") as String?).orEmpty()
+val listaNombre = (project.findProperty("sbctv.listaNombre") as String?).orEmpty()
 
 android {
     namespace = "com.smartboxconnect.sbctv"
@@ -14,9 +15,15 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         buildConfigField("String", "LISTA_PREDETERMINADA", "\"$listaPredeterminada\"")
+        buildConfigField("String", "LISTA_NOMBRE", "\"$listaNombre\"")
+        buildConfigField(
+            "String",
+            "CONFIG_URL",
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-config.json\""
+        )
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 

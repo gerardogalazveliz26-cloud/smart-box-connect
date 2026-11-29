@@ -49,4 +49,16 @@ El workflow `.github/workflows/sbc-tv-android.yml` prueba y compila el APK en ca
 
 - Para una versión nueva, sube `versionCode` y `versionName` en `app/build.gradle.kts`.
 - **Firma**: agrega en *Settings → Secrets and variables → Actions* los secretos `SBCTV_KEYSTORE_B64`, `SBCTV_KEYSTORE_PASSWORD`, `SBCTV_KEY_ALIAS` y `SBCTV_KEY_PASSWORD` (si no están, usa los `NEXUMID_*`). Sin secretos, el APK se firma con una clave temporal y cada versión hay que desinstalar la anterior antes de instalarla.
-- Lista precargada (opcional): en `gradle.properties`, `sbctv.listaPredeterminada=https://…/lista.m3u` hace que la app cargue esa lista sola la primera vez.
+
+## Lista precargada
+
+Al abrir, la app lee **`updates/sbc-tv-config.json`** (rama `main`) y agrega esa lista automáticamente:
+
+```json
+{ "enabled": true, "nombre": "Android Latinos TV", "url": "https://android-latinos.com/tv/tv.php" }
+```
+
+- Para cambiar la lista de todos los equipos, edita ese archivo: no hace falta reinstalar. La app reemplaza la lista precargada anterior y no toca las listas que agregó cada cliente.
+- Si el cliente borra la lista precargada, no se vuelve a agregar (a menos que cambies la URL).
+- Si el archivo no se puede leer, usa la de respaldo que va dentro del APK (`sbctv.listaPredeterminada` y `sbctv.listaNombre` en `gradle.properties`).
+- Si la URL abre una página web en lugar de una lista M3U, la app lo avisa en pantalla.

@@ -37,6 +37,16 @@ class Prefs(ctx: Context) {
         get() = sp.getString("categoria", null)
         set(v) = sp.edit().putString("categoria", v).apply()
 
+    /** URL de la lista precargada (la que viene de la configuración). */
+    var precargada: String?
+        get() = sp.getString("precargada", null)
+        set(v) = sp.edit().putString("precargada", v).apply()
+
+    /** URL de la lista precargada que el usuario borró: no se vuelve a agregar. */
+    var precargadaBorrada: String?
+        get() = sp.getString("precargada_borrada", null)
+        set(v) = sp.edit().putString("precargada_borrada", v).apply()
+
     /** Favoritos de cada lista: se guardan las URL de los canales. */
     fun favoritos(lista: String): Set<String> =
         sp.getStringSet("fav_${lista.hashCode()}", emptySet())?.toSet() ?: emptySet()
