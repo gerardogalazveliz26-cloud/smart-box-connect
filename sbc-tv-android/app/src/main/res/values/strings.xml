@@ -86,7 +86,8 @@
         <item>Para quitar uno, vuelve a mantener el dedo sobre el canal.</item>
     </string-array>
     <string-array name="ayuda_trucos">
-        <item>Todos los canales: vuelve a la lista completa desde Favoritos o el buscador.</item>
+        <item>Categorías: Deportes, Noticias, Películas, Infantil… todo ordenado por tipo de canal.</item>
+        <item>Todos los canales: vuelve a la lista completa desde Favoritos, Categorías o el buscador.</item>
         <item>CH+ / CH− o ▲▼ en pantalla completa: canal siguiente o anterior.</item>
         <item>Teclas numéricas: escribe el número del canal y espera un segundo.</item>
         <item>Si un canal no suena o tiene otro idioma: tecla verde o tecla de audio.</item>

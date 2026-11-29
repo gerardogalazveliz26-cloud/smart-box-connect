@@ -111,7 +111,6 @@
                 <TextView
                     android:id="@+id/btnCategorias"
                     style="@style/BotonBarra"
-                    android:visibility="gone"
                     android:drawableStart="@drawable/ic_categorias"
                     android:text="@string/categorias" />
 

@@ -1104,7 +1104,7 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         val conteo = canales.groupingBy { it.categoria }.eachCount()
         adTiles.activa = categorias.getOrNull(catActual)
-        adTiles.items = Categorias.todas.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
+        adTiles.items = Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
         val vertical = esVertical()
         val grid = findViewById<RecyclerView>(R.id.gridCategorias)
         grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, if (vertical) 1 else 3)
@@ -1404,7 +1404,8 @@ class MainActivity : AppCompatActivity() {
             R.id.btnListas to R.string.listas,
         ).forEach { (id, texto) ->
             // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones.
-            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda
+            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda ||
+                id == R.id.btnComunidad || id == R.id.btnAdultos
             findViewById<TextView>(id).apply {
                 text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)
