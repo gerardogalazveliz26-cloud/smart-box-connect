@@ -32,9 +32,21 @@ object PanelRemoto {
         return (0 until arr.length()).mapNotNull { i ->
             val l = arr.optJSONObject(i) ?: return@mapNotNull null
             val url = l.optString("url").trim()
-            if (!l.optBoolean("activa", true) || !url.startsWith("http", true)) null
+            if (!l.optBoolean("activa", true) || !esFuenteValida(url)) null
             else Fuente(l.optString("nombre").ifBlank { "Lista" }, url)
         }
+    }
+
+    /** Lista subida al panel como archivo (updates/sbc-tv-archivos/<id>.json): devuelve el texto M3U. */
+    fun descifrarArchivo(json: String, clave: String): String {
+        val o = JSONObject(json)
+        val salt = Base64.decode(o.getString("salt"), Base64.DEFAULT)
+        val iv = Base64.decode(o.getString("iv"), Base64.DEFAULT)
+        val data = Base64.decode(o.getString("data"), Base64.DEFAULT)
+        val key = pbkdf2(clave.toByteArray(Charsets.UTF_8), salt, o.optInt("iter", 60_000), 32)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+        return JSONObject(String(cipher.doFinal(data), Charsets.UTF_8)).optString("m3u")
     }
 
     /** PBKDF2-HMAC-SHA256 propio: SecretKeyFactory solo lo trae desde Android 8. */

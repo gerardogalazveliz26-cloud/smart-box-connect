@@ -4,7 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Direcciones de listas válidas: internet (http/https) o una lista incluida en la app («asset:archivo.m3u»). */
-fun esFuenteValida(url: String) = url.startsWith("http", true) || url.startsWith("asset:", true)
+fun esFuenteValida(url: String) =
+    url.startsWith("http", true) || url.startsWith("asset:", true) || url.startsWith("archivo:", true)
 
 /** Canales que se transmiten por YouTube: se abren en la app de YouTube (el reproductor no puede). */
 fun Canal.esYoutube(): Boolean {

@@ -680,6 +680,12 @@ class MainActivity : AppCompatActivity() {
     private fun descargar(url: String): String {
         // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
         if (url.startsWith("asset:", true)) return assets.open(url.substringAfter(':')).bufferedReader().use { it.readText() }
+        // Lista subida al panel como archivo: se descarga cifrada del repositorio y se descifra con la clave del panel.
+        if (url.startsWith("archivo:", true)) {
+            val id = url.substringAfter(':').filter { it.isLetterOrDigit() }
+            val json = Descargas.texto(cliente, BuildConfig.ARCHIVOS_URL + id + ".json", UA)
+            return PanelRemoto.descifrarArchivo(json, PanelRemoto.clave())
+        }
         // Enlace de UN canal de una cuenta Xtream: se agrega solo ese canal (con su nombre y logo de la cuenta).
         Xtream.idDeCanal(url)?.let { id ->
             val cuenta = Xtream.cuenta(url)
