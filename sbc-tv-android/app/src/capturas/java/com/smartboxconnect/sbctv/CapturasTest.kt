@@ -98,7 +98,7 @@ class CapturasTest {
         panel.visibility = View.VISIBLE
         val cont = root.findViewById<LinearLayout>(R.id.tarjetasRedes)
         cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        val lado = (150 * root.resources.displayMetrics.density).toInt()
+        val lado = (124 * root.resources.displayMetrics.density).toInt()
         Redes.todas.forEach { red ->
             val t = LayoutInflater.from(root.context).inflate(R.layout.tarjeta_red, cont, false)
             t.findViewById<ImageView>(R.id.redIcono).apply { setImageResource(red.icono); setBackgroundResource(red.insignia) }

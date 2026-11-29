@@ -789,7 +789,7 @@ class MainActivity : AppCompatActivity() {
         val cont = findViewById<LinearLayout>(R.id.tarjetasRedes)
         cont.orientation = if (esVertical()) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         if (cont.childCount == 0) {
-            val lado = (150 * resources.displayMetrics.density).toInt()
+            val lado = (124 * resources.displayMetrics.density).toInt()
             Redes.todas.forEach { red ->
                 val t = LayoutInflater.from(this).inflate(R.layout.tarjeta_red, cont, false)
                 t.findViewById<ImageView>(R.id.redIcono).apply {
