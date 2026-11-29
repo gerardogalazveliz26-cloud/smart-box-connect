@@ -626,7 +626,8 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- Lista ---------------- */
 
-    private fun archivoCache(url: String) = File(filesDir, "lista_${url.hashCode()}.txt")
+    // «v2»: las copias de la versión 2.2.1 (cuenta Xtream completa por cada enlace de canal) se descartan.
+    private fun archivoCache(url: String) = File(filesDir, "lista_v2_${url.hashCode()}.txt")
 
     private fun descargar(url: String): String {
         // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
