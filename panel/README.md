@@ -19,3 +19,7 @@ Página para cargar listas en los equipos de tus clientes con su **código de ac
 - Cada activación se guarda en `activaciones/<id>.json` **cifrada con AES-256-GCM**; la clave sale del código del equipo (PBKDF2-SHA256). Sin el código, el archivo no se puede leer aunque el repositorio sea público.
 - El nombre del archivo es un hash del código, y los mensajes de commit no incluyen ni el código ni el cliente.
 - No compartas tu token. Si se filtra, bórralo en GitHub y crea otro.
+
+## Panel SBC TV
+
+`sbc-tv.html` administra las listas de la **Lista principal** de SBC TV (Android). Instrucciones en `../sbc-tv-android/README.md` → «Panel».

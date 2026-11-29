@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,7 +17,7 @@ fun ofuscar(texto: String): String {
     val clave = "SBC-TV-2026".toByteArray()
     val datos = texto.toByteArray(Charsets.UTF_8)
     for (i in datos.indices) datos[i] = (datos[i].toInt() xor clave[i % clave.size].toInt()).toByte()
-    return java.util.Base64.getEncoder().encodeToString(datos)
+    return Base64.getEncoder().encodeToString(datos)
 }
 
 android {
@@ -26,9 +28,16 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
+        // Clave del panel (secreto SBCTV_CLAVE_PANEL): descifra las listas que se administran desde panel/sbc-tv.html.
+        buildConfigField("String", "CLAVE_PANEL", "\"${ofuscar(System.getenv("SBCTV_CLAVE_PANEL").orEmpty().trim())}\"")
+        buildConfigField(
+            "String",
+            "PANEL_URL",
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-listas.json\""
+        )
         buildConfigField(
             "String",
             "CONFIG_URL",

@@ -54,18 +54,22 @@ El workflow `.github/workflows/sbc-tv-android.yml` prueba y compila el APK en ca
 
 Las listas precargadas se juntan en una sola **Lista principal**. El cliente ve los canales, pero no ve los nombres ni las direcciones de esas listas, y no puede editarlas ni borrarlas. Sus propias listas sí aparecen en el menú **Listas**.
 
-Hay tres lugares para precargar listas (se juntan todas, sin repetir):
+Hay cuatro lugares para precargar listas (se juntan todas, sin repetir):
 
 | Dónde | Para qué | ¿Hace falta reinstalar? |
 |---|---|---|
-| Secreto de GitHub **`SBCTV_LISTAS`** | Listas con usuario y contraseña. Una por línea: `Nombre|URL`. Van cifradas dentro del APK y no quedan en el repositorio. | Sí (se compila una versión nueva) |
-| `gradle.properties` → `sbctv.listas` | Listas públicas, sin credenciales. | Sí |
-| `updates/sbc-tv-config.json` (rama `main`) | Listas públicas que quieras cambiar sin reinstalar. | No |
+| **Panel** `panel/sbc-tv.html` (recomendado) | Agregar, quitar o desactivar listas, con o sin contraseña. Se guardan **cifradas** en `updates/sbc-tv-listas.json`. | No. Llega sola a los equipos |
+| Secreto de GitHub `SBCTV_LISTAS` | Listas fijas con credenciales. Una por línea: `Nombre|URL`. Van cifradas dentro del APK. | Sí |
+| `gradle.properties` → `sbctv.listas` | Listas fijas públicas. | Sí |
+| `updates/sbc-tv-config.json` | Listas públicas sin cifrar. | No |
 
-Formato de `updates/sbc-tv-config.json`:
+### Panel
 
-```json
-{ "enabled": true, "listas": [ { "nombre": "Mi lista", "url": "https://…/lista.m3u" } ] }
-```
+1. En GitHub → *Settings → Secrets and variables → Actions*, crea el secreto **`SBCTV_CLAVE_PANEL`** con una clave larga (mínimo 8 caracteres) y vuelve a compilar la app (cualquier push a `sbc-tv-android/` o *Run workflow*).
+2. Abre el panel: `https://gerardogalazveliz26-cloud.github.io/smart-box-connect/panel/sbc-tv.html` (GitHub Pages) o el archivo descargado en Chrome.
+3. Pega tu token de GitHub (Contents: Read and write) y **la misma clave** del secreto.
+4. Agrega, quita o desactiva listas y pulsa **Guardar cambios**.
+
+La app revisa el panel al abrir, al volver a ella y cada 15 minutos. Si algo cambió, actualiza los canales en segundo plano, sin mensajes y sin cortar el canal que se está viendo.
 
 Si una URL abre una página web en lugar de una lista M3U, la app lo avisa en pantalla.

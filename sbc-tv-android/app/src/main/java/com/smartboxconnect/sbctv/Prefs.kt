@@ -37,6 +37,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("config_remota", null)
         set(v) = sp.edit().putString("config_remota", v).apply()
 
+    /** Última copia de updates/sbc-tv-listas.json (listas del panel, cifradas). */
+    var panelRemoto: String?
+        get() = sp.getString("panel_remoto", null)
+        set(v) = sp.edit().putString("panel_remoto", v).apply()
+
     var ultimoCanal: Int
         get() = sp.getInt("canal", -1)
         set(v) = sp.edit().putInt("canal", v).apply()

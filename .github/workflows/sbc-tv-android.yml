@@ -52,6 +52,8 @@ jobs:
           SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
           # Listas precargadas privadas ("Nombre|URL", una por línea). Van cifradas dentro del APK.
           SBCTV_LISTAS: ${{ secrets.SBCTV_LISTAS }}
+          # Clave para leer las listas que se administran desde el panel (panel/sbc-tv.html).
+          SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease

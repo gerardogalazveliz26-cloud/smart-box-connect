@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
         private const val REINTENTO_MS = 5_000L
         private const val CARGA_MAX_MS = 20_000L
+        private const val REVISAR_PANEL_MS = 15 * 60_000L
     }
 
     private lateinit var prefs: Prefs
@@ -124,6 +125,14 @@ class MainActivity : AppCompatActivity() {
         if (player.playbackState == Player.STATE_BUFFERING) reintentar.run()
     }
     private val irAMarcado = Runnable { confirmarMarcado() }
+    private val revisarPanel = object : Runnable {
+        override fun run() {
+            actualizarPrincipalEnSilencio()
+            handler.postDelayed(this, REVISAR_PANEL_MS)
+        }
+    }
+    private var dialogoInicial: AlertDialog? = null
+    private var iniciado = false
     private val reloj = object : Runnable {
         override fun run() {
             val c = Calendar.getInstance()
@@ -211,14 +220,61 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             // Lista principal = listas del APK (cifradas) + las de updates/sbc-tv-config.json (se pueden
             // cambiar sin reinstalar). El cliente solo ve «Lista principal», nunca sus nombres ni URL.
-            val remotas = withContext(Dispatchers.IO) { leerConfig() }
-            principal = (Ofuscado.listas() + remotas).distinctBy { it.url }
+            principal = withContext(Dispatchers.IO) { obtenerPrincipal() }
             migrarVersionAnterior()
+            iniciado = true
             if (seleccionActual() == null) {
                 estado(getString(R.string.sin_lista))
                 dialogoAgregar(primeraVez = true)
             } else {
                 cargarLista()
+            }
+        }
+    }
+
+    /** Listas del APK + las del panel (cifradas) + las públicas de updates/sbc-tv-config.json. */
+    private fun obtenerPrincipal(): List<Fuente> =
+        (Ofuscado.listas() + leerPanel() + leerConfig()).distinctBy { it.url }
+
+    /** Lee updates/sbc-tv-listas.json (lo escribe el panel). Si no hay internet, usa la última copia. */
+    private fun leerPanel(): List<Fuente> {
+        val clave = PanelRemoto.clave()
+        if (clave.isBlank()) return emptyList()
+        val texto = runCatching {
+            val req = Request.Builder().url(BuildConfig.PANEL_URL).header("Cache-Control", "no-cache").build()
+            clienteRapido.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
+        }.getOrNull()
+        val listas = texto?.let { runCatching { PanelRemoto.descifrar(it, clave) }.getOrNull() }
+        if (listas != null) {
+            prefs.panelRemoto = texto
+            return listas
+        }
+        return prefs.panelRemoto?.let { runCatching { PanelRemoto.descifrar(it, clave) }.getOrNull() } ?: emptyList()
+    }
+
+    /**
+     * Revisa el panel en segundo plano. Si cambiaron las listas, recarga la lista principal sin avisar
+     * y sin cortar el canal que se está viendo.
+     */
+    private fun actualizarPrincipalEnSilencio() {
+        if (!iniciado) return
+        lifecycleScope.launch {
+            val nuevas = withContext(Dispatchers.IO) { obtenerPrincipal() }
+            if (nuevas.map { it.url } == principal.map { it.url }) return@launch
+            val antes = principal
+            principal = nuevas
+            migrarVersionAnterior()
+            val viendoPrincipal = seleccionActual()?.clave == PRINCIPAL
+            when {
+                // Primera lista cargada desde el panel mientras se pedía agregar una a mano.
+                dialogoInicial?.isShowing == true && nuevas.isNotEmpty() -> {
+                    dialogoInicial?.dismiss()
+                    prefs.seleccion = PRINCIPAL
+                    cargarLista()
+                }
+                viendoPrincipal -> cargarLista(silencioso = true)
+                // Se quitaron todas las listas del panel y el cliente estaba en la principal.
+                antes.isNotEmpty() && nuevas.isEmpty() && prefs.seleccion == PRINCIPAL -> cargarLista()
             }
         }
     }
@@ -394,16 +450,24 @@ class MainActivity : AppCompatActivity() {
         return desdeCache to error
     }
 
-    private fun cargarLista() {
+    /**
+     * Carga la lista seleccionada. En modo [silencioso] (cambios hechos desde el panel) no muestra
+     * mensajes, conserva la categoría y la posición, y no interrumpe el canal que se está viendo.
+     */
+    private fun cargarLista(silencioso: Boolean = false) {
         val origen = seleccionActual() ?: return dialogoAgregar(primeraVez = true)
         prefs.seleccion = origen.clave
         tvFuente.text = origen.nombre
-        estado(getString(R.string.cargando_lista))
+        if (!silencioso) estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
             val resultados = withContext(Dispatchers.IO) {
                 origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
             val listas = resultados.mapNotNull { it.first }
+            if (silencioso) {
+                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.unir(listas))
+                return@launch
+            }
             migrarFavoritos(origen, listas.flatten())
             canales = Lista.unir(listas)
             categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
@@ -423,6 +487,25 @@ class MainActivity : AppCompatActivity() {
                 visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
                 reproducir(c)
             }
+        }
+    }
+
+    private fun aplicarEnSilencio(nuevos: List<Canal>) {
+        val catNombre = categorias.getOrNull(catActual)
+        val enfocado = visibles.getOrNull(foco)
+        val listaConFoco = lista.hasFocus()
+        canales = nuevos
+        categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
+            .filter { it != TODAS && it != FAVORITOS }
+        catActual = categorias.indexOf(catNombre).coerceAtLeast(0)
+        adCategorias.categorias = categorias
+        adCategorias.activa = catActual
+        mostrarCategoria(enfocar = false)
+        // El canal que suena sigue sonando; si sigue en la lista, se marca con sus datos nuevos.
+        sonando?.let { s -> canales.firstOrNull { it.url == s.url }?.let { sonando = it; adCanales.sonando = it } }
+        val i = enfocado?.let { e -> visibles.indexOfFirst { it.url == e.url } }?.takeIf { it >= 0 } ?: 0
+        if (visibles.isNotEmpty()) {
+            if (listaConFoco && !completa) enfocar(i) else { foco = i; lista.scrollToPosition(i) }
         }
     }
 
@@ -696,6 +779,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(if (primeraVez) R.string.salir else R.string.cancelar) { _, _ -> if (primeraVez) finish() }
             .setCancelable(!primeraVez)
             .create()
+        if (primeraVez) dialogoInicial = d
         d.setOnShowListener {
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val url = etUrl.text.toString().trim()
@@ -784,12 +868,16 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (sonando != null) { player.prepare(); player.play() }
+        // Al volver a la app se revisa el panel; luego cada 15 minutos.
+        handler.removeCallbacks(revisarPanel)
+        if (iniciado) revisarPanel.run() else handler.postDelayed(revisarPanel, REVISAR_PANEL_MS)
     }
 
     override fun onStop() {
         super.onStop()
         handler.removeCallbacks(reintentar)
         handler.removeCallbacks(vigilarCarga)
+        handler.removeCallbacks(revisarPanel)
         player.pause()
     }
 

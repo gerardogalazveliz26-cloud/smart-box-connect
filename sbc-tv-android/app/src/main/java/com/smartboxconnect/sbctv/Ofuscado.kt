@@ -10,10 +10,15 @@ import android.util.Base64
 object Ofuscado {
     private val CLAVE = "SBC-TV-2026".toByteArray()
 
-    fun listas(): List<Fuente> {
-        val datos = runCatching { Base64.decode(BuildConfig.LISTAS, Base64.DEFAULT) }.getOrNull() ?: return emptyList()
+    /** Descifra un texto guardado con ofuscar() de build.gradle.kts. */
+    fun texto(cifrado: String): String {
+        val datos = runCatching { Base64.decode(cifrado, Base64.DEFAULT) }.getOrNull() ?: return ""
         for (i in datos.indices) datos[i] = (datos[i].toInt() xor CLAVE[i % CLAVE.size].toInt()).toByte()
-        return String(datos, Charsets.UTF_8).lines().mapNotNull { linea ->
+        return String(datos, Charsets.UTF_8).trim()
+    }
+
+    fun listas(): List<Fuente> {
+        return texto(BuildConfig.LISTAS).lines().mapNotNull { linea ->
             val partes = linea.split("|", limit = 2).map { it.trim() }
             when {
                 partes.size == 2 && partes[1].startsWith("http", true) -> Fuente(partes[0].ifBlank { "Lista" }, partes[1])
