@@ -16,7 +16,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         // Índice de logos por nombre de canal (≈ 0,7 MB): se lee en segundo plano.
-        Thread { Logos.cargarIndice(this) }.start()
+        Thread { Logos.cargarIndice(this); Paises.cargarIndice(this) }.start()
     }
 
     /** Logos de canales: en equipos de gama baja, menos memoria y colores de 16 bits. */
@@ -48,6 +48,15 @@ class App : Application(), ImageLoaderFactory {
 }
 
 object Equipo {
+    /** Android TV / TV Box: modo de TV del sistema, launcher de TV o sin pantalla táctil. */
+    fun pareceTv(ctx: Context): Boolean {
+        val ui = ctx.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager
+        val pm = ctx.packageManager
+        return ui?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+            pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+            !pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
+    }
+
     @Volatile private var cache: Boolean? = null
 
     /** TV Box y celulares de poca memoria (≤ 1,5 GB de RAM o marcados como «low RAM» por Android). */

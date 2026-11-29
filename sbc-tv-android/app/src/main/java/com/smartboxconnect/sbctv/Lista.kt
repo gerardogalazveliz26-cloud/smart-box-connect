@@ -21,6 +21,8 @@ data class Canal(
     val url: String,
     val userAgent: String = "",
     val referer: String = "",
+    /** Grupo original de la lista (group-title): se usa para saber el país del canal. */
+    val grupo: String = "",
 )
 
 /** Lee listas M3U (#EXTM3U) o JSON ({"canales":[...]}, el mismo formato de la versión web). */
@@ -68,6 +70,7 @@ object Lista {
                         url = l,
                         userAgent = ua.ifBlank { info["user-agent"].orEmpty() },
                         referer = ref,
+                        grupo = info["group-title"].orEmpty().trim(),
                     )
                     info = emptyMap(); nombre = null; ua = ""; ref = ""
                 }
@@ -92,6 +95,7 @@ object Lista {
                 url = url,
                 userAgent = o.optString("userAgent"),
                 referer = o.optString("referer"),
+                grupo = o.optString("grupo").ifBlank { o.optString("categoria") },
             )
         }
         return numerar(crudos)

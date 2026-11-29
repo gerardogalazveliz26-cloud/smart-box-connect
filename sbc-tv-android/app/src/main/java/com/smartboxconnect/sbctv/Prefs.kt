@@ -27,6 +27,22 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("actual", -1)
         set(v) = sp.edit().putInt("actual", v).apply()
 
+    /** Dónde se usa la app: "tv" (TV / TV Box) o "celular" (celular / tablet). null = aún no se elige. */
+    var modo: String?
+        get() = sp.getString("modo", null)
+        set(v) = sp.edit().putString("modo", v).apply()
+
+    /** Actualizaciones: versión que el usuario dejó «para más tarde», hasta cuándo, y última revisión. */
+    var actualizacionPospuesta: Int
+        get() = sp.getInt("act_pospuesta", 0)
+        set(v) = sp.edit().putInt("act_pospuesta", v).apply()
+    var pospuestaHasta: Long
+        get() = sp.getLong("act_hasta", 0L)
+        set(v) = sp.edit().putLong("act_hasta", v).apply()
+    var ultimaRevisionActualizacion: Long
+        get() = sp.getLong("act_revision", 0L)
+        set(v) = sp.edit().putLong("act_revision", v).apply()
+
     /** "principal" o la URL de una lista del usuario. */
     var seleccion: String?
         get() = sp.getString("seleccion", null)
@@ -94,6 +110,7 @@ class Prefs(ctx: Context) {
                         url = it.optString("url"),
                         userAgent = it.optString("userAgent"),
                         referer = it.optString("referer"),
+                        grupo = it.optString("grupo"),
                     )
                 }
             }.filter { it.url.isNotBlank() }
@@ -104,6 +121,7 @@ class Prefs(ctx: Context) {
                 arr.put(
                     JSONObject().put("numero", it.numero).put("nombre", it.nombre).put("categoria", it.categoria)
                         .put("logo", it.logo).put("url", it.url).put("userAgent", it.userAgent).put("referer", it.referer)
+                        .put("grupo", it.grupo)
                 )
             }
             sp.edit().putString("favoritos", arr.toString()).apply()

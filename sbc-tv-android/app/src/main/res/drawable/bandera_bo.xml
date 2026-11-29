@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bandera simplificada (BO): generada por herramientas, se muestra junto a Boxi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="20dp"
+    android:viewportWidth="30"
+    android:viewportHeight="20">
+    <group>
+        <clip-path android:pathData="M2,0h26a2,2 0 0,1 2,2v16a2,2 0 0,1 -2,2h-26a2,2 0 0,1 -2,-2v-16a2,2 0 0,1 2,-2z" />
+        <path android:fillColor="#D52B1E" android:pathData="M0,0h30v6.67667h-30z" />
+        <path android:fillColor="#F9E300" android:pathData="M0,6.66667h30v6.67667h-30z" />
+        <path android:fillColor="#007934" android:pathData="M0,13.3333h30v6.67667h-30z" />
+        <!-- brillo metálico -->
+        <path android:fillColor="#33FFFFFF" android:pathData="M0,0h30v6c-10,2 -20,2 -30,0z" />
+    </group>
+</vector>

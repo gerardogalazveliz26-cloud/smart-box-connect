@@ -81,6 +81,9 @@ class MainActivity : AppCompatActivity() {
         private const val CARGA_MAX_MS = 20_000L
         private const val VIGILAR_VIDEO_MS = 6_000L
         private const val REVISAR_PANEL_MS = 15 * 60_000L
+        private const val REVISAR_ACTUALIZACION_MS = 3 * 60 * 60_000L
+        private const val MODO_TV = "tv"
+        private const val MODO_CELULAR = "celular"
     }
 
     private lateinit var prefs: Prefs
@@ -126,6 +129,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bienvenida: View
     private lateinit var pbCargando: ProgressBar
     private lateinit var ivInfoLogo: ImageView
+    private lateinit var ivInfoBandera: ImageView
     private lateinit var tvInfoCategoria: TextView
     private var gamaBaja = false
     private var splashDesde = 0L
@@ -141,6 +145,9 @@ class MainActivity : AppCompatActivity() {
     private var foco = 0
     private var sonando: Canal? = null
     private var completa = false
+    /** Modo TV / TV Box (horizontal, control remoto) o Celular / Tablet (táctil, gira y desliza). */
+    private var modoTv = false
+    private var eraVertical = false
     private var marcado = ""
     private var busqueda = ""
     private var favoritos: List<Canal> = emptyList()
@@ -203,6 +210,14 @@ class MainActivity : AppCompatActivity() {
             handler.postDelayed(this, REVISAR_PANEL_MS)
         }
     }
+    /** Revisa si hay una versión nueva (al abrir y cada 3 horas). */
+    private val revisarActualizacionAuto = Runnable {
+        // No interrumpe mientras se elige el modo o se ve un canal en pantalla completa.
+        if (prefs.modo == null || completa) programarRevisionActualizacion(60_000)
+        else if (System.currentTimeMillis() - prefs.ultimaRevisionActualizacion >= REVISAR_ACTUALIZACION_MS) revisarActualizacion(manual = false)
+    }
+    private var apkPendiente: File? = null
+    private var dialogoActualizacion: AlertDialog? = null
     private var dialogoInicial: AlertDialog? = null
     private var iniciado = false
     private val reloj = object : Runnable {
@@ -222,6 +237,8 @@ class MainActivity : AppCompatActivity() {
         videoSoftware = prefs.videoSoftware
         senal.putAll(prefs.senal)
         gamaBaja = Equipo.gamaBaja(this)
+        modoTv = prefs.modo?.let { it == MODO_TV } ?: Equipo.pareceTv(this)
+        aplicarOrientacion()
 
         barra = findViewById(R.id.barra)
         cuerpo = findViewById(R.id.cuerpo)
@@ -251,6 +268,7 @@ class MainActivity : AppCompatActivity() {
         bienvenida = findViewById(R.id.bienvenida)
         pbCargando = findViewById(R.id.cargando)
         ivInfoLogo = findViewById(R.id.infoLogo)
+        ivInfoBandera = findViewById(R.id.infoBandera)
         tvInfoCategoria = findViewById(R.id.infoCategoria)
         // Gama baja: sin la imagen de fondo (queda el degradado) para ahorrar memoria.
         if (gamaBaja) findViewById<View>(R.id.fondoImagen).visibility = View.GONE
@@ -315,6 +333,7 @@ class MainActivity : AppCompatActivity() {
             } else false
         }
         pantalla.setOnClickListener { if (sonando != null) pantallaCompleta(!completa) }
+        prepararGestos()
 
         crearPlayer()
 
@@ -329,6 +348,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        eraVertical = esVertical()
         aplicarDisposicion()
         reloj.run()
 
@@ -342,6 +362,8 @@ class MainActivity : AppCompatActivity() {
             principal = withContext(Dispatchers.IO) { obtenerPrincipal() }
             migrarVersionAnterior()
             iniciado = true
+            // Primera vez: se pregunta dónde se usará (la lista se carga mientras tanto).
+            if (prefs.modo == null) elegirModo(primeraVez = true)
             if (seleccionActual() == null) {
                 estado(getString(R.string.sin_lista))
                 dialogoAgregar(primeraVez = true)
@@ -762,6 +784,7 @@ class MainActivity : AppCompatActivity() {
                 val guardadas = withContext(Dispatchers.IO) {
                     Logos.cargarIndice(this@MainActivity)
                     Categorias.cargarIndice(this@MainActivity)
+                    Paises.cargarIndice(this@MainActivity)
                     origen.fuentes.map { f -> async { leerCache(f.url) } }.awaitAll()
                 }
                 if (guardadas.all { it != null }) {
@@ -776,6 +799,7 @@ class MainActivity : AppCompatActivity() {
             val resultados = withContext(Dispatchers.IO) {
                 Logos.cargarIndice(this@MainActivity) // para buscar logos por nombre
                 Categorias.cargarIndice(this@MainActivity) // categorías reales de los canales
+                Paises.cargarIndice(this@MainActivity) // país de cada canal (Boxi con su bandera)
                 origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
             val listas = resultados.mapNotNull { it.first }.map { Categorias.asignar(depurar(origen, it)) }
@@ -1293,7 +1317,16 @@ class MainActivity : AppCompatActivity() {
     private fun mostrarInfo(c: Canal) {
         tvInfoNum.text = c.numero.toString()
         tvInfoNombre.text = if (c.url in favUrls) "★ ${c.nombre}" else c.nombre
-        tvInfoCategoria.text = c.categoria
+        // Boxi en el país del canal: con su bandera, y el país junto a la categoría.
+        val pais = Paises.de(c)
+        if (pais != null) {
+            ivInfoBandera.setImageResource(pais.bandera)
+            ivInfoBandera.visibility = View.VISIBLE
+            tvInfoCategoria.text = getString(R.string.pais_categoria, pais.nombre, c.categoria)
+        } else {
+            ivInfoBandera.visibility = View.GONE
+            tvInfoCategoria.text = c.categoria
+        }
         if (Logos.candidatos(c, 192, 128).isNotEmpty()) {
             Logos.cargar(ivInfoLogo, ivInfoLogo.parent as View, View(this), c, 192, 128)
         } else {
@@ -1305,7 +1338,77 @@ class MainActivity : AppCompatActivity() {
         handler.postDelayed(ocultarInfo, 4_000)
     }
 
-    private fun esVertical() = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    /** En modo TV siempre se usa la disposición horizontal, aunque el equipo diga otra cosa. */
+    private fun esVertical() = !modoTv && resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    /** TV: siempre horizontal. Celular: libre (vertical para elegir, horizontal para ver en grande). */
+    private fun aplicarOrientacion() {
+        requestedOrientation = when {
+            modoTv -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            completa -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    /** Diálogo «¿Dónde vas a usar SBC TV?»: la primera vez y desde Listas. */
+    @SuppressLint("InflateParams")
+    private fun elegirModo(primeraVez: Boolean) {
+        val v = LayoutInflater.from(this).inflate(R.layout.dialogo_modo, null)
+        val sugeridoTv = Equipo.pareceTv(this)
+        v.findViewById<TextView>(R.id.modoSugerido).text = getString(
+            R.string.modo_sugerido, getString(if (sugeridoTv) R.string.modo_tv else R.string.modo_celular),
+        )
+        // En celular vertical angosto, las dos opciones una debajo de la otra.
+        if (resources.configuration.screenWidthDp < 360) {
+            v.findViewById<LinearLayout>(R.id.opcionesModo).orientation = LinearLayout.VERTICAL
+            listOf(R.id.modoTv, R.id.modoCelular).forEach { id ->
+                v.findViewById<View>(id).layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    val m = (6 * resources.displayMetrics.density).toInt(); setMargins(0, m, 0, m)
+                }
+            }
+        }
+        val d = AlertDialog.Builder(this).setView(v).setCancelable(!primeraVez).create()
+        fun elegido(tv: Boolean) {
+            d.dismiss()
+            prefs.modo = if (tv) MODO_TV else MODO_CELULAR
+            if (tv != modoTv || primeraVez) {
+                modoTv = tv
+                if (completa && !tv) pantallaCompleta(false)
+                aplicarOrientacion()
+                eraVertical = esVertical()
+                aplicarDisposicion()
+                Toast.makeText(this, getString(R.string.modo_cambiado, getString(if (tv) R.string.modo_tv else R.string.modo_celular)), Toast.LENGTH_SHORT).show()
+            }
+        }
+        v.findViewById<View>(R.id.modoTv).setOnClickListener { elegido(true) }
+        v.findViewById<View>(R.id.modoCelular).setOnClickListener { elegido(false) }
+        d.setOnShowListener {
+            // Con el control remoto, el foco parte en la opción recomendada (o en la actual).
+            val inicial = if (primeraVez) sugeridoTv else modoTv
+            v.findViewById<View>(if (inicial) R.id.modoTv else R.id.modoCelular).requestFocus()
+        }
+        d.show()
+    }
+
+    /** Celular: en pantalla completa, deslizar hacia arriba/abajo cambia de canal; un toque sale/entra. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun prepararGestos() {
+        val gestos = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: android.view.MotionEvent) = true
+            override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
+                pantalla.performClick(); return true
+            }
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val inicio = e1 ?: return false
+                val dy = e2.y - inicio.y
+                val dx = e2.x - inicio.x
+                if (sonando == null || !completa || kotlin.math.abs(dy) < 120 || kotlin.math.abs(dy) < kotlin.math.abs(dx) * 1.5f) return false
+                zapping(if (dy < 0) 1 else -1)
+                return true
+            }
+        })
+        pantalla.setOnTouchListener { _, e -> gestos.onTouchEvent(e) }
+    }
 
     private fun pantallaCompleta(si: Boolean) {
         completa = si
@@ -1314,7 +1417,7 @@ class MainActivity : AppCompatActivity() {
             if (esVertical()) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             sonando?.let { mostrarInfo(it) }
         } else {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            aplicarOrientacion()
         }
         aplicarDisposicion()
         if (!si) enfocar(foco.coerceIn(0, (visibles.size - 1).coerceAtLeast(0)))
@@ -1322,6 +1425,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        val vertical = esVertical()
+        // Celular: al girar a horizontal con un canal sonando, se ve en pantalla completa (como YouTube).
+        if (!modoTv && eraVertical && !vertical && sonando != null && !completa) {
+            eraVertical = false
+            pantallaCompleta(true)
+            return
+        }
+        eraVertical = vertical
         aplicarDisposicion()
     }
 
@@ -1445,6 +1556,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
         opciones += getString(R.string.agregar_lista) to { dialogoAgregar(primeraVez = false) }
+        opciones += getString(R.string.modo_actual, getString(if (modoTv) R.string.modo_tv else R.string.modo_celular)) to {
+            elegirModo(primeraVez = false)
+        }
+        opciones += getString(R.string.act_buscar, BuildConfig.VERSION_NAME) to { revisarActualizacion(manual = true) }
         if (actual != null) opciones += getString(R.string.actualizar_lista) to { cargarLista() }
         // La lista principal no se puede borrar.
         if (actual != null && actual.clave != PRINCIPAL) opciones += getString(R.string.borrar_lista) to { confirmarBorrar() }
@@ -1560,8 +1675,118 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- Ciclo de vida ---------------- */
 
+    private fun programarRevisionActualizacion(espera: Long) {
+        handler.removeCallbacks(revisarActualizacionAuto)
+        handler.postDelayed(revisarActualizacionAuto, espera)
+    }
+
+    private fun revisarActualizacion(manual: Boolean) {
+        if (dialogoActualizacion?.isShowing == true) return
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Actualizador.buscar(cliente) } }
+            if (r.isSuccess) prefs.ultimaRevisionActualizacion = System.currentTimeMillis()
+            val v = r.getOrNull()
+            when {
+                isFinishing -> Unit
+                v == null && manual -> Toast.makeText(
+                    this@MainActivity,
+                    if (r.isSuccess) getString(R.string.act_al_dia, BuildConfig.VERSION_NAME) else getString(R.string.act_sin_conexion),
+                    Toast.LENGTH_LONG,
+                ).show()
+                v == null -> Unit
+                !manual && prefs.actualizacionPospuesta == v.codigo && System.currentTimeMillis() < prefs.pospuestaHasta -> Unit
+                else -> mostrarActualizacion(v)
+            }
+            if (!manual) programarRevisionActualizacion(REVISAR_ACTUALIZACION_MS)
+        }
+    }
+
+    /** Aviso con el cartel de Boxi: «Actualizar ahora» descarga con avance y abre el instalador. */
+    @SuppressLint("InflateParams")
+    private fun mostrarActualizacion(v: Actualizador.Version) {
+        val vista = LayoutInflater.from(this).inflate(R.layout.dialogo_actualizacion, null)
+        val cartel = vista.findViewById<ImageView>(R.id.cartel)
+        val avance = vista.findViewById<ProgressBar>(R.id.actAvance)
+        val estadoAct = vista.findViewById<TextView>(R.id.actEstado)
+        val botones = vista.findViewById<View>(R.id.actBotones)
+        val ahora = vista.findViewById<TextView>(R.id.actAhora)
+        vista.findViewById<TextView>(R.id.actTitulo).text = getString(R.string.act_titulo, v.nombre)
+        vista.findViewById<TextView>(R.id.actNotas).text = v.notas.ifBlank { getString(R.string.act_notas_defecto) }
+        val dp = resources.displayMetrics.density
+        cartel.layoutParams.height = ((if (esVertical()) 170 else 210) * dp).toInt()
+        if (v.cartel.startsWith("https://")) {
+            cartel.load(v.cartel) {
+                placeholder(R.drawable.splash_arte); error(R.drawable.splash_arte)
+                if (gamaBaja) size(640, 360)
+            }
+        }
+        val d = AlertDialog.Builder(this).setView(vista).create()
+        dialogoActualizacion = d
+        vista.findViewById<View>(R.id.actLuego).setOnClickListener {
+            prefs.actualizacionPospuesta = v.codigo
+            prefs.pospuestaHasta = System.currentTimeMillis() + 24 * 60 * 60_000L
+            d.dismiss()
+        }
+        ahora.setOnClickListener {
+            botones.visibility = View.GONE
+            avance.visibility = View.VISIBLE
+            avance.progress = 0
+            estadoAct.visibility = View.VISIBLE
+            estadoAct.text = getString(R.string.act_descargando, 0)
+            d.setCancelable(false)
+            lifecycleScope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching {
+                        Actualizador.descargar(this@MainActivity, cliente, v) { p ->
+                            runOnUiThread { avance.progress = p; estadoAct.text = getString(R.string.act_descargando, p) }
+                        }
+                    }
+                }
+                d.setCancelable(true)
+                r.onSuccess { apk ->
+                    estadoAct.text = getString(R.string.act_instalando)
+                    instalar(apk)
+                    botones.visibility = View.VISIBLE
+                    avance.visibility = View.GONE
+                    ahora.setText(R.string.act_ahora)
+                    ahora.requestFocus()
+                }.onFailure { e ->
+                    estadoAct.text = getString(R.string.act_error, e.message ?: e.javaClass.simpleName)
+                    avance.visibility = View.GONE
+                    botones.visibility = View.VISIBLE
+                    ahora.setText(R.string.act_reintentar)
+                    ahora.requestFocus()
+                }
+            }
+        }
+        d.setOnShowListener { ahora.requestFocus() }
+        d.show()
+    }
+
+    private fun instalar(apk: File) {
+        if (!Actualizador.puedeInstalar(this)) {
+            // Android 8+: primero hay que permitir que SBC TV instale apps (una sola vez).
+            apkPendiente = apk
+            Toast.makeText(this, R.string.act_permiso, Toast.LENGTH_LONG).show()
+            try { startActivity(Actualizador.intentPermiso(this)); return } catch (_: Exception) { }
+        }
+        apkPendiente = null
+        try {
+            startActivity(Actualizador.intentInstalar(this, apk))
+        } catch (e: Exception) {
+            Toast.makeText(this, getString(R.string.act_error, e.message ?: ""), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Volvió de la pantalla de permisos: si ya se puede, se instala la actualización descargada.
+        apkPendiente?.let { apk -> if (Actualizador.puedeInstalar(this) && apk.exists()) instalar(apk) }
+    }
+
     override fun onStart() {
         super.onStart()
+        programarRevisionActualizacion(8_000)
         if (sonando != null) { player.prepare(); player.play() }
         // Al volver a la app se revisa el panel; luego cada 15 minutos.
         handler.removeCallbacks(revisarPanel)
@@ -1574,6 +1799,7 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(vigilarCarga)
         handler.removeCallbacks(vigilarVideo)
         handler.removeCallbacks(revisarPanel)
+        handler.removeCallbacks(revisarActualizacionAuto)
         player.pause()
     }
 

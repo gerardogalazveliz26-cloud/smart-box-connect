@@ -427,6 +427,33 @@
                     android:paddingBottom="10dp"
                     android:visibility="gone">
 
+                    <!-- Boxi con la bandera del país del canal -->
+                    <FrameLayout
+                        android:id="@+id/infoBoxi"
+                        android:layout_width="54dp"
+                        android:layout_height="58dp"
+                        android:layout_marginEnd="8dp">
+
+                        <ImageView
+                            android:layout_width="40dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="start|center_vertical"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/mascota" />
+
+                        <ImageView
+                            android:id="@+id/infoBandera"
+                            android:layout_width="28dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="bottom|end"
+                            android:layout_marginBottom="4dp"
+                            android:background="@drawable/marco_bandera"
+                            android:importantForAccessibility="no"
+                            android:padding="1.5dp"
+                            android:scaleType="fitXY" />
+                    </FrameLayout>
+
                     <View
                         android:layout_width="4dp"
                         android:layout_height="44dp"

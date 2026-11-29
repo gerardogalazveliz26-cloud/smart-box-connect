@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape><solid android:color="@color/panel2" /><corners android:radius="100dp" />
-            <stroke android:width="2dp" android:color="@color/acento2" /></shape>
+        <layer-list>
+            <item><shape><corners android:radius="100dp" /><solid android:color="@color/acento2" /></shape></item>
+            <item android:bottom="2dp" android:left="2dp" android:right="2dp" android:top="2dp">
+                <shape><corners android:radius="100dp" /><gradient android:angle="270" android:startColor="#16304F" android:endColor="#0A1730" /></shape></item>
+        </layer-list>
     </item>
     <item>
-        <shape><solid android:color="@color/panel2" /><corners android:radius="100dp" />
-            <stroke android:width="1dp" android:color="@color/borde" /></shape>
+        <layer-list>
+            <item><shape><corners android:radius="100dp" />
+                <gradient android:angle="270" android:startColor="#D9E2EE" android:centerColor="#5D6B82" android:endColor="#AEB9C9" /></shape></item>
+            <item android:bottom="1.5dp" android:left="1.5dp" android:right="1.5dp" android:top="1.5dp">
+                <shape><corners android:radius="100dp" /><gradient android:angle="270" android:startColor="#13294A" android:endColor="#081428" /></shape></item>
+        </layer-list>
     </item>
 </selector>

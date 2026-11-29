@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bandera simplificada (VE): generada por herramientas, se muestra junto a Boxi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="20dp"
+    android:viewportWidth="30"
+    android:viewportHeight="20">
+    <group>
+        <clip-path android:pathData="M2,0h26a2,2 0 0,1 2,2v16a2,2 0 0,1 -2,2h-26a2,2 0 0,1 -2,-2v-16a2,2 0 0,1 2,-2z" />
+        <path android:fillColor="#FFCC00" android:pathData="M0,0h30v6.67667h-30z" />
+        <path android:fillColor="#00247D" android:pathData="M0,6.66667h30v6.67667h-30z" />
+        <path android:fillColor="#CF142B" android:pathData="M0,13.3333h30v6.67667h-30z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M11.05,9.96L11.24,10.50L11.81,10.52L11.36,10.86L11.52,11.41L11.05,11.08L10.58,11.41L10.75,10.86L10.29,10.52L10.87,10.50Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M11.78,8.70L11.97,9.24L12.54,9.25L12.09,9.60L12.25,10.15L11.78,9.82L11.31,10.15L11.48,9.60L11.02,9.25L11.59,9.24Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M12.90,7.76L13.09,8.30L13.66,8.32L13.20,8.66L13.37,9.21L12.90,8.88L12.43,9.21L12.60,8.66L12.14,8.32L12.71,8.30Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M14.27,7.26L14.46,7.80L15.03,7.82L14.58,8.16L14.74,8.71L14.27,8.38L13.80,8.71L13.97,8.16L13.51,7.82L14.08,7.80Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M15.73,7.26L15.92,7.80L16.49,7.82L16.03,8.16L16.20,8.71L15.73,8.38L15.26,8.71L15.42,8.16L14.97,7.82L15.54,7.80Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M17.10,7.76L17.29,8.30L17.86,8.32L17.40,8.66L17.57,9.21L17.10,8.88L16.63,9.21L16.80,8.66L16.34,8.32L16.91,8.30Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M18.22,8.70L18.41,9.24L18.98,9.25L18.52,9.60L18.69,10.15L18.22,9.82L17.75,10.15L17.91,9.60L17.46,9.25L18.03,9.24Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M18.95,9.96L19.13,10.50L19.71,10.52L19.25,10.86L19.42,11.41L18.95,11.08L18.48,11.41L18.64,10.86L18.19,10.52L18.76,10.50Z" />
+        <!-- brillo metálico -->
+        <path android:fillColor="#33FFFFFF" android:pathData="M0,0h30v6c-10,2 -20,2 -30,0z" />
+    </group>
+</vector>

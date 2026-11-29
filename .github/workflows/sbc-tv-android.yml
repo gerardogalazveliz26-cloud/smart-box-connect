@@ -86,9 +86,12 @@ jobs:
         run: |
           set -euo pipefail
           name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          # Mismo número que usa build.gradle.kts (1000 + n.º de ejecución): sube en cada compilación.
+          code=$((1000 + GITHUB_RUN_NUMBER))
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/sbc-tv-$name.apk"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "file=sbc-tv-$name.apk" >> "$GITHUB_OUTPUT"
           sha256sum "out/sbc-tv-$name.apk"
 
@@ -114,3 +117,44 @@ jobs:
               --title "SBC TV $NAME" \
               --notes "Reproductor de listas M3U/JSON para Android TV, TV Box y celulares."
           fi
+
+      # Cada compilación de main se anuncia en updates/sbc-tv.json: las apps instaladas la ven al abrir,
+      # muestran el cartel de Boxi y se actualizan encima. Las novedades salen de sbc-tv-android/NOVEDADES.txt.
+      - name: Anunciar actualización (solo main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+          CODE: ${{ steps.apk.outputs.code }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          sha=$(sha256sum "out/$FILE" | cut -d' ' -f1)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/sbc-tv-android-v$NAME/$FILE"
+          # Comprueba que el APK publicado es este mismo antes de anunciarlo.
+          for i in 1 2 3 4 5; do
+            remoto=$(curl -sfL "$url" | sha256sum | cut -d' ' -f1 || true)
+            [ "$remoto" = "$sha" ] && break
+            sleep 10
+          done
+          [ "$remoto" = "$sha" ] || { echo "El APK publicado no coincide"; exit 1; }
+          notas=""
+          [ -f NOVEDADES.txt ] && notas=$(cat NOVEDADES.txt)
+          cd "$GITHUB_WORKSPACE"
+          git pull --ff-only origin main
+          python3 - "$CODE" "$NAME" "$url" "$sha" "$notas" "$GITHUB_REPOSITORY" <<'PY'
+          import json, os, sys
+          code, name, url, sha, notas, repo = sys.argv[1:]
+          cartel = ""
+          for f in ("sbc-tv-cartel.jpg", "sbc-tv-cartel.png", "sbc-tv-cartel.webp"):
+              if os.path.exists("updates/" + f):
+                  cartel = f"https://raw.githubusercontent.com/{repo}/main/updates/{f}?v={code}"
+                  break
+          data = {"enabled": True, "versionCode": int(code), "versionName": name, "url": url,
+                  "sha256": sha, "notes": notas.strip(), "cartel": cartel}
+          open("updates/sbc-tv.json", "w").write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+          PY
+          cat updates/sbc-tv.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add updates/sbc-tv.json
+          git diff --cached --quiet || { git commit -m "Anunciar SBC TV $NAME ($CODE)"; git push origin HEAD:main; }

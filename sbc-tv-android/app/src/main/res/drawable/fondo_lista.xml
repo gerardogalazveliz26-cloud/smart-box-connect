@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Panel de vidrio oscuro con aro cromado y brillo superior (metalizado). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape><corners android:radius="20dp" /><solid android:color="#331EA0FF" /></shape></item>
-    <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
-        <shape><corners android:radius="19dp" />
-            <gradient android:angle="270" android:startColor="#E60B1B36" android:endColor="#F2040A16" />
-            <stroke android:width="1dp" android:color="#2C5A94" /></shape>
+    <item><shape><corners android:radius="20dp" />
+        <gradient android:angle="270" android:startColor="#E6EEF7" android:centerColor="#5D6B82" android:endColor="#B9C4D3" /></shape></item>
+    <item android:bottom="1.5dp" android:left="1.5dp" android:right="1.5dp" android:top="1.5dp">
+        <shape><corners android:radius="18.5dp" />
+            <gradient android:angle="270" android:startColor="#F2102442" android:centerColor="#F5081630" android:endColor="#FA03080F" /></shape>
+    </item>
+    <item android:bottom="2.5dp" android:left="2.5dp" android:right="2.5dp" android:top="2.5dp">
+        <shape><corners android:radius="17.5dp" /><solid android:color="#00000000" />
+            <stroke android:width="1dp" android:color="#332FA8FF" /></shape>
     </item>
 </layer-list>

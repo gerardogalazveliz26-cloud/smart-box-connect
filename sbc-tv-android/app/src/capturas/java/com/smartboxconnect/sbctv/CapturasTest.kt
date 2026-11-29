@@ -82,7 +82,8 @@ class CapturasTest {
             root.findViewById<View>(R.id.info).visibility = View.VISIBLE
             root.findViewById<TextView>(R.id.infoNum).text = "2"
             root.findViewById<TextView>(R.id.infoNombre).text = "★ TV+"
-            root.findViewById<TextView>(R.id.infoCategoria).text = "Chile"
+            root.findViewById<TextView>(R.id.infoCategoria).text = "Chile · TV abierta"
+            root.findViewById<ImageView>(R.id.infoBandera).setImageResource(R.drawable.bandera_cl)
             root.findViewById<ImageView>(R.id.infoLogo).setImageResource(R.drawable.icono_sbctv)
         }
     }
@@ -266,5 +267,62 @@ class CapturasTest {
             setImageResource(R.drawable.splash_arte)
         }
         paparazzi.snapshot(root)
+    }
+
+    /** Un diálogo centrado sobre la app, como lo muestra AlertDialog. */
+    private fun dialogo(layout: Int, anchoDp: Int, llenarDialogo: (View) -> Unit) {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        val marco = android.widget.FrameLayout(paparazzi.context)
+        marco.addView(root)
+        marco.addView(View(paparazzi.context).apply { setBackgroundColor(0x99000000.toInt()) })
+        val d = LayoutInflater.from(paparazzi.context).inflate(layout, marco, false)
+        llenarDialogo(d)
+        val dp = paparazzi.context.resources.displayMetrics.density
+        marco.addView(d, android.widget.FrameLayout.LayoutParams((anchoDp * dp).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER))
+        paparazzi.snapshot(marco)
+    }
+
+    @Test
+    fun modo_tv() = dialogo(R.layout.dialogo_modo, 560) { d ->
+        d.findViewById<TextView>(R.id.modoSugerido).text = d.resources.getString(R.string.modo_sugerido, d.resources.getString(R.string.modo_tv))
+        d.findViewById<View>(R.id.modoTv).apply { isFocusableInTouchMode = true; post { requestFocus() } }
+    }
+
+    @Test
+    fun modo_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        dialogo(R.layout.dialogo_modo, 340) { d ->
+            d.findViewById<TextView>(R.id.modoSugerido).text = d.resources.getString(R.string.modo_sugerido, d.resources.getString(R.string.modo_celular))
+        }
+    }
+
+    @Test
+    fun actualizacion_tv() = dialogo(R.layout.dialogo_actualizacion, 560) { d ->
+        d.findViewById<TextView>(R.id.actTitulo).text = d.resources.getString(R.string.act_titulo, "2.7.0")
+        d.findViewById<TextView>(R.id.actNotas).text = "• Elige dónde usarás SBC TV: TV o Celular.\n• Boxi viaja por el mundo con la bandera de cada canal.\n• Nuevo diseño metalizado."
+        d.findViewById<View>(R.id.actAhora).apply { isFocusableInTouchMode = true; post { requestFocus() } }
+    }
+
+    @Test
+    fun actualizacion_descargando_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        dialogo(R.layout.dialogo_actualizacion, 340) { d ->
+            d.findViewById<TextView>(R.id.actTitulo).text = d.resources.getString(R.string.act_titulo, "2.7.0")
+            d.findViewById<TextView>(R.id.actNotas).setText(R.string.act_notas_defecto)
+            d.findViewById<View>(R.id.actBotones).visibility = View.GONE
+            d.findViewById<android.widget.ProgressBar>(R.id.actAvance).apply { visibility = View.VISIBLE; progress = 64 }
+            d.findViewById<TextView>(R.id.actEstado).apply { visibility = View.VISIBLE; text = d.resources.getString(R.string.act_descargando, 64) }
+        }
+    }
+
+    @Test
+    fun banderas() {
+        val fila = LinearLayout(paparazzi.context).apply { setBackgroundColor(0xFF050B16.toInt()); setPadding(20, 20, 20, 20) }
+        listOf(R.drawable.bandera_cl, R.drawable.bandera_ar, R.drawable.bandera_mx, R.drawable.bandera_pe, R.drawable.bandera_co,
+            R.drawable.bandera_es, R.drawable.bandera_us, R.drawable.bandera_br).forEach {
+            fila.addView(ImageView(paparazzi.context).apply { setImageResource(it); setPadding(8, 8, 8, 8) }, LinearLayout.LayoutParams(150, 100))
+        }
+        paparazzi.snapshot(fila)
     }
 }

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:angle="270" android:startColor="#CC030A18" android:endColor="#66030A18" />
-</shape>
+<!-- Barra superior: degradado profundo con una línea cromada al pie. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><gradient android:angle="270" android:startColor="#E6030A18" android:endColor="#99030A18" /></shape></item>
+    <item android:top="-2dp" android:left="-2dp" android:right="-2dp">
+        <shape><solid android:color="#00000000" /><stroke android:width="1dp" android:color="#557F93B0" /></shape>
+    </item>
+</layer-list>

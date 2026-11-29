@@ -34,8 +34,10 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 32
-        versionName = "2.6.0"
+        // Cada compilación de GitHub Actions sube el número (1000 + n.º de ejecución): así cada cambio
+        // publicado en main llega como actualización a los equipos (updates/sbc-tv.json).
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1000 + it } ?: 33
+        versionName = "2.7.0"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
@@ -53,6 +55,12 @@ android {
             "String",
             "PANEL_URL",
             "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-listas.json\""
+        )
+        // Aviso de actualizaciones (lo escribe el workflow en cada compilación de main).
+        buildConfigField(
+            "String",
+            "ACTUALIZACION_URL",
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv.json\""
         )
         buildConfigField(
             "String",
