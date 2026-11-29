@@ -635,6 +635,8 @@ class MainActivity : AppCompatActivity() {
         Xtream.cuenta(url)?.let { c ->
             runCatching { return Xtream.m3uEnVivo(cliente, c, UA) }
         }
+        // Enlace de un canal Xtream y el servidor no tiene player_api: se pide la lista M3U de la cuenta.
+        Xtream.cuentaDeCanal(url)?.let { return Descargas.texto(cliente, it, UA) }
         return Descargas.texto(cliente, url, UA)
     }
 

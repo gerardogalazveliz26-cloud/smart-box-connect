@@ -70,7 +70,19 @@ object Xtream {
 
     class Cuenta(val base: String, val usuario: String, val clave: String, val extension: String)
 
+    /** Enlace de UN canal de una cuenta Xtream: http://servidor:puerto/[live/]usuario/clave/123[.ts] */
+    private val CANAL = Regex("^(https?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/\\d+(?:\\.\\w+)?$", RegexOption.IGNORE_CASE)
+
+    /** Si es el enlace de un canal de una cuenta Xtream, la dirección de la cuenta completa (get.php). */
+    fun cuentaDeCanal(url: String): String? {
+        val m = CANAL.find(url.trim()) ?: return null
+        val (base, usuario, clave) = m.destructured
+        if (usuario.equals("hls", true) || usuario.equals("movie", true) || usuario.equals("series", true)) return null
+        return "$base/get.php?username=${Uri.encode(usuario)}&password=${Uri.encode(clave)}&type=m3u_plus&output=ts"
+    }
+
     fun cuenta(url: String): Cuenta? {
+        cuentaDeCanal(url)?.let { return cuenta(it) }
         val u = runCatching { Uri.parse(url) }.getOrNull() ?: return null
         if (u.path?.endsWith("get.php", true) != true) return null
         val usuario = u.getQueryParameter("username") ?: return null
