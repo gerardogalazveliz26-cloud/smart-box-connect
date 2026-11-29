@@ -89,15 +89,29 @@ object Xtream {
      * Deja en la lista M3U de la cuenta solo el canal [id] (su nombre, logo y grupo reales).
      * Si la cuenta no lo trae, arma el canal con el enlace original.
      */
-    fun soloCanal(m3u: String, id: String, enlace: String): String {
+    fun soloCanal(m3u: String, id: String, enlace: String, conAdultos: Boolean = false): String {
         val lineas = m3u.lines()
         val patron = Regex("/$id(\\.\\w+)?$")
+        val sb = StringBuilder("#EXTM3U\n")
+        var encontrado = false
         for (i in lineas.indices) {
-            if (patron.containsMatchIn(lineas[i].trim()) && i > 0 && lineas[i - 1].startsWith("#EXTINF", true)) {
-                return "#EXTM3U\n${lineas[i - 1]}\n${lineas[i].trim()}\n"
+            val l = lineas[i].trim()
+            if (l.isEmpty() || l.startsWith("#") || i == 0 || !lineas[i - 1].startsWith("#EXTINF", true)) continue
+            val extinf = lineas[i - 1]
+            when {
+                !encontrado && patron.containsMatchIn(l) -> { sb.append(extinf).append('\n').append(l).append('\n'); encontrado = true }
+                conAdultos && esAdulto(extinf) -> sb.append(extinf).append('\n').append(l).append('\n')
             }
         }
-        return "#EXTM3U\n#EXTINF:-1,Canal $id\n$enlace\n"
+        if (!encontrado) sb.append("#EXTINF:-1,Canal ").append(id).append('\n').append(enlace).append('\n')
+        return sb.toString()
+    }
+
+    /** Línea #EXTINF de un canal para adultos (por su grupo o su nombre). */
+    private fun esAdulto(extinf: String): Boolean {
+        val grupo = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE).find(extinf)?.groupValues?.get(1).orEmpty()
+        val nombre = extinf.substringAfterLast(',')
+        return Categorias.esAdulto(nombre, grupo)
     }
 
     fun cuenta(url: String): Cuenta? {

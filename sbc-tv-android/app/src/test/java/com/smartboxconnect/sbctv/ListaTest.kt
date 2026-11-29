@@ -130,4 +130,17 @@ class ListaTest {
         val falta = Lista.m3u(Xtream.soloCanal(m3u, "999", "http://s:8080/u/p/999"))
         assertEquals(listOf("http://s:8080/u/p/999"), falta.map { it.url })
     }
+
+    @Test
+    fun adultosAparte() {
+        assertEquals('x', Categorias.codigo("Venus HD", ""))
+        assertEquals('x', Categorias.codigo("Canal 1", "ADULTOS +18"))
+        assertEquals('x', Categorias.codigo("Canal 2", "XXX"))
+        assertEquals('d', Categorias.codigo("ESPN", "DEPORTES"))
+        val m3u = "#EXTM3U\n#EXTINF:-1 group-title=\"DEPORTES\",ESPN\nhttp://s/live/u/p/37.ts\n" +
+            "#EXTINF:-1 group-title=\"ADULTOS +18\",Canal X\nhttp://s/live/u/p/500.ts\n" +
+            "#EXTINF:-1 group-title=\"NOTICIAS\",CNN\nhttp://s/live/u/p/600.ts\n"
+        val c = Lista.m3u(Xtream.soloCanal(m3u, "37", "http://s/u/p/37", conAdultos = true))
+        assertEquals(listOf("ESPN", "Canal X"), c.map { it.nombre })
+    }
 }

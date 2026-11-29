@@ -134,6 +134,13 @@
                     android:text="@string/comunidad" />
 
                 <TextView
+                    android:id="@+id/btnAdultos"
+                    style="@style/BotonBarra"
+                    android:contentDescription="@string/adultos_titulo"
+                    android:drawableStart="@drawable/ic_candado"
+                    android:text="@string/adultos_boton" />
+
+                <TextView
                     android:id="@+id/btnAyuda"
                     style="@style/BotonBarra"
                     android:contentDescription="@string/ayuda"

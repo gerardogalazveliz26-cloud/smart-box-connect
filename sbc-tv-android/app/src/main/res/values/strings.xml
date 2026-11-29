@@ -91,6 +91,7 @@
         <item>Teclas numéricas: escribe el número del canal y espera un segundo.</item>
         <item>Si un canal no suena o tiene otro idioma: tecla verde o tecla de audio.</item>
         <item>Atrás: sale de la pantalla completa. En el celular, toca el video para agrandarlo.</item>
+        <item>+18: los canales para adultos están aparte y protegidos con clave.</item>
     </string-array>
     <string name="ayuda_tv_titulo">Favoritos en TV y TV Box</string>
     <string name="ayuda_celular_titulo">Favoritos en celular y tablet</string>
@@ -101,4 +102,12 @@
     <string name="sin_decodificador">sin decodificador</string>
     <string name="sin_video">sin pista de video</string>
     <string name="error_es_canal">La dirección es el video de un solo canal, no una lista de canales. Usa la dirección de la lista (para cuentas Xtream: …/get.php?username=…&amp;password=…&amp;type=m3u_plus).</string>
+    <string name="adultos_boton">+18</string>
+    <string name="adultos_titulo">Canales para adultos</string>
+    <string name="adultos_mensaje">Este apartado está protegido. Escribe la clave para entrar.</string>
+    <string name="clave">Clave</string>
+    <string name="entrar">Entrar</string>
+    <string name="clave_incorrecta">Clave incorrecta</string>
+    <string name="sin_adultos">No hay canales para adultos en la lista.</string>
+    <string name="adultos_no_favoritos">Los canales +18 no se agregan a favoritos.</string>
 </resources>

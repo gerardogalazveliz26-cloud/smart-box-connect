@@ -74,6 +74,8 @@ class MainActivity : AppCompatActivity() {
         private const val TODAS = "Todos los canales"
         private const val FAVORITOS = "★ Favoritos"
         private const val PRINCIPAL = "principal"
+        private const val ADULTOS = Categorias.ADULTOS
+        private const val CLAVE_ADULTOS = "1234"
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
         private const val REINTENTO_MS = 5_000L
         private const val CARGA_MAX_MS = 20_000L
@@ -165,6 +167,9 @@ class MainActivity : AppCompatActivity() {
     private var videoSoftware: Set<String> = emptySet()
     @Volatile private var usarVideoSoftware = false
     private var actualizandoDesdeCache = false
+    /** Se ingresó la clave del apartado +18 (se vuelve a pedir al salir de él). */
+    private var adultosDesbloqueado = false
+    private fun esAdulto(c: Canal) = c.categoria == ADULTOS
     private var decodificadorVideo = ""
     private val revisarPanel = object : Runnable {
         override fun run() {
@@ -249,6 +254,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnFavoritos).setOnClickListener { abrirFavoritos() }
         btnTodos.setOnClickListener { abrirTodos() }
         findViewById<View>(R.id.btnComunidad).setOnClickListener { abrirComunidad() }
+        findViewById<View>(R.id.btnAdultos).setOnClickListener { abrirAdultos() }
         findViewById<View>(R.id.btnCategorias).setOnClickListener { abrirCategorias() }
         findViewById<View>(R.id.btnAyuda).setOnClickListener { abrirAyuda() }
         findViewById<View>(R.id.btnCerrarCategorias).setOnClickListener { cerrarCategorias() }
@@ -638,7 +644,7 @@ class MainActivity : AppCompatActivity() {
             val m3u = cuenta?.let { c -> runCatching { m3uDeCuenta(c) }.getOrNull() }
                 ?: Xtream.cuentaDeCanal(url)?.let { runCatching { Descargas.texto(cliente, it, UA) }.getOrNull() }
                 ?: ""
-            return Xtream.soloCanal(m3u, id, url.trim())
+            return Xtream.soloCanal(m3u, id, url.trim(), conAdultos = true)
         }
         // Cuenta Xtream completa (get.php): solo los canales en vivo, sin películas ni series.
         Xtream.cuenta(url)?.let { c ->
@@ -726,7 +732,7 @@ class MainActivity : AppCompatActivity() {
             }
             val listas = resultados.mapNotNull { it.first }.map { Categorias.asignar(depurar(origen, it)) }
             if (silencioso) {
-                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas)))
+                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas).distinctBy { it.url }))
                 return@launch
             }
             mostrarListas(origen, listas, resultados.map { it.second })
@@ -739,7 +745,7 @@ class MainActivity : AppCompatActivity() {
             migrarFavoritos(origen, listas.flatten())
             // Los favoritos guardados también pasan a su categoría real.
             Categorias.asignar(favoritos).let { if (it != favoritos) { favoritos = it; prefs.favoritos = it } }
-            canales = Lista.ordenar(Lista.unir(listas))
+            canales = Lista.ordenar(Lista.unir(listas).distinctBy { it.url })
             categorias = categoriasDe(canales)
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
             pintarChips()
@@ -753,7 +759,7 @@ class MainActivity : AppCompatActivity() {
             estado(getString(R.string.elige_canal))
             ocultarSplash()
 
-            canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() }?.let { c ->
+            canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() && !esAdulto(it) }?.let { c ->
                 visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
                 reproducir(c)
             }
@@ -805,9 +811,14 @@ class MainActivity : AppCompatActivity() {
         val cat = categorias.getOrNull(catActual) ?: TODAS
         val q = normalizar(busqueda)
         visibles = when {
-            q.isNotEmpty() -> canales.filter { normalizar(it.nombre).contains(q) || it.numero.toString() == q }
-            cat == TODAS -> canales
-            cat == FAVORITOS -> favoritos
+            // Los canales +18 solo aparecen dentro de su apartado, con la clave ingresada.
+            q.isNotEmpty() -> canales.filter {
+                (normalizar(it.nombre).contains(q) || it.numero.toString() == q) &&
+                    (!esAdulto(it) || (cat == ADULTOS && adultosDesbloqueado))
+            }
+            cat == TODAS -> canales.filter { !esAdulto(it) }
+            cat == FAVORITOS -> favoritos.filter { !esAdulto(it) }
+            cat == ADULTOS -> if (adultosDesbloqueado) canales.filter { esAdulto(it) } else emptyList()
             else -> canales.filter { it.categoria == cat }
         }
         adCanales.canales = visibles
@@ -834,6 +845,7 @@ class MainActivity : AppCompatActivity() {
         if (adCategorias.categorias != chips) adCategorias.categorias = chips
         adCategorias.activa = chips.indexOf(categorias.getOrNull(catActual))
         btnFavoritos.isActivated = categorias.getOrNull(catActual) == FAVORITOS
+        findViewById<View>(R.id.btnAdultos).isActivated = categorias.getOrNull(catActual) == ADULTOS
         btnTodos.isActivated = categorias.getOrNull(catActual) == TODAS
         // Sin categorías (todo en una lista): no se muestra la fila de chips.
         // Las categorías se eligen en el panel «Categorías»; la fila de chips ya no se muestra.
@@ -846,6 +858,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun cambiarCategoria(i: Int) {
         if (categorias.isEmpty()) return
+        val destino = categorias[(i + categorias.size) % categorias.size]
+        if (destino == ADULTOS && !adultosDesbloqueado) {
+            pedirClaveAdultos { adultosDesbloqueado = true; cambiarCategoria(i) }
+            return
+        }
+        if (destino != ADULTOS) adultosDesbloqueado = false
         if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
         catActual = (i + categorias.size) % categorias.size
         pintarChips()
@@ -867,8 +885,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun zapping(paso: Int) {
         // En el apartado de favoritos, CH+/CH− recorre solo los favoritos.
-        val base = if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty())
-            favoritos else canales
+        val catAhora = categorias.getOrNull(catActual)
+        val base = when {
+            catAhora == ADULTOS && adultosDesbloqueado -> canales.filter { esAdulto(it) }
+            catAhora == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty() -> favoritos.filter { !esAdulto(it) }
+            else -> canales.filter { !esAdulto(it) }
+        }
         if (base.isEmpty()) return
         var i = sonando?.let { base.indexOf(it) } ?: -1
         // CH+/CH− salta los canales de YouTube (abrirían otra app).
@@ -897,8 +919,9 @@ class MainActivity : AppCompatActivity() {
         marcado = ""
         tvMarcado.visibility = View.GONE
         val enFavoritos = categorias.getOrNull(catActual) == FAVORITOS
-        val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n } else null)
-            ?: canales.firstOrNull { it.numero == n }
+        val enAdultos = categorias.getOrNull(catActual) == ADULTOS && adultosDesbloqueado
+        val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n && !esAdulto(it) } else null)
+            ?: canales.firstOrNull { it.numero == n && (enAdultos || !esAdulto(it)) }
         if (c == null) {
             Toast.makeText(this, getString(R.string.no_existe, n ?: 0), Toast.LENGTH_SHORT).show()
             return
@@ -910,6 +933,10 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Favoritos ---------------- */
 
     private fun alternarFavorito(c: Canal) {
+        if (esAdulto(c)) {
+            Toast.makeText(this, R.string.adultos_no_favoritos, Toast.LENGTH_SHORT).show()
+            return
+        }
         val agregar = c.url !in favUrls
         favoritos = if (agregar) favoritos + c else favoritos.filter { it.url != c.url }
         favUrls = favoritos.map { it.url }.toSet()
@@ -935,6 +962,49 @@ class MainActivity : AppCompatActivity() {
         if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
         cambiarCategoria(0)
         if (visibles.isNotEmpty()) enfocar(0)
+    }
+
+    /** Apartado +18: pide la clave y muestra solo los canales para adultos. */
+    private fun abrirAdultos() {
+        val i = categorias.indexOf(ADULTOS)
+        if (i < 0) {
+            Toast.makeText(this, R.string.sin_adultos, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (completa) pantallaCompleta(false)
+        cambiarCategoria(i)
+        if (adultosDesbloqueado && visibles.isNotEmpty()) enfocar(0)
+    }
+
+    @SuppressLint("InflateParams")
+    private fun pedirClaveAdultos(alAcertar: () -> Unit) {
+        val campo = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            filters = arrayOf(android.text.InputFilter.LengthFilter(8))
+            hint = getString(R.string.clave)
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9DB2CC.toInt())
+        }
+        val caja = FrameLayout(this).apply {
+            val m = (24 * resources.displayMetrics.density).toInt()
+            setPadding(m, m / 3, m, 0)
+            addView(campo)
+        }
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.adultos_titulo)
+            .setMessage(R.string.adultos_mensaje)
+            .setView(caja)
+            .setPositiveButton(R.string.entrar, null)
+            .setNegativeButton(R.string.cancelar, null)
+            .create()
+        d.setOnShowListener {
+            campo.requestFocus()
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (campo.text.toString() == CLAVE_ADULTOS) { d.dismiss(); alAcertar() }
+                else { campo.text.clear(); campo.error = getString(R.string.clave_incorrecta) }
+            }
+        }
+        d.show()
     }
 
     /** Apartado de favoritos: botón ★ de arriba. */
@@ -1272,6 +1342,7 @@ class MainActivity : AppCompatActivity() {
             R.id.btnTodos to R.string.todos_los_canales,
             R.id.btnCategorias to R.string.categorias,
             R.id.btnFavoritos to R.string.favoritos_boton,
+            R.id.btnAdultos to R.string.adultos_boton,
             R.id.btnAyuda to R.string.ayuda,
             R.id.btnBuscar to R.string.buscar,
             R.id.btnComunidad to R.string.comunidad,
