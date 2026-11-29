@@ -21,8 +21,8 @@ object Ofuscado {
         return texto(BuildConfig.LISTAS).lines().mapNotNull { linea ->
             val partes = linea.split("|", limit = 2).map { it.trim() }
             when {
-                partes.size == 2 && partes[1].startsWith("http", true) -> Fuente(partes[0].ifBlank { "Lista" }, partes[1])
-                partes.size == 1 && partes[0].startsWith("http", true) -> Fuente("Lista", partes[0])
+                partes.size == 2 && esFuenteValida(partes[1]) -> Fuente(partes[0].ifBlank { "Lista" }, partes[1])
+                partes.size == 1 && esFuenteValida(partes[0]) -> Fuente("Lista", partes[0])
                 else -> null
             }
         }

@@ -372,10 +372,10 @@ class MainActivity : AppCompatActivity() {
                 for (i in 0 until arr.length()) {
                     val l = arr.optJSONObject(i) ?: continue
                     val url = l.optString("url").trim()
-                    if (url.startsWith("http", true)) salida += Fuente(l.optString("nombre").ifBlank { "Lista" }, url)
+                    if (esFuenteValida(url)) salida += Fuente(l.optString("nombre").ifBlank { "Lista" }, url)
                 }
             }
-            o.optString("url").trim().takeIf { it.startsWith("http", true) }?.let {
+            o.optString("url").trim().takeIf { esFuenteValida(it) }?.let {
                 salida += Fuente(o.optString("nombre").ifBlank { "Lista" }, it)
             }
             salida
@@ -532,6 +532,8 @@ class MainActivity : AppCompatActivity() {
     private fun archivoCache(url: String) = File(filesDir, "lista_${url.hashCode()}.txt")
 
     private fun descargar(url: String): String {
+        // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
+        if (url.startsWith("asset:", true)) return assets.open(url.substringAfter(':')).bufferedReader().use { it.readText() }
         val req = Request.Builder().url(url).header("User-Agent", UA).build()
         cliente.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")

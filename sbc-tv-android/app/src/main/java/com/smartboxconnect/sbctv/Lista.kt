@@ -3,6 +3,9 @@ package com.smartboxconnect.sbctv
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Direcciones de listas válidas: internet (http/https) o una lista incluida en la app («asset:archivo.m3u»). */
+fun esFuenteValida(url: String) = url.startsWith("http", true) || url.startsWith("asset:", true)
+
 /** Canales que se transmiten por YouTube: se abren en la app de YouTube (el reproductor no puede). */
 fun Canal.esYoutube(): Boolean {
     val u = url.lowercase()
@@ -27,6 +30,7 @@ object Lista {
         return if (t.startsWith("#EXTM3U") || t.contains("#EXTINF")) m3u(t) else json(t)
     }
 
+    private val SIN_COMA = Regex("^#EXTINF:\\s*-?\\d+(\\.\\d+)?\\s*", RegexOption.IGNORE_CASE)
     private val ATRIBUTO = Regex("""([\w-]+)="([^"]*)"""")
 
     fun m3u(texto: String): List<Canal> {
@@ -44,7 +48,9 @@ object Lista {
                     info = attrs.associate { it.groupValues[1].lowercase() to it.groupValues[2] }
                     // El nombre va después de la coma que sigue al último atributo (los atributos pueden tener comas).
                     val coma = l.indexOf(',', attrs.lastOrNull()?.range?.last ?: 0)
-                    nombre = if (coma >= 0) l.substring(coma + 1).trim() else null
+                    nombre = if (coma >= 0) l.substring(coma + 1).trim()
+                    // Sin coma («#EXTINF:-1 TYC SPORTS»): el nombre es lo que sigue a la duración y los atributos.
+                    else ATRIBUTO.replace(l.replace(SIN_COMA, ""), "").trim().takeIf { it.isNotEmpty() }
                 }
                 l.startsWith("#EXTVLCOPT:http-user-agent=", ignoreCase = true) -> ua = l.substringAfter('=').trim()
                 l.startsWith("#EXTVLCOPT:http-referrer=", ignoreCase = true) -> ref = l.substringAfter('=').trim()

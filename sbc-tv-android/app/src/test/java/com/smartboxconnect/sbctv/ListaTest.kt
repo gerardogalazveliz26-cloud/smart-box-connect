@@ -87,4 +87,10 @@ class ListaTest {
         val nombres = listOf("Canal Caracol", "CANAL CARACOL", "CARACOL HD 2", "Canal Uno", "Capital", "Canal Capital HD")
         assertEquals(listOf("CARACOL HD 2", "Canal Capital HD"), nombres.filter { Lista.clave(it) !in excluir })
     }
+
+    @Test
+    fun extinfSinComa() {
+        val c = Lista.m3u("#EXTM3U\n#EXTINF:-1 TYC SPORTS\nhttp://a/1.m3u8\n#EXTINF:-1, CLARO SPORTS\nhttp://a/2.m3u8\n")
+        assertEquals(listOf("TYC SPORTS", "CLARO SPORTS"), c.map { it.nombre })
+    }
 }
