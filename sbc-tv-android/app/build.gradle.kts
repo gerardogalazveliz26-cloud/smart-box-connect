@@ -34,8 +34,8 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 10
-        versionName = "1.8.0"
+        versionCode = 11
+        versionName = "1.8.1"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")

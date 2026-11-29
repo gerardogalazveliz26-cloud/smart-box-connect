@@ -935,6 +935,20 @@ class MainActivity : AppCompatActivity() {
         }
         segunda.visibility = if (vertical) View.VISIBLE else View.GONE
         findViewById<View>(R.id.marcaTexto).visibility = if (vertical) View.GONE else View.VISIBLE
+        // Celular vertical: botones solo con ícono para que quepa el logo.
+        listOf(
+            R.id.btnFavoritos to R.string.favoritos_boton,
+            R.id.btnBuscar to R.string.buscar,
+            R.id.btnListas to R.string.listas,
+        ).forEach { (id, texto) ->
+            findViewById<TextView>(id).apply {
+                text = if (vertical) "" else getString(texto)
+                contentDescription = getString(texto)
+                compoundDrawablePadding = if (vertical) 0 else (8 * dp).toInt()
+                val h = ((if (vertical) 14 else 18) * dp).toInt()
+                setPadding(h, paddingTop, if (vertical) h else (20 * dp).toInt(), paddingBottom)
+            }
+        }
         // En vertical el logo ocupa el espacio libre (alineado a la izquierda) y empuja los botones a la derecha.
         logo.scaleType = if (vertical) ImageView.ScaleType.FIT_START else ImageView.ScaleType.FIT_CENTER
         logo.layoutParams = LinearLayout.LayoutParams(

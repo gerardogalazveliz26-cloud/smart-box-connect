@@ -141,6 +141,12 @@ class CapturasTest {
             layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f)
         }
         root.findViewById<View>(R.id.divisorReloj).visibility = View.GONE
+        listOf(R.id.btnFavoritos, R.id.btnBuscar, R.id.btnListas).forEach { id ->
+            root.findViewById<TextView>(id).apply {
+                text = ""; compoundDrawablePadding = 0
+                setPadding((14 * dp).toInt(), paddingTop, (14 * dp).toInt(), paddingBottom)
+            }
+        }
         pantalla.setBackgroundColor(0xFF000000.toInt())
         pantalla.setPadding(0, 0, 0, 0)
         root.findViewById<View>(R.id.luzArriba).visibility = View.GONE
