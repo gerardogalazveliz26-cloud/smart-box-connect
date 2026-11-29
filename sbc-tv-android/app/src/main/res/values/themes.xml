@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Tema" parent="Theme.AppCompat.NoActionBar">
-        <!-- Mientras arranca la app se ve el mismo fondo de la pantalla de inicio (sin parpadeo blanco). -->
-        <item name="android:windowBackground">@drawable/fondo_splash</item>
+    <style name="TemaBase" parent="Theme.AppCompat.NoActionBar">
+        <!-- Mientras arranca la app se ve el ícono sobre el fondo de la pantalla de inicio (sin parpadeo blanco). -->
+        <item name="android:windowBackground">@drawable/splash_ventana</item>
         <item name="colorPrimary">@color/acento</item>
         <item name="colorPrimaryDark">@color/fondo</item>
         <item name="colorAccent">@color/acento2</item>
@@ -10,6 +10,8 @@
         <item name="android:navigationBarColor">@color/fondo</item>
         <item name="alertDialogTheme">@style/Dialogo</item>
     </style>
+
+    <style name="Tema" parent="TemaBase" />
 
     <style name="Dialogo" parent="ThemeOverlay.AppCompat.Dialog.Alert">
         <item name="android:background">@color/panel</item>

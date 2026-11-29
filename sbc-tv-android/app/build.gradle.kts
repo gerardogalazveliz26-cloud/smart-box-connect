@@ -34,8 +34,8 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.6.0"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Clave del panel (secreto SBCTV_CLAVE_PANEL): descifra las listas que se administran desde panel/sbc-tv.html.
         buildConfigField("String", "CLAVE_PANEL", "\"${ofuscar(System.getenv("SBCTV_CLAVE_PANEL").orEmpty().trim())}\"")

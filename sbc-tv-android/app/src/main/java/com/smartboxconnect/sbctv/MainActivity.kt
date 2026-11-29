@@ -2,7 +2,10 @@ package com.smartboxconnect.sbctv
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -108,6 +111,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnFavoritos: View
     private lateinit var splash: View
     private lateinit var marcaAgua: View
+    private lateinit var bienvenida: View
     private lateinit var pbCargando: ProgressBar
     private lateinit var ivInfoLogo: ImageView
     private lateinit var tvInfoCategoria: TextView
@@ -185,6 +189,7 @@ class MainActivity : AppCompatActivity() {
         btnFavoritos = findViewById(R.id.btnFavoritos)
         splash = findViewById(R.id.splash)
         marcaAgua = findViewById(R.id.marcaAgua)
+        bienvenida = findViewById(R.id.bienvenida)
         pbCargando = findViewById(R.id.cargando)
         ivInfoLogo = findViewById(R.id.infoLogo)
         tvInfoCategoria = findViewById(R.id.infoCategoria)
@@ -439,7 +444,22 @@ class MainActivity : AppCompatActivity() {
         handler.postDelayed(reintentar, REINTENTO_MS)
     }
 
+    /** Los canales de YouTube se abren en la app de YouTube del equipo. */
+    private fun abrirYoutube(c: Canal) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Toast.makeText(this, getString(R.string.abriendo_youtube, c.nombre), Toast.LENGTH_SHORT).show()
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.sin_youtube, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun reproducir(c: Canal, esReintento: Boolean = false) {
+        if (c.esYoutube()) {
+            if (!esReintento) abrirYoutube(c)
+            return
+        }
+        bienvenida.visibility = View.GONE
         handler.removeCallbacks(reintentar)
         handler.removeCallbacks(vigilarCarga)
         val anterior = sonando
@@ -538,7 +558,7 @@ class MainActivity : AppCompatActivity() {
             estado(getString(R.string.elige_canal))
             ocultarSplash()
 
-            canales.firstOrNull { it.numero == prefs.ultimoCanal }?.let { c ->
+            canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() }?.let { c ->
                 visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
                 reproducir(c)
             }
@@ -644,8 +664,16 @@ class MainActivity : AppCompatActivity() {
         val base = if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty())
             favoritos else canales
         if (base.isEmpty()) return
-        val i = sonando?.let { base.indexOf(it) } ?: -1
-        val c = base[((i + paso) % base.size + base.size) % base.size]
+        var i = sonando?.let { base.indexOf(it) } ?: -1
+        // CH+/CH− salta los canales de YouTube (abrirían otra app).
+        var c: Canal
+        var vueltas = 0
+        do {
+            i = ((i + paso) % base.size + base.size) % base.size
+            c = base[i]
+            vueltas++
+        } while (c.esYoutube() && vueltas < base.size)
+        if (c.esYoutube()) return
         reproducir(c)
         visibles.indexOf(c).takeIf { it >= 0 }?.let { if (!completa) enfocar(it) else foco = it }
     }
@@ -736,10 +764,22 @@ class MainActivity : AppCompatActivity() {
         // La mascota se decodifica al tamaño de la vista (poca memoria en equipos de gama baja).
         findViewById<ImageView>(R.id.splashMascota).load(R.drawable.mascota) { crossfade(false) }
         findViewById<ImageView>(R.id.vacioMascota).load(R.drawable.mascota) { crossfade(false) }
+        findViewById<ImageView>(R.id.bienvenidaMascota).load(R.drawable.mascota) { crossfade(false) }
+        if (esVertical()) {
+            val dp = resources.displayMetrics.density
+            findViewById<View>(R.id.splashMascotaCaja).layoutParams =
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = (24 * dp).toInt() }
+        }
         if (!gamaBaja) {
             findViewById<View>(R.id.splashLogo).apply {
                 scaleX = 0.85f; scaleY = 0.85f; alpha = 0f
                 animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(600).start()
+            }
+            // La mascota entra desde abajo.
+            findViewById<View>(R.id.splashMascotaCaja).apply {
+                translationY = 60 * resources.displayMetrics.density; alpha = 0f
+                animate().translationY(0f).alpha(1f).setStartDelay(250).setDuration(650).start()
             }
         }
         // Por si la carga tarda demasiado, la pantalla de inicio no se queda para siempre.
@@ -804,6 +844,9 @@ class MainActivity : AppCompatActivity() {
         barra.visibility = if (completa) View.GONE else View.VISIBLE
         acomodarBarra(vertical)
         tvReloj.visibility = if (vertical) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.bienvenidaMascota).layoutParams = FrameLayout.LayoutParams(
+            ((if (vertical) 84 else 150) * dp).toInt(), ((if (vertical) 126 else 225) * dp).toInt(),
+        )
         listaWrap.visibility = if (completa) View.GONE else View.VISIBLE
         pantalla.setBackgroundResource(if (completa || vertical) R.color.negro else R.drawable.marco_video)
 
@@ -931,6 +974,7 @@ class MainActivity : AppCompatActivity() {
                 player.stop()
                 sonando = null
                 adCanales.sonando = null
+                bienvenida.visibility = View.VISIBLE
                 canales = emptyList()
                 adCanales.canales = emptyList()
                 if (seleccionActual() == null) {

@@ -40,4 +40,8 @@
     <string name="en_vivo">EN VIVO</string>
     <string name="preparando">Preparando tus canales</string>
     <string name="lema">Tu centro de entretenimiento digital</string>
+    <string name="hola">¡Hola!</string>
+    <string name="elige_para_empezar">Elige un canal de la lista para empezar a ver.</string>
+    <string name="abriendo_youtube">Abriendo %1$s en YouTube…</string>
+    <string name="sin_youtube">Este canal se transmite por YouTube. Instala la app de YouTube para verlo.</string>
 </resources>

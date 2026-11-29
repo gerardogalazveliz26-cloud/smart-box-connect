@@ -230,13 +230,72 @@
                     app:surface_type="surface_view"
                     app:use_controller="false" />
 
-                <!-- Logo de agua mientras no hay video -->
+                <!-- Bienvenida: la mascota invita a elegir un canal (antes de reproducir) -->
+                <LinearLayout
+                    android:id="@+id/bienvenida"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content">
+
+                        <View
+                            android:layout_width="190dp"
+                            android:layout_height="190dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/halo" />
+
+                        <ImageView
+                            android:id="@+id/bienvenidaMascota"
+                            android:layout_width="150dp"
+                            android:layout_height="225dp"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="18dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-black"
+                            android:text="@string/hola"
+                            android:textColor="@color/texto"
+                            android:textSize="30sp" />
+
+                        <View
+                            android:layout_width="120dp"
+                            android:layout_height="2dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginBottom="10dp"
+                            android:background="@drawable/linea_luz" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxWidth="280dp"
+                            android:text="@string/elige_para_empezar"
+                            android:textColor="@color/tenue"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Logo de agua mientras carga el video -->
                 <ImageView
                     android:id="@+id/marcaAgua"
                     android:layout_width="140dp"
                     android:layout_height="140dp"
                     android:layout_gravity="center"
                     android:alpha="0.18"
+                    android:visibility="gone"
                     android:importantForAccessibility="no"
                     android:src="@drawable/logo" />
 
@@ -400,42 +459,70 @@
 
             <ImageView
                 android:id="@+id/splashLogo"
-                android:layout_width="220dp"
-                android:layout_height="220dp"
+                android:layout_width="190dp"
+                android:layout_height="190dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/logo" />
 
-            <View
-                android:layout_width="180dp"
-                android:layout_height="2dp"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/linea_luz" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:fontFamily="sans-serif-black"
+                android:letterSpacing="0.06"
+                android:text="@string/marca"
+                android:textColor="@color/texto"
+                android:textSize="26sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:letterSpacing="0.14"
+                android:text="@string/lema"
+                android:textAllCaps="true"
+                android:textColor="@color/tenue"
+                android:textSize="10sp" />
+
+            <ProgressBar
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="200dp"
+                android:layout_height="4dp"
+                android:layout_marginTop="18dp"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/acento2"
+                android:progressBackgroundTint="@color/panel2" />
 
             <TextView
                 android:id="@+id/splashEstado"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:letterSpacing="0.12"
                 android:text="@string/preparando"
                 android:textAllCaps="true"
-                android:textColor="@color/tenue"
-                android:textSize="12sp" />
-
-            <ProgressBar
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_marginTop="12dp"
-                android:indeterminateTint="@color/acento2" />
+                android:textColor="@color/acento2"
+                android:textSize="11sp" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/splashMascota"
-            android:layout_width="200dp"
-            android:layout_height="300dp"
-            android:layout_marginStart="28dp"
-            android:importantForAccessibility="no"
-            android:scaleType="fitCenter" />
+        <FrameLayout
+            android:id="@+id/splashMascotaCaja"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="28dp">
+
+            <View
+                android:layout_width="280dp"
+                android:layout_height="280dp"
+                android:layout_gravity="center"
+                android:background="@drawable/halo" />
+
+            <ImageView
+                android:id="@+id/splashMascota"
+                android:layout_width="210dp"
+                android:layout_height="315dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

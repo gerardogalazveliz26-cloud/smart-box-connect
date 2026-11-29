@@ -49,4 +49,14 @@ class ListaTest {
         val u = Lista.unir(listOf(a, emptyList(), b))
         assertEquals(listOf("B" to 1, "A" to 5, "C" to 6), u.map { it.nombre to it.numero })
     }
+
+    @Test
+    fun limpiaMarcasYDetectaYoutube() {
+        val c = Lista.m3u(
+            "#EXTM3U\n#EXTINF:-1 group-title=\"Argentina\",Encuentro Ⓨ Ⓖ\nhttps://www.youtube.com/user/encuentro/live\n" +
+                "#EXTINF:-1,Telefe\nhttps://x.com/telefe.m3u8\n"
+        )
+        assertEquals(listOf("Encuentro", "Telefe"), c.map { it.nombre })
+        assertEquals(listOf(true, false), c.map { it.esYoutube() })
+    }
 }

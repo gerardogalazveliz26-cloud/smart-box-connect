@@ -3,6 +3,12 @@ package com.smartboxconnect.sbctv
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Canales que se transmiten por YouTube: se abren en la app de YouTube (el reproductor no puede). */
+fun Canal.esYoutube(): Boolean {
+    val u = url.lowercase()
+    return "youtube.com/" in u || "youtu.be/" in u
+}
+
 data class Canal(
     val numero: Int,
     val nombre: String,
@@ -48,7 +54,8 @@ object Lista {
                 else -> {
                     crudos += Canal(
                         numero = info["tvg-chno"]?.toIntOrNull() ?: 0,
-                        nombre = nombre?.takeIf { it.isNotBlank() } ?: info["tvg-name"] ?: "Canal ${crudos.size + 1}",
+                        nombre = limpiarNombre(nombre?.takeIf { it.isNotBlank() } ?: info["tvg-name"] ?: "")
+                            .ifBlank { "Canal ${crudos.size + 1}" },
                         categoria = info["group-title"]?.takeIf { it.isNotBlank() } ?: "General",
                         logo = info["tvg-logo"].orEmpty(),
                         url = l,
@@ -82,6 +89,10 @@ object Lista {
         }
         return numerar(crudos)
     }
+
+    /** Quita marcas como Ⓨ (YouTube) o Ⓖ (bloqueo geográfico) que usan algunas listas. */
+    fun limpiarNombre(n: String): String =
+        n.replace(Regex("[\\u24B6-\\u24E9]"), "").replace(Regex("\\s+"), " ").trim()
 
     /** Junta varias listas en una: la primera conserva sus números y las siguientes continúan después. */
     fun unir(listas: List<List<Canal>>): List<Canal> {

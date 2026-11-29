@@ -58,6 +58,8 @@ class CapturasTest {
         }
 
         root.findViewById<View>(R.id.marcaAgua).visibility = View.GONE
+        root.findViewById<View>(R.id.bienvenida).visibility = if (info) View.GONE else View.VISIBLE
+        root.findViewById<ImageView>(R.id.bienvenidaMascota).setImageResource(R.drawable.mascota)
         if (info) {
             root.findViewById<View>(R.id.info).visibility = View.VISIBLE
             root.findViewById<TextView>(R.id.infoNum).text = "2"
@@ -72,6 +74,21 @@ class CapturasTest {
         val root = paparazzi.inflate<View>(R.layout.activity_main)
         llenar(root)
         paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun bienvenida_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, foco = 0, info = false)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun icono() {
+        val v = ImageView(paparazzi.context)
+        v.setImageResource(R.mipmap.ic_launcher)
+        v.setBackgroundColor(0xFF202028.toInt())
+        paparazzi.snapshot(v)
     }
 
     @Test
@@ -91,7 +108,6 @@ class CapturasTest {
         (root.findViewById<RecyclerView>(R.id.categorias).adapter as CategoriasAdapter).activa = -1
         root.findViewById<ImageView>(R.id.vacioMascota).setImageResource(R.drawable.mascota)
         root.findViewById<TextView>(R.id.vacio).setText(R.string.sin_favoritos)
-        root.findViewById<View>(R.id.marcaAgua).visibility = View.VISIBLE
         paparazzi.snapshot(root)
     }
 
