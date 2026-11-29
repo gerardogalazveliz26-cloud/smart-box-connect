@@ -90,6 +90,11 @@ object Lista {
         return numerar(crudos)
     }
 
+    /** Nombre comparable: minúsculas, sin tildes ni signos («Cine.AR» → «cinear»). */
+    fun clave(n: String): String =
+        java.text.Normalizer.normalize(limpiarNombre(n), java.text.Normalizer.Form.NFD)
+            .replace(Regex("[^A-Za-z0-9]"), "").lowercase()
+
     /** Quita marcas como Ⓨ (YouTube) o Ⓖ (bloqueo geográfico) que usan algunas listas. */
     fun limpiarNombre(n: String): String =
         n.replace(Regex("[\\u24B6-\\u24E9]"), "").replace(Regex("\\s+"), " ").trim()

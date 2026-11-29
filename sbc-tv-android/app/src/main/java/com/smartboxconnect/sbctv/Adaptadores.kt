@@ -66,7 +66,8 @@ class CanalesAdapter(
         h.num.text = c.numero.toString()
         h.nombre.text = c.nombre
         h.nombre.isSelected = c == sonando
-        h.categoria.text = if (c.esYoutube()) "${c.categoria} · YouTube" else c.categoria
+        h.categoria.text = if (c.esYoutube()) listOf(c.categoria, "YouTube").filter { it.isNotBlank() }.joinToString(" · ") else c.categoria
+        h.categoria.visibility = if (h.categoria.text.isNullOrBlank()) View.GONE else View.VISIBLE
         h.estrella.visibility = if (esFavorito(c)) View.VISIBLE else View.GONE
         h.iniciales.text = iniciales(c.nombre)
         h.iniciales.visibility = View.VISIBLE

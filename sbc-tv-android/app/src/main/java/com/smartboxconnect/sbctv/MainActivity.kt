@@ -135,6 +135,9 @@ class MainActivity : AppCompatActivity() {
     private var favUrls: Set<String> = emptySet()
     /** Listas precargadas: se muestran juntas como «lista principal» y el cliente no las ve ni las edita. */
     private var principal: List<Fuente> = emptyList()
+    /** Ajustes de la lista principal (updates/sbc-tv-config.json o, sin conexión, los del APK). */
+    @Volatile private var excluir: Set<String> = emptySet()
+    @Volatile private var conCategorias = true
 
     /** Lo que se está viendo: la lista principal o una lista del usuario. */
     private class Origen(val clave: String, val nombre: String, val fuentes: List<Fuente>)
@@ -276,6 +279,19 @@ class MainActivity : AppCompatActivity() {
     private fun obtenerPrincipal(): List<Fuente> =
         (Ofuscado.listas() + leerPanel() + leerConfig()).distinctBy { it.url }
 
+    /** Cambió algo de la lista principal (listas, canales excluidos o categorías). */
+    private fun firmaPrincipal() = principal.joinToString("|") { it.url } + "#" + excluir.sorted() + "#" + conCategorias
+
+    /**
+     * Lista principal: sin canales de YouTube, sin los canales excluidos y, si así se configuró,
+     * todo junto sin categorías.
+     */
+    private fun depurar(origen: Origen, lista: List<Canal>): List<Canal> {
+        if (origen.clave != PRINCIPAL) return lista
+        return lista.filter { !it.esYoutube() && Lista.clave(it.nombre) !in excluir }
+            .let { l -> if (conCategorias) l else l.map { it.copy(categoria = "") } }
+    }
+
     /** Lee updates/sbc-tv-listas.json (lo escribe el panel). Si no hay internet, usa la última copia. */
     private fun leerPanel(): List<Fuente> {
         val clave = PanelRemoto.clave()
@@ -299,10 +315,11 @@ class MainActivity : AppCompatActivity() {
     private fun actualizarPrincipalEnSilencio() {
         if (!iniciado) return
         lifecycleScope.launch {
+            val firmaAntes = firmaPrincipal()
             val nuevas = withContext(Dispatchers.IO) { obtenerPrincipal() }
-            if (nuevas.map { it.url } == principal.map { it.url }) return@launch
             val antes = principal
             principal = nuevas
+            if (firmaPrincipal() == firmaAntes) return@launch
             migrarVersionAnterior()
             val viendoPrincipal = seleccionActual()?.clave == PRINCIPAL
             when {
@@ -329,9 +346,17 @@ class MainActivity : AppCompatActivity() {
             clienteRapido.newCall(req).execute().use { r ->
                 if (r.isSuccessful) r.body?.string() else null
             }
-        }.getOrNull()?.also { prefs.configRemota = it } ?: prefs.configRemota ?: return emptyList()
+        }.getOrNull()?.also { prefs.configRemota = it } ?: prefs.configRemota
+        // Valores del APK por si el archivo no se puede leer.
+        excluir = BuildConfig.EXCLUIR.split("|").map { Lista.clave(it) }.filter { it.isNotEmpty() }.toSet()
+        conCategorias = BuildConfig.CATEGORIAS
+        if (texto == null) return emptyList()
         return runCatching {
             val o = org.json.JSONObject(texto)
+            o.optJSONArray("excluir")?.let { arr ->
+                excluir = (0 until arr.length()).map { Lista.clave(arr.optString(it)) }.filter { it.isNotEmpty() }.toSet()
+            }
+            if (o.has("categorias")) conCategorias = o.optBoolean("categorias", true)
             if (!o.optBoolean("enabled", true)) return emptyList()
             val salida = ArrayList<Fuente>()
             o.optJSONArray("listas")?.let { arr ->
@@ -539,7 +564,7 @@ class MainActivity : AppCompatActivity() {
             val resultados = withContext(Dispatchers.IO) {
                 origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
-            val listas = resultados.mapNotNull { it.first }
+            val listas = resultados.mapNotNull { it.first }.map { depurar(origen, it) }
             if (silencioso) {
                 if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.unir(listas))
                 return@launch
@@ -547,7 +572,7 @@ class MainActivity : AppCompatActivity() {
             migrarFavoritos(origen, listas.flatten())
             canales = Lista.unir(listas)
             categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
-                .filter { it != TODAS && it != FAVORITOS }
+                .filter { it.isNotBlank() && it != TODAS && it != FAVORITOS }
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
             pintarChips()
             mostrarCategoria(enfocar = true)
@@ -573,7 +598,7 @@ class MainActivity : AppCompatActivity() {
         val listaConFoco = lista.hasFocus()
         canales = nuevos
         categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
-            .filter { it != TODAS && it != FAVORITOS }
+            .filter { it.isNotBlank() && it != TODAS && it != FAVORITOS }
         catActual = categorias.indexOf(catNombre).coerceAtLeast(0)
         pintarChips()
         mostrarCategoria(enfocar = false)
@@ -638,6 +663,11 @@ class MainActivity : AppCompatActivity() {
         if (adCategorias.categorias != chips) adCategorias.categorias = chips
         adCategorias.activa = chips.indexOf(categorias.getOrNull(catActual))
         btnFavoritos.isActivated = categorias.getOrNull(catActual) == FAVORITOS
+        // Sin categorías (todo en una lista): no se muestra la fila de chips.
+        val hayChips = chips.size > 1
+        rvCategorias.visibility = if (hayChips) View.VISIBLE else View.INVISIBLE
+        findViewById<View>(R.id.filaCategorias).visibility =
+            if (hayChips && rvCategorias.parent === findViewById<View>(R.id.filaCategorias)) View.VISIBLE else View.GONE
     }
 
     private fun cambiarCategoria(i: Int) {

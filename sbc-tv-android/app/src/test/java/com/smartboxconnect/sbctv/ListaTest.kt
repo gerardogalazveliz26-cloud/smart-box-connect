@@ -59,4 +59,12 @@ class ListaTest {
         assertEquals(listOf("Encuentro", "Telefe"), c.map { it.nombre })
         assertEquals(listOf(true, false), c.map { it.esYoutube() })
     }
+
+    @Test
+    fun claveDeNombre() {
+        assertEquals("cinear", Lista.clave("Cine.AR"))
+        assertEquals("tectv", Lista.clave("Tec TV"))
+        assertEquals("encuentro", Lista.clave("Encuentro Ⓨ Ⓖ"))
+        assertEquals("television", Lista.clave("Televisión"))
+    }
 }

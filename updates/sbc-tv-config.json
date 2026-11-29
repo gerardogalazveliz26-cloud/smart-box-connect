@@ -1,5 +1,12 @@
 {
   "enabled": true,
+  "categorias": false,
+  "excluir": [
+    "Aunar",
+    "Cine.AR",
+    "Tec TV",
+    "DeporTV"
+  ],
   "listas": [
     {
       "nombre": "Android Latinos TV",
