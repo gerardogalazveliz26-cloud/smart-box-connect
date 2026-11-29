@@ -115,6 +115,12 @@
                     android:text="@string/buscar" />
 
                 <TextView
+                    android:id="@+id/btnComunidad"
+                    style="@style/BotonBarra"
+                    android:drawableStart="@drawable/ic_comunidad"
+                    android:text="@string/comunidad" />
+
+                <TextView
                     android:id="@+id/btnListas"
                     style="@style/BotonBarra"
                     android:layout_marginEnd="0dp"
@@ -499,6 +505,9 @@
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- ===== Comunidad: Telegram, Instagram y donaciones ===== -->
+    <include layout="@layout/panel_social" />
 
     <!-- ===== Pantalla de inicio: arte de la mascota con el logo ===== -->
     <FrameLayout

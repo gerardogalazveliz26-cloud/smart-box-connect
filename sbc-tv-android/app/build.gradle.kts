@@ -34,8 +34,8 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.8.1"
+        versionCode = 12
+        versionName = "1.9.0"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
@@ -109,5 +109,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
 }

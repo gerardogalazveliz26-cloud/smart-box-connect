@@ -83,6 +83,41 @@ class CapturasTest {
         paparazzi.snapshot(root)
     }
 
+    private fun llenarComunidad(root: View, vertical: Boolean) {
+        root.findViewById<View>(R.id.splash).visibility = View.GONE
+        val panel = root.findViewById<View>(R.id.panelSocial)
+        panel.visibility = View.VISIBLE
+        val cont = root.findViewById<LinearLayout>(R.id.tarjetasRedes)
+        cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        val lado = (150 * root.resources.displayMetrics.density).toInt()
+        Redes.todas.forEach { red ->
+            val t = LayoutInflater.from(root.context).inflate(R.layout.tarjeta_red, cont, false)
+            t.findViewById<ImageView>(R.id.redIcono).apply { setImageResource(red.icono); setBackgroundResource(red.insignia) }
+            t.findViewById<TextView>(R.id.redTitulo).setText(red.titulo)
+            t.findViewById<TextView>(R.id.redDescripcion).setText(red.descripcion)
+            t.findViewById<View>(R.id.redLinea).setBackgroundResource(red.linea)
+            t.findViewById<ImageView>(R.id.redQr).setImageBitmap(Redes.qr(red.url, lado))
+            t.findViewById<TextView>(R.id.redBoton).apply { setText(red.boton); setBackgroundResource(red.fondoBoton) }
+            cont.addView(t)
+        }
+    }
+
+    @Test
+    fun comunidad_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        llenarComunidad(root, vertical = false)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun comunidad_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenarComunidad(root, vertical = true)
+        paparazzi.snapshot(root)
+    }
+
     @Test
     fun icono() {
         val v = ImageView(paparazzi.context)

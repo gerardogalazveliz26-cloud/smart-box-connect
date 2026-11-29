@@ -13,6 +13,12 @@ import java.util.concurrent.TimeUnit
 
 class App : Application(), ImageLoaderFactory {
 
+    override fun onCreate() {
+        super.onCreate()
+        // Índice de logos por nombre de canal (≈ 0,7 MB): se lee en segundo plano.
+        Thread { Logos.cargarIndice(this) }.start()
+    }
+
     /** Logos de canales: en equipos de gama baja, menos memoria y colores de 16 bits. */
     override fun newImageLoader(): ImageLoader {
         val baja = Equipo.gamaBaja(this)

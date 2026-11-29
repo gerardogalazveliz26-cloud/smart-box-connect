@@ -67,4 +67,17 @@ class ListaTest {
         assertEquals("encuentro", Lista.clave("Encuentro Ⓨ Ⓖ"))
         assertEquals("television", Lista.clave("Televisión"))
     }
+
+    @Test
+    fun claveDeLogo() {
+        assertEquals("canal13", Logos.clave("CL | CANAL 13 HD"))
+        assertEquals("telefe", Logos.clave("[AR] Telefe (Backup)"))
+        assertEquals("chilevision", Logos.clave("Chilevisión FHD"))
+    }
+
+    @Test
+    fun ordenAlfabeticoYNumeracion() {
+        val c = Lista.ordenar(Lista.m3u("#EXTM3U\n#EXTINF:-1,telefe\nhttp://a/1\n#EXTINF:-1,Ámerica\nhttp://a/2\n#EXTINF:-1,Canal 26\nhttp://a/3\n"))
+        assertEquals(listOf("Ámerica" to 1, "Canal 26" to 2, "telefe" to 3), c.map { it.nombre to it.numero })
+    }
 }

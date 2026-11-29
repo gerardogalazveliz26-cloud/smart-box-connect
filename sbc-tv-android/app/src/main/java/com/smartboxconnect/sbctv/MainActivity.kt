@@ -109,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etBuscar: EditText
     private lateinit var vacioCaja: View
     private lateinit var btnFavoritos: View
+    private lateinit var panelSocial: View
     private lateinit var splash: View
     private lateinit var marcaAgua: View
     private lateinit var bienvenida: View
@@ -190,6 +191,7 @@ class MainActivity : AppCompatActivity() {
         etBuscar = findViewById(R.id.etBuscar)
         vacioCaja = findViewById(R.id.vacioCaja)
         btnFavoritos = findViewById(R.id.btnFavoritos)
+        panelSocial = findViewById(R.id.panelSocial)
         splash = findViewById(R.id.splash)
         marcaAgua = findViewById(R.id.marcaAgua)
         bienvenida = findViewById(R.id.bienvenida)
@@ -223,6 +225,8 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnListas).setOnClickListener { dialogoListas() }
         findViewById<View>(R.id.btnFavoritos).setOnClickListener { abrirFavoritos() }
+        findViewById<View>(R.id.btnComunidad).setOnClickListener { abrirComunidad() }
+        findViewById<View>(R.id.btnCerrarRedes).setOnClickListener { cerrarComunidad() }
         findViewById<View>(R.id.btnBuscar).setOnClickListener {
             if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
         }
@@ -247,6 +251,7 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this) {
             when {
+                panelSocial.visibility == View.VISIBLE -> cerrarComunidad()
                 completa -> pantallaCompleta(false)
                 etBuscar.visibility == View.VISIBLE -> cerrarBuscador()
                 else -> finish()
@@ -562,15 +567,16 @@ class MainActivity : AppCompatActivity() {
         if (!silencioso) estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
             val resultados = withContext(Dispatchers.IO) {
+                Logos.cargarIndice(this@MainActivity) // para buscar logos por nombre
                 origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
             val listas = resultados.mapNotNull { it.first }.map { depurar(origen, it) }
             if (silencioso) {
-                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.unir(listas))
+                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas)))
                 return@launch
             }
             migrarFavoritos(origen, listas.flatten())
-            canales = Lista.unir(listas)
+            canales = Lista.ordenar(Lista.unir(listas))
             categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
                 .filter { it.isNotBlank() && it != TODAS && it != FAVORITOS }
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
@@ -764,6 +770,50 @@ class MainActivity : AppCompatActivity() {
         if (visibles.isNotEmpty()) enfocar(0)
     }
 
+    /* ---------------- Comunidad ---------------- */
+
+    private fun abrirComunidad() {
+        if (completa) pantallaCompleta(false)
+        val cont = findViewById<LinearLayout>(R.id.tarjetasRedes)
+        cont.orientation = if (esVertical()) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        if (cont.childCount == 0) {
+            val lado = (150 * resources.displayMetrics.density).toInt()
+            Redes.todas.forEach { red ->
+                val t = LayoutInflater.from(this).inflate(R.layout.tarjeta_red, cont, false)
+                t.findViewById<ImageView>(R.id.redIcono).apply {
+                    setImageResource(red.icono); setBackgroundResource(red.insignia)
+                }
+                t.findViewById<TextView>(R.id.redTitulo).setText(red.titulo)
+                t.findViewById<TextView>(R.id.redDescripcion).setText(red.descripcion)
+                t.findViewById<View>(R.id.redLinea).setBackgroundResource(red.linea)
+                t.findViewById<ImageView>(R.id.redQr).setImageBitmap(Redes.qr(red.url, lado))
+                t.findViewById<TextView>(R.id.redBoton).apply {
+                    setText(red.boton)
+                    setBackgroundResource(red.fondoBoton)
+                    setOnClickListener { abrirEnlace(red.url) }
+                }
+                cont.addView(t)
+            }
+        }
+        panelSocial.visibility = View.VISIBLE
+        if (!gamaBaja) { panelSocial.alpha = 0f; panelSocial.animate().alpha(1f).setDuration(220).start() }
+        cont.getChildAt(0)?.findViewById<View>(R.id.redBoton)?.requestFocus()
+    }
+
+    private fun cerrarComunidad() {
+        panelSocial.visibility = View.GONE
+        findViewById<View>(R.id.btnComunidad).requestFocus()
+    }
+
+    /** Abre el enlace en la app correspondiente (Telegram, Instagram) o en el navegador. */
+    private fun abrirEnlace(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.sin_navegador, Toast.LENGTH_LONG).show()
+        }
+    }
+
     /* ---------------- Buscador ---------------- */
 
     private fun abrirBuscador() {
@@ -832,8 +882,8 @@ class MainActivity : AppCompatActivity() {
         tvInfoNum.text = c.numero.toString()
         tvInfoNombre.text = if (c.url in favUrls) "★ ${c.nombre}" else c.nombre
         tvInfoCategoria.text = c.categoria
-        if (c.logo.isNotBlank()) {
-            Logos.cargar(ivInfoLogo, ivInfoLogo.parent as View, View(this), c.logo, 192, 128)
+        if (Logos.candidatos(c, 192, 128).isNotEmpty()) {
+            Logos.cargar(ivInfoLogo, ivInfoLogo.parent as View, View(this), c, 192, 128)
         } else {
             (ivInfoLogo.parent as View).setBackgroundResource(R.drawable.fondo_logo)
             ivInfoLogo.setImageResource(R.drawable.icono_sbctv)
@@ -939,6 +989,7 @@ class MainActivity : AppCompatActivity() {
         listOf(
             R.id.btnFavoritos to R.string.favoritos_boton,
             R.id.btnBuscar to R.string.buscar,
+            R.id.btnComunidad to R.string.comunidad,
             R.id.btnListas to R.string.listas,
         ).forEach { (id, texto) ->
             findViewById<TextView>(id).apply {
@@ -1044,6 +1095,8 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
         val k = e.keyCode
+        // En el panel de Comunidad el control remoto solo navega entre sus botones.
+        if (panelSocial.visibility == View.VISIBLE) return super.dispatchKeyEvent(e)
         // Escribiendo en el buscador: las teclas van al texto; ▼ baja a los resultados.
         if (etBuscar.hasFocus()) {
             if (k == KeyEvent.KEYCODE_DPAD_DOWN && visibles.isNotEmpty()) {

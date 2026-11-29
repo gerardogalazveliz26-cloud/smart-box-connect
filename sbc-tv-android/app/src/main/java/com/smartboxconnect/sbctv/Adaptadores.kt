@@ -71,7 +71,7 @@ class CanalesAdapter(
         h.estrella.visibility = if (esFavorito(c)) View.VISIBLE else View.GONE
         h.iniciales.text = iniciales(c.nombre)
         h.iniciales.visibility = View.VISIBLE
-        Logos.cargar(h.logo, h.logo.parent as View, h.iniciales, c.logo, 176, 112)
+        Logos.cargar(h.logo, h.logo.parent as View, h.iniciales, c, 176, 112)
     }
 
     private fun iniciales(nombre: String): String =

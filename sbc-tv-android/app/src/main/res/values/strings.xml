@@ -45,4 +45,19 @@
     <string name="abriendo_youtube">Abriendo %1$s en YouTube…</string>
     <string name="sin_youtube">Este canal se transmite por YouTube. Instala la app de YouTube para verlo.</string>
     <string name="favoritos_boton">Favoritos</string>
+    <string name="comunidad">Comunidad</string>
+    <string name="comunidad_titulo">Únete a Smart Box Connect</string>
+    <string name="comunidad_sub">Novedades, soporte y la comunidad. Escanea el código con tu celular.</string>
+    <string name="escanea_qr">Escanea con tu celular</string>
+    <string name="cerrar">Cerrar</string>
+    <string name="red_telegram">Telegram</string>
+    <string name="red_telegram_desc">Nuestro canal oficial: novedades, actualizaciones y soporte.</string>
+    <string name="red_telegram_boton">Unirme al canal</string>
+    <string name="red_instagram">Instagram</string>
+    <string name="red_instagram_desc">@smartboxconnect2.0\nFotos, videos y anuncios.</string>
+    <string name="red_instagram_boton">Seguirnos</string>
+    <string name="red_paypal">Donaciones</string>
+    <string name="red_paypal_desc">¿Te gusta SBC TV? Apóyanos con una donación por PayPal.</string>
+    <string name="red_paypal_boton">Donar con PayPal</string>
+    <string name="sin_navegador">Este equipo no puede abrir enlaces. Escanea el código QR con tu celular.</string>
 </resources>

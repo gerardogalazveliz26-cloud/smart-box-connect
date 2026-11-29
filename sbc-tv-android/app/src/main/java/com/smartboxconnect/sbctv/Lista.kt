@@ -99,6 +99,13 @@ object Lista {
     fun limpiarNombre(n: String): String =
         n.replace(Regex("[\\u24B6-\\u24E9]"), "").replace(Regex("\\s+"), " ").trim()
 
+    /** Orden alfabético (sin distinguir tildes ni mayúsculas) y numeración 1, 2, 3… en ese orden. */
+    fun ordenar(lista: List<Canal>): List<Canal> {
+        val col = java.text.Collator.getInstance(java.util.Locale("es")).apply { strength = java.text.Collator.PRIMARY }
+        return lista.sortedWith { a, b -> col.compare(a.nombre.trim(), b.nombre.trim()) }
+            .mapIndexed { i, c -> if (c.numero == i + 1) c else c.copy(numero = i + 1) }
+    }
+
     /** Junta varias listas en una: la primera conserva sus números y las siguientes continúan después. */
     fun unir(listas: List<List<Canal>>): List<Canal> {
         var desplazamiento = 0
