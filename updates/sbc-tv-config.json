@@ -1,6 +1,7 @@
 {
   "enabled": true,
   "listas": [
-    { "nombre": "Android Latinos TV", "url": "https://android-latinos.com/tv/tv.php" }
+    { "nombre": "Android Latinos TV", "url": "https://android-latinos.com/tv/tv.php" },
+    { "nombre": "Chile (Free-TV)", "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_chile.m3u8" }
   ]
 }
