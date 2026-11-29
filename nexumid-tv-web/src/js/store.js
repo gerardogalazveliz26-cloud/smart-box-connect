@@ -79,6 +79,9 @@ export const Store = {
   set pin(v) { set("pin", v); },
   get userAgent() { return get("ua", "") || DEFAULT_UA; },
   set userAgent(v) { set("ua", v); },
+  /** Escala de la posición del video para AVPlay: 0 = 1920x1080, 1 = 1280x720, 2 = 960x540 (modelos antiguos). */
+  get rectMode() { return get("rect_mode", 0); },
+  set rectMode(v) { set("rect_mode", v); },
   get livePreview() { return get("live_preview", true); },
   set livePreview(v) { set("live_preview", v); },
   get aspect() { return get("aspect", 0); },

@@ -94,6 +94,18 @@ if (AVPLAY) {
   const opens2 = (await page.evaluate(() => window.__av)).filter((x) => x.startsWith("open")).length;
   check(opens2 > opens, "canal congelado se reconecta solo");
   await page.waitForTimeout(1500);
+  // botón azul: cambia la escala de la vista previa (modos 2 y 3) y luego al reproductor web (modo 4)
+  await key("b"); await page.waitForTimeout(300);
+  check((await page.evaluate(() => window.__av)).includes("rect 753,100,493,277"), "modo 2 aplica la vista previa en escala HD");
+  await key("b"); await page.waitForTimeout(300);
+  check((await page.evaluate(() => window.__av)).includes("rect 565,75,370,208"), "modo 3 aplica la escala de modelos antiguos");
+  await key("b"); await page.waitForTimeout(800);
+  const web = await page.evaluate(() => { const v = document.getElementById("html5video"); return v ? { src: v.src, disp: v.style.display } : null; });
+  check(web && /\.m3u8$/.test(web.src) && web.disp === "block", "modo 4 usa el reproductor web con HLS");
+  await shot("tv-modo-web");
+  await key("b"); await page.waitForTimeout(800);
+  const back = await page.evaluate(() => ({ disp: document.getElementById("html5video").style.display, last: window.__av.filter((x) => x.startsWith("open")).pop() }));
+  check(back.disp === "none" && /\.ts$/.test(back.last), "vuelve a AVPlay (modo 1) y oculta el reproductor web");
 }
 await key("Enter");
 await page.waitForTimeout(1000);

@@ -80,3 +80,10 @@ export function hideApp() {
     if (isTizen) { window.tizen.application.getCurrentApplication().hide(); return; }
   } catch (e) { /* nada */ }
 }
+
+export function platformVersion() {
+  try {
+    if (isTizen) return "Tizen " + window.tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version");
+  } catch (e) { /* nada */ }
+  return isTizen ? "Tizen" : "Navegador";
+}

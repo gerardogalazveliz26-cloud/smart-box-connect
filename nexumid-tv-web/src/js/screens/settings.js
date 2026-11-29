@@ -1,11 +1,11 @@
 // Ajustes: listas, código del equipo, formato, control parental.
 
 import { h, Router, btn, setFocus, simpleKeys, toast, choose, confirm, askPin, askText, dialog } from "../ui.js";
-import { KEYS, appVersion, deviceModel } from "../platform.js";
+import { KEYS, appVersion, deviceModel, platformVersion } from "../platform.js";
 import { Store, DEFAULT_UA } from "../store.js";
 import { display } from "../activation.js";
 import { resetData } from "../data.js";
-import { player } from "../player.js";
+import { player, RECT_NAMES } from "../player.js";
 
 export function SettingsScreen(opts) {
   opts = opts || {};
@@ -45,6 +45,10 @@ export function SettingsScreen(opts) {
       toast(Store.livePreview ? "Vista previa activada" : "OK abrirá los canales en pantalla completa");
       draw(idx());
     }));
+    list.appendChild(row("Ajuste de imagen de la vista previa", RECT_NAMES[Store.rectMode % RECT_NAMES.length] + " · cámbialo si se escucha pero no se ve", () => {
+      toast(player().cycleRectMode());
+      draw(idx());
+    }));
     list.appendChild(row("Formato de imagen", ["Original", "Pantalla completa", "Ajustar"][Store.aspect % 3], () => { toast(player().cycleAspect()); draw(idx()); }));
     list.appendChild(row("User-Agent", Store.userAgent === DEFAULT_UA ? "Predeterminado" : Store.userAgent, () => {
       askText("User-Agent (vacío = predeterminado)", Store.userAgent === DEFAULT_UA ? "" : Store.userAgent, (v) => { Store.userAgent = v.trim(); draw(idx()); });
@@ -59,8 +63,12 @@ export function SettingsScreen(opts) {
     }));
     list.appendChild(section("Otros"));
     list.appendChild(row("Recargar listas", "Vuelve a descargar canales, películas y series", () => { resetData(); toast("Se recargarán al abrir cada sección"); }));
-    list.appendChild(row("Acerca de", "NexumID IPTV para Samsung · versión " + appVersion() + " · " + deviceModel(), () => {
-      dialog({ title: "NexumID IPTV", text: "by Smart Box Connect\nVersión " + appVersion() + "\nEquipo: " + deviceModel() + "\nCódigo: " + display(), buttons: [{ label: "Cerrar" }] });
+    list.appendChild(row("Acerca de y diagnóstico", "Versión " + appVersion() + " · " + deviceModel() + " · " + platformVersion(), () => {
+      dialog({
+        title: "NexumID IPTV", wide: true,
+        text: "by Smart Box Connect\nVersión " + appVersion() + " · " + platformVersion() + "\nEquipo: " + deviceModel() + "\nCódigo: " + display() + "\n" + player().diagnostics().join("\n"),
+        buttons: [{ label: "Cerrar" }],
+      });
     }));
     const rows = list.querySelectorAll(".f");
     setFocus(rows[Math.min(focusIndex || 0, rows.length - 1)]);

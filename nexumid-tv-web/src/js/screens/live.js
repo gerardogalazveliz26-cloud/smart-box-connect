@@ -4,7 +4,7 @@ import { h, Router, VList, toast, img, clock, choose, dialog } from "../ui.js";
 import { KEYS } from "../platform.js";
 import { Store } from "../store.js";
 import { categories, allItems, api } from "../data.js";
-import { player } from "../player.js";
+import { player, WEB_MODE } from "../player.js";
 import { trackMenu } from "./player.js";
 
 const PREVIEW = { x: 1130, y: 150, w: 740, h: 416 };
@@ -45,7 +45,7 @@ export function LiveScreen(opts) {
     cellClass(ch) { return playing && playing.id === ch.id ? " playing" : ""; },
   });
 
-  const hint = h("div", { class: "hint" }, Store.livePreview ? "OK: ver  ·  OK dos veces: pantalla completa  ·  Rojo: favorito  ·  Números: ir al canal" : "OK: ver en pantalla completa  ·  Rojo: favorito  ·  Números: ir al canal");
+  const hint = h("div", { class: "hint" }, Store.livePreview ? "OK: ver  ·  OK dos veces: pantalla completa  ·  Rojo: favorito  ·  Azul: ajustar imagen de la vista previa" : "OK: ver en pantalla completa  ·  Rojo: favorito  ·  Números: ir al canal");
   const el = h("div", { class: "screen live" }, [
     hole,
     h("div", { class: "topbar" }, [title, h("div", { class: "spacer" }), clockEl]),
@@ -132,8 +132,10 @@ export function LiveScreen(opts) {
       if (playing !== ch) return;
       // primero la posición, después abrir: así el video nunca aparece en el lugar equivocado
       if (full) pl.fullscreen(); else pl.setRect(PREVIEW.x, PREVIEW.y, PREVIEW.w, PREVIEW.h);
-      pl.open(api().liveUrl(ch.id, Store.liveFormat), {
+      const web = Store.rectMode === WEB_MODE; // reproductor web del televisor: solo HLS
+      pl.open(api().liveUrl(ch.id, web ? "m3u8" : Store.liveFormat), {
         live: true,
+        web,
         onState(s) {
           state.textContent = s === "loading" ? "Conectando…" : s === "error" ? "Este canal no está disponible ahora" : "";
           state.className = "live-state" + (s === "error" ? " err" : "");
@@ -285,6 +287,14 @@ export function LiveScreen(opts) {
       if (k === KEYS.CH_UP) { if (playing) zap(1); return true; }
       if (k === KEYS.CH_DOWN) { if (playing) zap(-1); return true; }
       if (k === KEYS.PREV_CH) { if (prevChannel) play(prevChannel, full); return true; }
+      if (k === KEYS.BLUE) {
+        const before = Store.rectMode;
+        const name = pl.cycleRectMode();
+        // al entrar o salir del modo web hay que abrir el canal con el otro reproductor
+        if (playing && (before === WEB_MODE || Store.rectMode === WEB_MODE)) play(playing, full);
+        toast(name + " · si no ves la imagen, presiona Azul otra vez", 5000);
+        return true;
+      }
       if (k === KEYS.RED) { toggleFav(full ? playing : (col === 1 ? chList.current : null)); return true; }
       if (full) {
         if (k === KEYS.UP) { zap(1); return true; }

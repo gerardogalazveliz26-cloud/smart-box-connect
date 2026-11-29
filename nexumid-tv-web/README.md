@@ -52,8 +52,8 @@ El `.wgt` sale **sin firmar**. Samsung solo instala apps firmadas con un certifi
 3. En **Device Manager** conecta el televisor (en modo desarrollador, como en el paso 1 de arriba).
 4. Firma e instala:
    ```bash
-   tizen package -t wgt -s <perfil> -- NexumID-IPTV-Samsung-1.0.2.wgt
-   tizen install -n NexumID-IPTV-Samsung-1.0.2.wgt -t <televisor>
+   tizen package -t wgt -s <perfil> -- NexumID-IPTV-Samsung-1.0.3.wgt
+   tizen install -n NexumID-IPTV-Samsung-1.0.3.wgt -t <televisor>
    ```
 
 Con un certificado de *distribuidor* que incluya varios DUID se puede instalar la misma app en varios televisores. Para muchos clientes conviene publicarla en la **Samsung Seller Office**: allí Samsung firma la app y los clientes la bajan de la tienda.

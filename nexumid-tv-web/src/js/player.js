@@ -8,6 +8,12 @@ function avplay() {
   try { return window.webapis && window.webapis.avplay ? window.webapis.avplay : null; } catch (e) { return null; }
 }
 
+// Modos de la vista previa. Los 3 primeros usan AVPlay con distinta escala de coordenadas;
+// el 4.º usa el reproductor web del televisor (HLS), que se ubica solo.
+export const RECT_SCALES = [1, 2 / 3, 0.5, 1];
+export const RECT_NAMES = ["Modo 1 (Full HD)", "Modo 2 (HD)", "Modo 3 (modelos antiguos)", "Modo 4 (reproductor web, HLS)"];
+export const WEB_MODE = 3;
+
 const ASPECTS = [
   { id: "PLAYER_DISPLAY_MODE_LETTER_BOX", css: "contain", name: "Original" },
   { id: "PLAYER_DISPLAY_MODE_FULL_SCREEN", css: "fill", name: "Pantalla completa" },
@@ -16,7 +22,9 @@ const ASPECTS = [
 
 class Player {
   constructor() {
-    this.av = avplay();
+    this.avApi = avplay();
+    this.av = this.avApi; // motor en uso: AVPlay o null (= <video>)
+    this.video = null;
     this.url = null;
     this.opts = {};
     this.rect = { x: 0, y: 0, w: W, h: H };
@@ -24,38 +32,45 @@ class Player {
     this.token = 0;
     this.retries = 0;
     this.timer = 0;
-    if (!this.av) {
-      this.video = document.createElement("video");
-      this.video.id = "html5video";
-      this.video.setAttribute("playsinline", "");
-      document.body.insertBefore(this.video, document.body.firstChild);
-      const v = this.video;
-      v.addEventListener("playing", () => this._state("playing"));
-      v.addEventListener("pause", () => { if (this.state === "playing") this._state("paused"); });
-      v.addEventListener("waiting", () => this._state("loading"));
-      v.addEventListener("ended", () => this._ended());
-      v.addEventListener("error", () => this._error("No se pudo reproducir"));
-      v.addEventListener("timeupdate", () => this._tick(v.currentTime * 1000));
-    } else {
+    if (this.avApi) {
       const o = document.createElement("object");
       o.id = "avplayer";
       o.setAttribute("type", "application/avplayer");
       document.body.insertBefore(o, document.body.firstChild);
       document.addEventListener("visibilitychange", () => {
         try {
-          if (document.hidden) { if (this.url) this.av.suspend(); } else if (this.url) this.av.restore();
+          if (!this.url || !this.av) return;
+          if (document.hidden) this.av.suspend(); else this.av.restore();
         } catch (e) { /* nada */ }
       });
-    }
+    } else this._video();
     this.applyAspect();
   }
 
-  /** Abre una dirección. opts: { live, startAt(ms), onState, onTime, onEnd, onError, onSubtitle } */
+  _video() {
+    if (this.video) return this.video;
+    const v = document.createElement("video");
+    v.id = "html5video";
+    v.setAttribute("playsinline", "");
+    document.body.insertBefore(v, document.body.firstChild);
+    v.addEventListener("playing", () => { if (!this.av) this._state("playing"); });
+    v.addEventListener("pause", () => { if (!this.av && this.state === "playing") this._state("paused"); });
+    v.addEventListener("waiting", () => { if (!this.av) this._state("loading"); });
+    v.addEventListener("ended", () => { if (!this.av) this._ended(); });
+    v.addEventListener("error", () => { if (!this.av && this.url) this._error("No se pudo reproducir"); });
+    v.addEventListener("timeupdate", () => { if (!this.av) this._tick(v.currentTime * 1000); });
+    this.video = v;
+    return v;
+  }
+
+  /** Abre una dirección. opts: { live, web (usar <video>), startAt(ms), onState, onTime, onEnd, onError, onSubtitle } */
   open(url, opts) {
     this.stop();
     this.url = url;
     this.opts = opts || {};
     this.retries = 0;
+    this.av = this.avApi && !this.opts.web ? this.avApi : null;
+    if (!this.av) this._video();
     this._start();
   }
 
@@ -69,6 +84,9 @@ class Player {
     const url = this.url;
     if (!this.av) {
       const v = this.video;
+      v.style.display = "block";
+      this._applyRect();
+      this.applyAspect();
       v.src = url;
       if (this.opts.startAt) {
         const s = this.opts.startAt / 1000;
@@ -191,6 +209,8 @@ class Player {
       try { this.av.close(); } catch (e) { /* nada */ }
     } else {
       try { this.video.pause(); this.video.removeAttribute("src"); this.video.load(); } catch (e) { /* nada */ }
+      // en el televisor, el <video> negro taparía la imagen de AVPlay
+      if (this.avApi) this.video.style.display = "none";
     }
   }
 
@@ -215,10 +235,13 @@ class Player {
   _applyRect() {
     const r = this.rect;
     if (this.av) {
-      // AVPlay siempre usa coordenadas de 1920x1080, sea cual sea la resolución de la app
-      // (en televisores HD la app corre a 1280x720 y no hay que convertir).
+      // Samsung documenta coordenadas de 1920x1080, pero algunos modelos (HD o antiguos) usan otra escala.
+      // Se puede elegir en Ajustes o con el botón azul en TV en vivo.
+      const f = RECT_SCALES[Store.rectMode % RECT_SCALES.length];
+      const x = Math.round(r.x * f), y = Math.round(r.y * f), w = Math.round(r.w * f), hh = Math.round(r.h * f);
+      this.lastRect = [x, y, w, hh].join(",");
       try {
-        this.av.setDisplayRect(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h));
+        this.av.setDisplayRect(x, y, w, hh);
         this.av.setDisplayMethod(ASPECTS[Store.aspect % ASPECTS.length].id);
       } catch (e) { /* aún no abierto */ }
     } else {
@@ -226,6 +249,28 @@ class Player {
       const s = this.video.style;
       s.left = r.x * sx + "px"; s.top = r.y * sy + "px"; s.width = r.w * sx + "px"; s.height = r.h * sy + "px";
     }
+  }
+
+  /** Cambia la escala de la vista previa y la aplica al instante. */
+  cycleRectMode() {
+    Store.rectMode = (Store.rectMode + 1) % RECT_SCALES.length;
+    this._applyRect();
+    return RECT_NAMES[Store.rectMode];
+  }
+
+  /** Datos para el diagnóstico (Ajustes → Acerca de). */
+  diagnostics() {
+    const out = [];
+    out.push("Ventana " + window.innerWidth + "x" + window.innerHeight + " · pantalla " + screen.width + "x" + screen.height + " · escala " + (window.devicePixelRatio || 1));
+    out.push("Reproductor: " + (this.av ? "AVPlay" : this.avApi ? "web del televisor" : "HTML5") + " · " + RECT_NAMES[Store.rectMode % RECT_SCALES.length] + " · último cuadro " + (this.lastRect || "-"));
+    if (this.av) {
+      try { out.push("Estado AVPlay: " + this.av.getState()); } catch (e) { /* nada */ }
+      try {
+        const info = this.av.getCurrentStreamInfo() || [];
+        info.forEach((t) => { if (t.type === "VIDEO") out.push("Video: " + String(t.extra_info || "").replace(/[{}"]/g, "").slice(0, 120)); });
+      } catch (e) { /* nada */ }
+    }
+    return out;
   }
 
   toggle() {
@@ -308,7 +353,7 @@ class Player {
 
   applyAspect() {
     const a = ASPECTS[Store.aspect % ASPECTS.length];
-    if (this.av) { try { this.av.setDisplayMethod(a.id); } catch (e) { /* nada */ } } else this.video.style.objectFit = a.css;
+    if (this.av) { try { this.av.setDisplayMethod(a.id); } catch (e) { /* nada */ } } else if (this.video) this.video.style.objectFit = a.css;
   }
 }
 

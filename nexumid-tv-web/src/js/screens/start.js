@@ -2,7 +2,7 @@
 
 import qrcode from "qrcode-generator";
 import { h, btn, Router, setFocus, simpleKeys, toast, loading, confirm, img, clock, fmtDate, VList } from "../ui.js";
-import { KEYS, exitApp } from "../platform.js";
+import { KEYS, exitApp, appVersion } from "../platform.js";
 import { Store } from "../store.js";
 import { Xtream, parseM3uLink, normalizeServer } from "../xtream.js";
 import { display, fetchActivation, applyActivation, isExpired } from "../activation.js";
@@ -231,6 +231,7 @@ export function HomeScreen() {
       else parts.push("Sin vencimiento");
       if (a.maxCons) parts.push("Conexiones " + a.activeCons + "/" + a.maxCons);
       if (Store.activated && Store.activationExpires) parts.push("Servicio hasta el " + fmtDate(Store.activationExpires));
+      parts.push("v" + appVersion());
       info.textContent = parts.join("   ·   ");
     }).catch((e) => { info.textContent = e.message || "No se pudo conectar con el servidor"; });
   }
