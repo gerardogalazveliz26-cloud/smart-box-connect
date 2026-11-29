@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Identidad Smart Box Connect -->
+    <color name="fondo">#050B16</color>
+    <color name="fondo2">#0A1A33</color>
+    <color name="panel">#0A1730</color>
+    <color name="panel2">#10243F</color>
+    <color name="borde">#1F4F86</color>
+    <color name="texto">#FFFFFF</color>
+    <color name="tenue">#9DB2CC</color>
+    <color name="acento">#1EA0FF</color>
+    <color name="acento2">#3FD4FF</color>
+    <color name="acentoOscuro">#1565D8</color>
+    <color name="oro">#FFC83D</color>
+    <color name="vivo">#FF3B5C</color>
+    <color name="negro">#000000</color>
+    <color name="velo">#E6050B16</color>
+    <color name="textoSobreAcento">#04101F</color>
+</resources>

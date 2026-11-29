@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SBC TV</string>
+    <string name="listas">Listas</string>
+    <string name="mi_lista">Mi lista</string>
+    <string name="agregar_lista">➕  Agregar lista</string>
+    <string name="actualizar_lista">⟳  Actualizar lista actual</string>
+    <string name="borrar_lista">🗑  Borrar lista actual</string>
+    <string name="nombre_lista">Nombre (opcional)</string>
+    <string name="url_lista">URL de la lista M3U o JSON</string>
+    <string name="ayuda_url">Pega el enlace de tu lista, igual que en Roku. Ej.: http://servidor.com/lista.m3u</string>
+    <string name="url_invalida">La URL debe empezar con http:// o https://</string>
+    <string name="guardar">Guardar</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="salir">Salir</string>
+    <string name="borrar">Borrar</string>
+    <string name="confirmar_borrar">¿Borrar la lista «%1$s»?</string>
+    <string name="sin_lista">Agrega tu lista de canales</string>
+    <string name="cargando_lista">Cargando lista…</string>
+    <string name="error_lista">No se pudo cargar la lista. Revisa la URL o tu conexión (botón Listas o tecla MENÚ).</string>
+    <string name="lista_vacia">La lista no tiene canales</string>
+    <string name="sin_canales">No hay canales en esta categoría</string>
+    <string name="elige_canal">Elige un canal</string>
+    <string name="cargando">Cargando…</string>
+    <string name="cargando_canal">Cargando %1$s…</string>
+    <string name="sin_senal">Sin señal. Reintentando…</string>
+    <string name="reconectando">Reconectando…</string>
+    <string name="no_existe">No existe el canal %1$d</string>
+    <string name="buscar">Buscar</string>
+    <string name="buscar_hint">Buscar canal por nombre o número</string>
+    <string name="favoritos">★ Favoritos</string>
+    <string name="sin_resultados">Sin resultados para «%1$s»</string>
+    <string name="sin_favoritos">Aún no tienes favoritos. Aquí se juntan los favoritos de todas tus listas.\n\nMantén presionado OK sobre un canal (o la tecla amarilla del control) para agregarlo. En el celular, mantén el dedo sobre el canal.</string>
+    <string name="fav_agregado">★ %1$s agregado a favoritos</string>
+    <string name="fav_quitado">%1$s quitado de favoritos</string>
+    <string name="error_no_es_lista">La dirección de la lista abre una página web, no una lista de canales. Usa el enlace directo a la lista M3U (botón Listas).</string>
+    <string name="error_formato">La lista no tiene canales o no está en formato M3U o JSON.</string>
+    <string name="lista_principal">Lista principal</string>
+    <string name="marca">SBC <font color="#3FD4FF">TV</font></string>
+    <string name="en_vivo">EN VIVO</string>
+    <string name="preparando">Preparando tus canales</string>
+    <string name="lema">Tu centro de entretenimiento digital</string>
+    <string name="hola">¡Hola!</string>
+    <string name="elige_para_empezar">Elige un canal de la lista para empezar a ver.</string>
+    <string name="abriendo_youtube">Abriendo %1$s en YouTube…</string>
+    <string name="sin_youtube">Este canal se transmite por YouTube. Instala la app de YouTube para verlo.</string>
+    <string name="favoritos_boton">Favoritos</string>
+    <string name="comunidad">Comunidad</string>
+    <string name="comunidad_titulo">Únete a Smart Box Connect</string>
+    <string name="comunidad_sub">Novedades, soporte y la comunidad. Escanea el código con tu celular.</string>
+    <string name="escanea_qr">Escanea con tu celular</string>
+    <string name="cerrar">Cerrar</string>
+    <string name="red_telegram">Telegram</string>
+    <string name="red_telegram_desc">Nuestro canal oficial: novedades, actualizaciones y soporte.</string>
+    <string name="red_telegram_boton">Unirme al canal</string>
+    <string name="red_instagram">Instagram</string>
+    <string name="red_instagram_desc">@smartboxconnect2.0\nFotos, videos y anuncios.</string>
+    <string name="red_instagram_boton">Seguirnos</string>
+    <string name="red_paypal">Donaciones</string>
+    <string name="red_paypal_desc">¿Te gusta SBC TV? Apóyanos con una donación por PayPal.</string>
+    <string name="red_paypal_boton">Donar con PayPal</string>
+    <string name="sin_navegador">Este equipo no puede abrir enlaces. Escanea el código QR con tu celular.</string>
+    <string name="todos_los_canales">Todos los canales</string>
+    <string name="una_pista_audio">Este canal tiene una sola pista de audio</string>
+    <string name="pista_n">Pista %1$d</string>
+    <string name="audio_pista">Audio: %1$s (%2$d de %3$d)</string>
+    <string name="categorias">Categorías</string>
+    <string name="categorias_sub">Elige una categoría para ver solo esos canales.</string>
+    <string name="n_canales">%1$d canales</string>
+    <string name="un_canal">1 canal</string>
+    <string name="ayuda">Ayuda</string>
+    <string name="ayuda_titulo">¿Cómo se usa SBC TV?</string>
+    <string name="ayuda_sub">Pasos simples para TV, TV Box y celular.</string>
+    <string-array name="ayuda_tv">
+        <item>Con las flechas ▲▼ del control, ubícate sobre el canal que quieres guardar.</item>
+        <item>Mantén presionado el botón OK (centro) unos 2 segundos. También sirve la tecla amarilla.</item>
+        <item>Aparece una ★ junto al canal: ya está en tus favoritos.</item>
+        <item>Para verlos, sube con ▲ hasta la barra y elige ★ Favoritos.</item>
+        <item>Para quitar uno, repite el paso 2 sobre ese canal.</item>
+    </string-array>
+    <string-array name="ayuda_celular">
+        <item>Busca el canal en la lista (o usa la lupa para encontrarlo).</item>
+        <item>Mantén el dedo sobre el canal 1 segundo.</item>
+        <item>Aparece una ★ junto al canal: ya está en tus favoritos.</item>
+        <item>Toca el botón ★ de arriba para ver solo tus favoritos.</item>
+        <item>Para quitar uno, vuelve a mantener el dedo sobre el canal.</item>
+    </string-array>
+    <string-array name="ayuda_trucos">
+        <item>Todos los canales: vuelve a la lista completa desde Favoritos o el buscador.</item>
+        <item>CH+ / CH− o ▲▼ en pantalla completa: canal siguiente o anterior.</item>
+        <item>Teclas numéricas: escribe el número del canal y espera un segundo.</item>
+        <item>Si un canal no suena o tiene otro idioma: tecla verde o tecla de audio.</item>
+        <item>Atrás: sale de la pantalla completa. En el celular, toca el video para agrandarlo.</item>
+    </string-array>
+    <string name="ayuda_tv_titulo">Favoritos en TV y TV Box</string>
+    <string name="ayuda_celular_titulo">Favoritos en celular y tablet</string>
+    <string name="ayuda_trucos_titulo">Más trucos</string>
+    <string name="titulo_resultados">Resultados · %1$d</string>
+    <string name="video_no_compatible">Este canal usa un formato de video que este equipo no puede mostrar. Prueba en otro equipo o elige otro canal.</string>
+    <string name="info_tecnica">Video: %1$s · Decodificador: %2$s</string>
+    <string name="sin_decodificador">sin decodificador</string>
+    <string name="sin_video">sin pista de video</string>
+</resources>

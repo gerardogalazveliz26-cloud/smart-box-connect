@@ -1,0 +1,128 @@
+:root {
+  --fondo: #070b14;
+  --panel: #0e1526;
+  --panel2: #16203a;
+  --borde: #22304f;
+  --texto: #e8eefc;
+  --tenue: #8a97b5;
+  --acento: #1e7bff;
+  --acento2: #36c2ff;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 1vw; }            /* escala con la pantalla del TV */
+html, body { height: 100%; }
+body {
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: "Segoe UI", Roboto, "Samsung One", Arial, sans-serif;
+  overflow: hidden;
+}
+
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* Barra superior */
+#barra {
+  display: flex; align-items: center; gap: 2rem;
+  padding: 1rem 2rem;
+  background: linear-gradient(90deg, #0b1630, #070b14);
+  border-bottom: 1px solid var(--borde);
+}
+#marca { font-size: 1.8rem; letter-spacing: .1rem; white-space: nowrap; }
+#marca b { color: var(--acento2); }
+#categorias { display: flex; gap: .6rem; flex: 1; overflow: hidden; }
+.cat {
+  padding: .45rem 1.1rem; border-radius: 2rem;
+  font-size: 1.05rem; color: var(--tenue);
+  background: var(--panel); border: 1px solid var(--borde);
+  white-space: nowrap; cursor: pointer;
+}
+.cat.activa { color: #fff; background: var(--acento); border-color: var(--acento); }
+#reloj { font-size: 1.5rem; color: var(--tenue); }
+
+/* Contenido */
+#contenido { flex: 1; display: flex; min-height: 0; }
+
+#lista-wrap {
+  width: 30%; min-width: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--borde);
+  overflow: hidden;
+}
+#lista { list-style: none; height: 100%; overflow-y: auto; padding: .6rem; scrollbar-width: none; }
+#lista::-webkit-scrollbar { display: none; }
+.canal {
+  display: flex; align-items: center; gap: 1rem;
+  padding: .7rem 1rem; margin-bottom: .35rem;
+  border-radius: .6rem; border: 2px solid transparent;
+  cursor: pointer;
+}
+.canal .num { width: 3rem; text-align: right; font-size: 1.2rem; color: var(--tenue); }
+.canal .logo {
+  width: 4rem; height: 2.6rem; flex: none;
+  border-radius: .4rem; background: var(--panel2) center / contain no-repeat;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; font-weight: bold; color: var(--tenue);
+}
+.canal .nom { font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.canal.sonando .nom { color: var(--acento2); }
+.canal.foco { background: var(--panel2); border-color: var(--acento); }
+.vacio { padding: 2rem; color: var(--tenue); font-size: 1.2rem; line-height: 1.5; }
+
+/* Visor */
+#visor { flex: 1; display: flex; flex-direction: column; padding: 1.5rem; gap: 1rem; min-width: 0; }
+#pantalla {
+  position: relative; flex: 1; min-height: 0;
+  background: #000; border-radius: .8rem; overflow: hidden;
+  border: 1px solid var(--borde);
+}
+#video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+
+#estado {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; color: var(--tenue); background: rgba(0,0,0,.55);
+  text-align: center; padding: 2rem;
+}
+#info {
+  position: absolute; left: 1.5rem; bottom: 1.5rem;
+  display: flex; align-items: center; gap: 1rem;
+  padding: .8rem 1.4rem; border-radius: .6rem;
+  background: rgba(7, 11, 20, .85); border-left: .3rem solid var(--acento);
+}
+#info-num { font-size: 2rem; font-weight: bold; color: var(--acento2); }
+#info-logo { height: 2.6rem; max-width: 6rem; object-fit: contain; }
+#info-logo[src=""] { display: none; }
+#info-nombre { font-size: 1.6rem; }
+#marcado {
+  position: absolute; right: 1.5rem; top: 1.5rem;
+  font-size: 3.5rem; font-weight: bold; color: #fff;
+  padding: .3rem 1.2rem; border-radius: .6rem; background: rgba(30,123,255,.85);
+}
+.oculto { display: none !important; }
+
+#ayuda { display: flex; flex-wrap: wrap; gap: 1.4rem; font-size: 1rem; color: var(--tenue); }
+kbd {
+  font-family: inherit; color: var(--texto);
+  background: var(--panel2); border: 1px solid var(--borde);
+  border-radius: .3rem; padding: .1rem .45rem; margin-right: .3rem;
+}
+
+/* Pantalla completa */
+body.completa #barra, body.completa #lista-wrap, body.completa #ayuda { display: none; }
+body.completa #visor { padding: 0; }
+body.completa #pantalla { border: 0; border-radius: 0; }
+
+/* Celular / pantallas angostas */
+@media (max-width: 800px) {
+  html { font-size: 3.6vw; }
+  body { overflow: auto; }
+  #barra { padding: .8rem 1rem; gap: 1rem; flex-wrap: wrap; }
+  #categorias { order: 3; flex-basis: 100%; overflow-x: auto; }
+  #contenido { flex-direction: column-reverse; }
+  #lista-wrap { width: 100%; border-right: 0; flex: 1; }
+  #visor { flex: none; padding: 0; }
+  #pantalla { flex: none; aspect-ratio: 16 / 9; border-radius: 0; border: 0; }
+  #ayuda { display: none; }
+}

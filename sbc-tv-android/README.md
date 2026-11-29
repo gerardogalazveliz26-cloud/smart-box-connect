@@ -1,0 +1,77 @@
+# SBC TV para Android
+
+Reproductor de **listas de canales M3U o JSON** para Android TV, TV Box y celulares (Android 5.0 o superior). Funciona igual que en Roku: pegas la URL de tu lista y aparecen los canales.
+
+## Cómo se usa
+
+1. Abre la app. La primera vez pide **Agregar lista**: un nombre (opcional) y la **URL de la lista** (`http://…/lista.m3u`).
+2. Aparecen los canales agrupados por categoría (`group-title` del M3U).
+3. Para agregar, cambiar, actualizar o borrar listas: botón **Listas** arriba a la derecha, o tecla **MENÚ** del control.
+
+La lista descargada se guarda en el equipo: si un día no carga, se usa la última copia.
+
+### Buscador
+
+Botón **Buscar** (o la tecla de búsqueda del control). Encuentra canales de toda la lista por nombre, sin importar tildes ni mayúsculas, o por número exacto. Con ▼ bajas a los resultados; con Atrás cierras el buscador.
+
+### Favoritos
+
+- **TV / TV Box**: mantén presionado **OK** sobre un canal, o presiona la **tecla amarilla** (también funciona mientras ves el canal en pantalla completa).
+- **Celular**: mantén el dedo sobre el canal.
+
+Los favoritos aparecen en la categoría **★ Favoritos** y con una estrella en la lista. Botón **★ Favoritos** arriba (o la categoría ★ Favoritos). Reúne los favoritos de **todas** las listas, y se pueden ver aunque la lista de donde salieron no esté cargada. Dentro de favoritos, CH+/CH− recorre solo los favoritos.
+
+## Control remoto
+
+| Tecla | Acción |
+|---|---|
+| ▲ ▼ | moverse por la lista |
+| ◀ ▶ | cambiar de categoría |
+| OK | ver el canal; si ya se está viendo, pantalla completa |
+| CH+ / CH− | canal siguiente / anterior (también ▲▼ en pantalla completa) |
+| 0-9 | ir a un número de canal |
+| INFO | mostrar el canal actual |
+| Mantener OK / tecla amarilla | agregar o quitar de favoritos |
+| Tecla de audio / tecla verde | cambiar la pista de audio del canal |
+| Buscar | abrir el buscador |
+| Atrás | salir de pantalla completa / cerrar |
+
+En el celular: toca un canal para verlo, y toca el video para ponerlo en pantalla completa (gira a horizontal).
+
+## Formatos
+
+- **M3U**: lee `tvg-logo`, `group-title`, `tvg-chno`, `tvg-name`, `#EXTGRP` y las opciones `#EXTVLCOPT:http-user-agent` / `http-referrer`.
+- **JSON**: el mismo formato de la versión web (`../sbc-tv/canales.json`).
+- Audio: incluye FFmpeg para AC-3/E-AC-3 (Dolby), DTS y MP2, que muchos TV Box no decodifican.
+- Video: HLS (`.m3u8`), MPEG-TS (`.ts` y enlaces sin extensión) y MP4. Si la señal se cae, reconecta sola.
+
+## Compilar
+
+El workflow `.github/workflows/sbc-tv-android.yml` prueba y compila el APK en cada push que toque esta carpeta, y lo publica en *Releases* con el tag `sbc-tv-android-v<versión>`.
+
+- Para una versión nueva, sube `versionCode` y `versionName` en `app/build.gradle.kts`.
+- **Firma**: siempre con la clave fija `.github/firma/sbctv.jks`, así cada versión se instala encima de la anterior. No la borres ni la cambies. (Si cargas los secretos `SBCTV_KEYSTORE_*`, se usan esos.)
+
+## Lista principal (listas precargadas)
+
+Las listas precargadas se juntan en una sola **Lista principal**. El cliente ve los canales, pero no ve los nombres ni las direcciones de esas listas, y no puede editarlas ni borrarlas. Sus propias listas sí aparecen en el menú **Listas**.
+
+Hay cuatro lugares para precargar listas (se juntan todas, sin repetir):
+
+| Dónde | Para qué | ¿Hace falta reinstalar? |
+|---|---|---|
+| **Panel** `panel/sbc-tv.html` (recomendado) | Agregar, quitar o desactivar listas, con o sin contraseña. Se guardan **cifradas** en `updates/sbc-tv-listas.json`. | No. Llega sola a los equipos |
+| Secreto de GitHub `SBCTV_LISTAS` | Listas fijas con credenciales. Una por línea: `Nombre|URL`. Van cifradas dentro del APK. | Sí |
+| `gradle.properties` → `sbctv.listas` | Listas fijas públicas. | Sí |
+| `updates/sbc-tv-config.json` | Listas públicas sin cifrar. | No |
+
+### Panel
+
+1. En GitHub → *Settings → Secrets and variables → Actions*, crea el secreto **`SBCTV_CLAVE_PANEL`** con una clave larga (mínimo 8 caracteres) y vuelve a compilar la app (cualquier push a `sbc-tv-android/` o *Run workflow*).
+2. Abre el panel: `https://gerardogalazveliz26-cloud.github.io/smart-box-connect/panel/sbc-tv.html` (GitHub Pages) o el archivo descargado en Chrome.
+3. Pega tu token de GitHub (Contents: Read and write) y **la misma clave** del secreto.
+4. Agrega, quita o desactiva listas y pulsa **Guardar cambios**.
+
+La app revisa el panel al abrir, al volver a ella y cada 15 minutos. Si algo cambió, actualiza los canales en segundo plano, sin mensajes y sin cortar el canal que se está viendo.
+
+Si una URL abre una página web en lugar de una lista M3U, la app lo avisa en pantalla.

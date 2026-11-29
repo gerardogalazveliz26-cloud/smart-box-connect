@@ -1,0 +1,1397 @@
+package com.smartboxconnect.sbctv
+
+import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.addCallback
+import androidx.annotation.OptIn
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.text.Normalizer
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
+
+@OptIn(UnstableApi::class)
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val TODAS = "Todos los canales"
+        private const val FAVORITOS = "★ Favoritos"
+        private const val PRINCIPAL = "principal"
+        private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
+        private const val REINTENTO_MS = 5_000L
+        private const val CARGA_MAX_MS = 20_000L
+        private const val VIGILAR_VIDEO_MS = 6_000L
+        private const val REVISAR_PANEL_MS = 15 * 60_000L
+    }
+
+    private lateinit var prefs: Prefs
+    private lateinit var player: ExoPlayer
+    private lateinit var http: OkHttpDataSource.Factory
+    private val clienteRapido = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .build()
+    private val cliente = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+    private val handler = Handler(Looper.getMainLooper())
+
+    // Vistas
+    private lateinit var barra: View
+    private lateinit var cuerpo: LinearLayout
+    private lateinit var listaWrap: View
+    private lateinit var pantalla: FrameLayout
+    private lateinit var video: PlayerView
+    private lateinit var lista: RecyclerView
+    private lateinit var rvCategorias: RecyclerView
+    private lateinit var tvEstado: TextView
+    private lateinit var tvVacio: TextView
+    private lateinit var info: View
+    private lateinit var tvInfoNum: TextView
+    private lateinit var tvInfoNombre: TextView
+    private lateinit var tvMarcado: TextView
+    private lateinit var tvReloj: TextView
+    private lateinit var tvFuente: TextView
+    private lateinit var etBuscar: EditText
+    private lateinit var vacioCaja: View
+    private lateinit var btnFavoritos: View
+    private lateinit var btnTodos: View
+    private lateinit var panelSocial: View
+    private lateinit var panelCategorias: View
+    private lateinit var panelAyuda: View
+    private lateinit var tvTituloLista: TextView
+    private lateinit var adTiles: TilesAdapter
+    private lateinit var splash: View
+    private lateinit var marcaAgua: View
+    private lateinit var bienvenida: View
+    private lateinit var pbCargando: ProgressBar
+    private lateinit var ivInfoLogo: ImageView
+    private lateinit var tvInfoCategoria: TextView
+    private var gamaBaja = false
+    private var splashDesde = 0L
+
+    private lateinit var adCanales: CanalesAdapter
+    private lateinit var adCategorias: CategoriasAdapter
+
+    // Estado
+    private var canales: List<Canal> = emptyList()
+    private var visibles: List<Canal> = emptyList()
+    private var categorias: List<String> = listOf(TODAS)
+    private var catActual = 0
+    private var foco = 0
+    private var sonando: Canal? = null
+    private var completa = false
+    private var marcado = ""
+    private var busqueda = ""
+    private var favoritos: List<Canal> = emptyList()
+    private var favUrls: Set<String> = emptySet()
+    /** Listas precargadas: se muestran juntas como «lista principal» y el cliente no las ve ni las edita. */
+    private var principal: List<Fuente> = emptyList()
+    /** Ajustes de la lista principal (updates/sbc-tv-config.json o, sin conexión, los del APK). */
+    @Volatile private var excluir: Set<String> = emptySet()
+    @Volatile private var conCategorias = true
+
+    /** Lo que se está viendo: la lista principal o una lista del usuario. */
+    private class Origen(val clave: String, val nombre: String, val fuentes: List<Fuente>)
+
+    private val ocultarInfo = Runnable { info.visibility = View.GONE }
+    private val reintentar = Runnable { sonando?.let { estado(getString(R.string.reconectando)); reproducir(it, true) } }
+    private val vigilarCarga = Runnable {
+        if (player.playbackState == Player.STATE_BUFFERING) reintentar.run()
+    }
+    private val irAMarcado = Runnable { confirmarMarcado() }
+    private val vigilarVideo = Runnable { revisarVideo() }
+    /** Ya se mostró al menos un cuadro de video del canal actual. */
+    private var primerCuadro = false
+    /** Canales que se ven con el decodificador de video de software (se recuerdan entre sesiones). */
+    private var videoSoftware: Set<String> = emptySet()
+    @Volatile private var usarVideoSoftware = false
+    private var decodificadorVideo = ""
+    private val revisarPanel = object : Runnable {
+        override fun run() {
+            actualizarPrincipalEnSilencio()
+            handler.postDelayed(this, REVISAR_PANEL_MS)
+        }
+    }
+    private var dialogoInicial: AlertDialog? = null
+    private var iniciado = false
+    private val reloj = object : Runnable {
+        override fun run() {
+            val c = Calendar.getInstance()
+            tvReloj.text = String.format("%d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+            handler.postDelayed(this, 15_000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // La pantalla nunca se apaga ni entra el protector de pantalla mientras la app está abierta.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setContentView(R.layout.activity_main)
+        prefs = Prefs(this)
+        videoSoftware = prefs.videoSoftware
+        gamaBaja = Equipo.gamaBaja(this)
+
+        barra = findViewById(R.id.barra)
+        cuerpo = findViewById(R.id.cuerpo)
+        listaWrap = findViewById(R.id.listaWrap)
+        pantalla = findViewById(R.id.pantalla)
+        video = findViewById(R.id.video)
+        lista = findViewById(R.id.lista)
+        rvCategorias = findViewById(R.id.categorias)
+        tvEstado = findViewById(R.id.estado)
+        tvVacio = findViewById(R.id.vacio)
+        info = findViewById(R.id.info)
+        tvInfoNum = findViewById(R.id.infoNum)
+        tvInfoNombre = findViewById(R.id.infoNombre)
+        tvMarcado = findViewById(R.id.marcado)
+        tvReloj = findViewById(R.id.reloj)
+        tvFuente = findViewById(R.id.fuente)
+        etBuscar = findViewById(R.id.etBuscar)
+        vacioCaja = findViewById(R.id.vacioCaja)
+        btnFavoritos = findViewById(R.id.btnFavoritos)
+        btnTodos = findViewById(R.id.btnTodos)
+        panelSocial = findViewById(R.id.panelSocial)
+        panelCategorias = findViewById(R.id.panelCategorias)
+        panelAyuda = findViewById(R.id.panelAyuda)
+        tvTituloLista = findViewById(R.id.tituloLista)
+        splash = findViewById(R.id.splash)
+        marcaAgua = findViewById(R.id.marcaAgua)
+        bienvenida = findViewById(R.id.bienvenida)
+        pbCargando = findViewById(R.id.cargando)
+        ivInfoLogo = findViewById(R.id.infoLogo)
+        tvInfoCategoria = findViewById(R.id.infoCategoria)
+        // Gama baja: sin la imagen de fondo (queda el degradado) para ahorrar memoria.
+        if (gamaBaja) findViewById<View>(R.id.fondoImagen).visibility = View.GONE
+        prepararSplash()
+
+        adCanales = CanalesAdapter(
+            alElegir = { pos -> elegir(pos) },
+            alEnfocar = { pos -> foco = pos },
+            alMantener = { pos -> visibles.getOrNull(pos)?.let { alternarFavorito(it) } },
+            esFavorito = { c -> c.url in favUrls },
+            animar = !gamaBaja,
+        )
+        lista.layoutManager = LinearLayoutManager(this)
+        lista.adapter = adCanales
+        lista.itemAnimator = null
+        lista.setHasFixedSize(true)
+        lista.setItemViewCacheSize(if (gamaBaja) 6 else 20)
+
+        // Favoritos no va en la fila de categorías: tiene su propio botón arriba.
+        adCategorias = CategoriasAdapter { pos ->
+            adCategorias.categorias.getOrNull(pos)?.let { nombre -> cambiarCategoria(categorias.indexOf(nombre)) }
+        }
+        rvCategorias.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        rvCategorias.adapter = adCategorias
+        rvCategorias.itemAnimator = null
+
+        findViewById<View>(R.id.btnListas).setOnClickListener { dialogoListas() }
+        findViewById<View>(R.id.btnFavoritos).setOnClickListener { abrirFavoritos() }
+        btnTodos.setOnClickListener { abrirTodos() }
+        findViewById<View>(R.id.btnComunidad).setOnClickListener { abrirComunidad() }
+        findViewById<View>(R.id.btnCategorias).setOnClickListener { abrirCategorias() }
+        findViewById<View>(R.id.btnAyuda).setOnClickListener { abrirAyuda() }
+        findViewById<View>(R.id.btnCerrarCategorias).setOnClickListener { cerrarCategorias() }
+        findViewById<View>(R.id.btnCerrarAyuda).setOnClickListener { cerrarAyuda() }
+        adTiles = TilesAdapter { cat ->
+            cerrarCategorias()
+            cambiarCategoria(categorias.indexOf(cat.nombre).coerceAtLeast(0))
+            if (visibles.isNotEmpty()) enfocar(0)
+        }
+        findViewById<RecyclerView>(R.id.gridCategorias).apply {
+            adapter = adTiles
+            itemAnimator = null
+        }
+        findViewById<View>(R.id.btnCerrarRedes).setOnClickListener { cerrarComunidad() }
+        findViewById<View>(R.id.btnBuscar).setOnClickListener {
+            if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
+        }
+        etBuscar.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                busqueda = s?.toString().orEmpty()
+                mostrarCategoria(enfocar = false)
+            }
+        })
+        etBuscar.setOnEditorActionListener { _, accion, _ ->
+            if (accion == EditorInfo.IME_ACTION_SEARCH || accion == EditorInfo.IME_ACTION_DONE) {
+                ocultarTeclado()
+                if (visibles.isNotEmpty()) enfocar(0)
+                true
+            } else false
+        }
+        pantalla.setOnClickListener { if (sonando != null) pantallaCompleta(!completa) }
+
+        crearPlayer()
+
+        onBackPressedDispatcher.addCallback(this) {
+            when {
+                panelSocial.visibility == View.VISIBLE -> cerrarComunidad()
+                panelCategorias.visibility == View.VISIBLE -> cerrarCategorias()
+                panelAyuda.visibility == View.VISIBLE -> cerrarAyuda()
+                completa -> pantallaCompleta(false)
+                etBuscar.visibility == View.VISIBLE -> cerrarBuscador()
+                else -> finish()
+            }
+        }
+
+        aplicarDisposicion()
+        reloj.run()
+
+        favoritos = prefs.favoritos
+        favUrls = favoritos.map { it.url }.toSet()
+
+        estado(getString(R.string.cargando_lista))
+        lifecycleScope.launch {
+            // Lista principal = listas del APK (cifradas) + las de updates/sbc-tv-config.json (se pueden
+            // cambiar sin reinstalar). El cliente solo ve «Lista principal», nunca sus nombres ni URL.
+            principal = withContext(Dispatchers.IO) { obtenerPrincipal() }
+            migrarVersionAnterior()
+            iniciado = true
+            if (seleccionActual() == null) {
+                estado(getString(R.string.sin_lista))
+                dialogoAgregar(primeraVez = true)
+            } else {
+                cargarLista()
+            }
+        }
+    }
+
+    /** Listas del APK + las del panel (cifradas) + las públicas de updates/sbc-tv-config.json. */
+    private fun obtenerPrincipal(): List<Fuente> =
+        (Ofuscado.listas() + leerPanel() + leerConfig()).distinctBy { it.url }
+
+    /** Cambió algo de la lista principal (listas, canales excluidos o categorías). */
+    private fun firmaPrincipal() = principal.joinToString("|") { it.url } + "#" + excluir.sorted() + "#" + conCategorias
+
+    /**
+     * Lista principal: sin canales de YouTube, sin los canales excluidos y, si así se configuró,
+     * todo junto sin categorías.
+     */
+    private fun depurar(origen: Origen, lista: List<Canal>): List<Canal> {
+        if (origen.clave != PRINCIPAL) return lista
+        return lista.filter { !it.esYoutube() && Lista.clave(it.nombre) !in excluir }
+    }
+
+    /** Lee updates/sbc-tv-listas.json (lo escribe el panel). Si no hay internet, usa la última copia. */
+    private fun leerPanel(): List<Fuente> {
+        val clave = PanelRemoto.clave()
+        if (clave.isBlank()) return emptyList()
+        val texto = runCatching {
+            val req = Request.Builder().url(BuildConfig.PANEL_URL).header("Cache-Control", "no-cache").build()
+            clienteRapido.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
+        }.getOrNull()
+        val listas = texto?.let { runCatching { PanelRemoto.descifrar(it, clave) }.getOrNull() }
+        if (listas != null) {
+            prefs.panelRemoto = texto
+            return listas
+        }
+        return prefs.panelRemoto?.let { runCatching { PanelRemoto.descifrar(it, clave) }.getOrNull() } ?: emptyList()
+    }
+
+    /**
+     * Revisa el panel en segundo plano. Si cambiaron las listas, recarga la lista principal sin avisar
+     * y sin cortar el canal que se está viendo.
+     */
+    private fun actualizarPrincipalEnSilencio() {
+        if (!iniciado) return
+        lifecycleScope.launch {
+            val firmaAntes = firmaPrincipal()
+            val nuevas = withContext(Dispatchers.IO) { obtenerPrincipal() }
+            val antes = principal
+            principal = nuevas
+            if (firmaPrincipal() == firmaAntes) return@launch
+            migrarVersionAnterior()
+            val viendoPrincipal = seleccionActual()?.clave == PRINCIPAL
+            when {
+                // Primera lista cargada desde el panel mientras se pedía agregar una a mano.
+                dialogoInicial?.isShowing == true && nuevas.isNotEmpty() -> {
+                    dialogoInicial?.dismiss()
+                    prefs.seleccion = PRINCIPAL
+                    cargarLista()
+                }
+                viendoPrincipal -> cargarLista(silencioso = true)
+                // Se quitaron todas las listas del panel y el cliente estaba en la principal.
+                antes.isNotEmpty() && nuevas.isEmpty() && prefs.seleccion == PRINCIPAL -> cargarLista()
+            }
+        }
+    }
+
+    /**
+     * Lee updates/sbc-tv-config.json: {"enabled": true, "listas": [{"nombre": "...", "url": "..."}]}
+     * (también acepta {"nombre": "...", "url": "..."}). Si no hay internet, usa la última copia.
+     */
+    private fun leerConfig(): List<Fuente> {
+        val texto = runCatching {
+            val req = Request.Builder().url(BuildConfig.CONFIG_URL).header("Cache-Control", "no-cache").build()
+            clienteRapido.newCall(req).execute().use { r ->
+                if (r.isSuccessful) r.body?.string() else null
+            }
+        }.getOrNull()?.also { prefs.configRemota = it } ?: prefs.configRemota
+        // Valores del APK por si el archivo no se puede leer.
+        excluir = BuildConfig.EXCLUIR.split("|").map { Lista.clave(it) }.filter { it.isNotEmpty() }.toSet()
+        conCategorias = BuildConfig.CATEGORIAS
+        if (texto == null) return emptyList()
+        return runCatching {
+            val o = org.json.JSONObject(texto)
+            o.optJSONArray("excluir")?.let { arr ->
+                excluir = (0 until arr.length()).map { Lista.clave(arr.optString(it)) }.filter { it.isNotEmpty() }.toSet()
+            }
+            if (o.has("categorias")) conCategorias = o.optBoolean("categorias", true)
+            if (!o.optBoolean("enabled", true)) return emptyList()
+            val salida = ArrayList<Fuente>()
+            o.optJSONArray("listas")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val l = arr.optJSONObject(i) ?: continue
+                    val url = l.optString("url").trim()
+                    if (esFuenteValida(url)) salida += Fuente(l.optString("nombre").ifBlank { "Lista" }, url)
+                }
+            }
+            o.optString("url").trim().takeIf { esFuenteValida(it) }?.let {
+                salida += Fuente(o.optString("nombre").ifBlank { "Lista" }, it)
+            }
+            salida
+        }.getOrDefault(emptyList())
+    }
+
+    /** Versión 1.x: la lista precargada se guardaba como lista del usuario y la selección era un índice. */
+    private fun migrarVersionAnterior() {
+        // Primero la selección (el índice se refiere a la lista antigua, antes de quitar la precargada).
+        if (prefs.seleccion == null && prefs.actualAntiguo >= 0) {
+            prefs.seleccion = prefs.fuentes.getOrNull(prefs.actualAntiguo)?.url
+            prefs.actualAntiguo = -1
+        }
+        prefs.precargadaAntigua?.let { vieja ->
+            prefs.fuentes = prefs.fuentes.filter { it.url != vieja }
+            prefs.precargadaAntigua = null
+        }
+        val principales = principal.map { it.url }.toSet()
+        if (prefs.fuentes.any { it.url in principales }) prefs.fuentes = prefs.fuentes.filter { it.url !in principales }
+    }
+
+    private fun seleccionActual(): Origen? {
+        val sel = prefs.seleccion
+        val delUsuario = prefs.fuentes
+        if (sel != null && sel != PRINCIPAL) {
+            delUsuario.firstOrNull { it.url == sel }?.let { return Origen(it.url, it.nombre, listOf(it)) }
+        }
+        if (principal.isNotEmpty()) return Origen(PRINCIPAL, getString(R.string.lista_principal), principal)
+        return delUsuario.firstOrNull()?.let { Origen(it.url, it.nombre, listOf(it)) }
+    }
+
+    /* ---------------- Reproductor ---------------- */
+
+    private fun crearPlayer() {
+        http = OkHttpDataSource.Factory(cliente).setUserAgent(UA)
+        val extractores = DefaultExtractorsFactory().setTsExtractorFlags(
+            DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+        )
+        // Decodificadores de video: los del equipo primero. Para los canales marcados en «videoSoftware»
+        // (se escuchan pero no se ven) el equipo no ofrece ninguno y el video lo decodifica FFmpeg.
+        val selectorCodecs = MediaCodecSelector { mime, seguro, tunel ->
+            if (MimeTypes.isVideo(mime) && usarVideoSoftware) emptyList()
+            else MediaCodecUtil.getDecoderInfos(mime, seguro, tunel)
+        }
+        val renderers = RenderersConAudio(this).setMediaCodecSelector(selectorCodecs)
+        // Gama baja: búfer limitado por tamaño y video hasta 720p, para que no se trabe ni se cierre por memoria.
+        val carga = if (gamaBaja) DefaultLoadControl.Builder()
+            .setBufferDurationsMs(12_000, 25_000, 1_500, 3_000)
+            .setTargetBufferBytes(24 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+        else DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 50_000, 2_000, 4_000)
+            .build()
+        val selector = DefaultTrackSelector(this).apply {
+            // Gama baja: se prefiere hasta 720p, pero si el canal solo trae una calidad mayor se reproduce igual.
+            if (gamaBaja) setParameters(buildUponParameters().setMaxVideoSize(1280, 720))
+        }
+        player = ExoPlayer.Builder(this, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractores))
+            .setLoadControl(carga)
+            .setTrackSelector(selector)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+        player.playWhenReady = true
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long,
+            ) { decodificadorVideo = decoderName }
+        })
+        video.player = player
+        video.useController = false
+        video.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+        video.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                when (state) {
+                    Player.STATE_BUFFERING -> {
+                        pbCargando.visibility = View.VISIBLE
+                        estado(null)
+                        handler.removeCallbacks(vigilarCarga)
+                        handler.postDelayed(vigilarCarga, CARGA_MAX_MS)
+                    }
+                    Player.STATE_READY -> {
+                        handler.removeCallbacks(vigilarCarga)
+                        handler.removeCallbacks(reintentar)
+                        if (!primerCuadro) {
+                            handler.removeCallbacks(vigilarVideo)
+                            handler.postDelayed(vigilarVideo, VIGILAR_VIDEO_MS)
+                        }
+                        pbCargando.visibility = View.GONE
+                        marcaAgua.visibility = View.GONE
+                        estado(null)
+                    }
+                    Player.STATE_ENDED -> programarReintento()
+                    else -> Unit
+                }
+            }
+
+            override fun onRenderedFirstFrame() {
+                primerCuadro = true
+                handler.removeCallbacks(vigilarVideo)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    player.seekToDefaultPosition()
+                    player.prepare()
+                    return
+                }
+                // El decodificador del equipo falló: se prueba con el de software.
+                val c = sonando
+                if (c != null && error.errorCode in 4001..4005 && c.url !in videoSoftware) {
+                    activarVideoSoftware(c)
+                    return
+                }
+                pbCargando.visibility = View.GONE
+                marcaAgua.visibility = View.VISIBLE
+                estado(getString(R.string.sin_senal))
+                programarReintento()
+            }
+        })
+    }
+
+    /**
+     * Se escucha pero no se ve: el canal tiene video y no se mostró ningún cuadro. Primero se reintenta
+     * con el decodificador de software; si tampoco, se avisa que el formato no es compatible.
+     */
+    private fun revisarVideo() {
+        val c = sonando ?: return
+        if (primerCuadro || !player.isPlaying) return
+        val hayVideo = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
+        if (!hayVideo) return // radio o canal solo de audio
+        if (c.url !in videoSoftware) activarVideoSoftware(c)
+        else estado(getString(R.string.video_no_compatible) + "\n" + infoTecnica())
+    }
+
+    /** Formato de video del canal y decodificador en uso (tecla INFO, para diagnosticar). */
+    private fun infoTecnica(): String {
+        val f = player.videoFormat
+        val formato = f?.let {
+            val codec = (it.codecs ?: it.sampleMimeType ?: "?").substringBefore('.')
+            "$codec ${it.width}×${it.height}"
+        } ?: player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }?.getTrackFormat(0)?.let {
+            "${it.sampleMimeType ?: "?"} ${it.width}×${it.height} (${getString(R.string.sin_decodificador)})"
+        } ?: getString(R.string.sin_video)
+        val dec = decodificadorVideo.ifBlank { "—" }
+        return getString(R.string.info_tecnica, formato, if (usarVideoSoftware) "FFmpeg" else dec)
+    }
+
+    private fun activarVideoSoftware(c: Canal) {
+        videoSoftware = videoSoftware + c.url
+        prefs.videoSoftware = videoSoftware
+        reproducir(c, esReintento = true)
+    }
+
+    private fun programarReintento() {
+        handler.removeCallbacks(reintentar)
+        handler.postDelayed(reintentar, REINTENTO_MS)
+    }
+
+    /** Los canales de YouTube se abren en la app de YouTube del equipo. */
+    private fun abrirYoutube(c: Canal) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Toast.makeText(this, getString(R.string.abriendo_youtube, c.nombre), Toast.LENGTH_SHORT).show()
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.sin_youtube, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun reproducir(c: Canal, esReintento: Boolean = false) {
+        if (c.esYoutube()) {
+            if (!esReintento) abrirYoutube(c)
+            return
+        }
+        bienvenida.visibility = View.GONE
+        handler.removeCallbacks(reintentar)
+        handler.removeCallbacks(vigilarCarga)
+        handler.removeCallbacks(vigilarVideo)
+        primerCuadro = false
+        decodificadorVideo = ""
+        usarVideoSoftware = c.url in videoSoftware
+        val anterior = sonando
+        sonando = c
+        adCanales.sonando = c
+        if (!esReintento) {
+            mostrarInfo(c)
+            prefs.ultimoCanal = c.numero
+        }
+        estado(null)
+        pbCargando.visibility = View.VISIBLE
+        if (!esReintento && anterior?.url != c.url) marcaAgua.visibility = View.VISIBLE
+
+        // Cada canal empieza con la pista de audio predeterminada.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
+        http.setUserAgent(c.userAgent.ifBlank { UA })
+        http.setDefaultRequestProperties(
+            if (c.referer.isNotBlank()) mapOf("Referer" to c.referer) else emptyMap()
+        )
+        val item = MediaItem.Builder().setUri(c.url).apply {
+            if (c.url.contains("m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
+        }.build()
+        if (anterior !== c || esReintento) {
+            player.stop()
+            player.setMediaItem(item)
+        }
+        player.prepare()
+        player.play()
+    }
+
+    /* ---------------- Lista ---------------- */
+
+    private fun archivoCache(url: String) = File(filesDir, "lista_${url.hashCode()}.txt")
+
+    private fun descargar(url: String): String {
+        // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
+        if (url.startsWith("asset:", true)) return assets.open(url.substringAfter(':')).bufferedReader().use { it.readText() }
+        val req = Request.Builder().url(url).header("User-Agent", UA).build()
+        cliente.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
+            return r.body?.string().orEmpty()
+        }
+    }
+
+    private fun pareceHtml(t: String): Boolean {
+        val inicio = t.trimStart().take(500).lowercase()
+        return inicio.startsWith("<!doctype") || inicio.startsWith("<html") || inicio.contains("<head") || inicio.contains("<body")
+    }
+
+    /** Descarga una lista; si falla, usa la última copia buena. Devuelve los canales o el motivo del error. */
+    private fun descargarLista(url: String): Pair<List<Canal>?, Int> {
+        val cache = archivoCache(url)
+        val descargado = runCatching { descargar(url) }.getOrNull()
+        // Solo se guarda en caché si de verdad es una lista con canales.
+        val desdeRed = descargado?.let { t ->
+            runCatching { Lista.parsear(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
+                ?.also { runCatching { cache.writeText(t) } }
+        }
+        if (desdeRed != null) return desdeRed to 0
+        val error = when {
+            descargado == null -> R.string.error_lista
+            pareceHtml(descargado) -> R.string.error_no_es_lista
+            else -> R.string.error_formato
+        }
+        val desdeCache = runCatching { Lista.parsear(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        return desdeCache to error
+    }
+
+    /**
+     * Carga la lista seleccionada. En modo [silencioso] (cambios hechos desde el panel) no muestra
+     * mensajes, conserva la categoría y la posición, y no interrumpe el canal que se está viendo.
+     */
+    private fun cargarLista(silencioso: Boolean = false) {
+        val origen = seleccionActual() ?: return dialogoAgregar(primeraVez = true)
+        prefs.seleccion = origen.clave
+        tvFuente.text = origen.nombre
+        if (!silencioso) estado(getString(R.string.cargando_lista))
+        lifecycleScope.launch {
+            val resultados = withContext(Dispatchers.IO) {
+                Logos.cargarIndice(this@MainActivity) // para buscar logos por nombre
+                Categorias.cargarIndice(this@MainActivity) // categorías reales de los canales
+                origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
+            }
+            val listas = resultados.mapNotNull { it.first }.map { Categorias.asignar(depurar(origen, it)) }
+            if (silencioso) {
+                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas)))
+                return@launch
+            }
+            migrarFavoritos(origen, listas.flatten())
+            // Los favoritos guardados también pasan a su categoría real.
+            Categorias.asignar(favoritos).let { if (it != favoritos) { favoritos = it; prefs.favoritos = it } }
+            canales = Lista.ordenar(Lista.unir(listas))
+            categorias = categoriasDe(canales)
+            catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
+            pintarChips()
+            mostrarCategoria(enfocar = true)
+            if (listas.isEmpty()) {
+                // Ninguna lista cargó: se avisa, pero los favoritos siguen disponibles.
+                estado(getString(resultados.firstOrNull()?.second?.takeIf { it != 0 } ?: R.string.error_lista))
+                ocultarSplash()
+                return@launch
+            }
+            estado(getString(R.string.elige_canal))
+            ocultarSplash()
+
+            canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() }?.let { c ->
+                visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
+                reproducir(c)
+            }
+        }
+    }
+
+    private fun aplicarEnSilencio(nuevos: List<Canal>) {
+        val catNombre = categorias.getOrNull(catActual)
+        val enfocado = visibles.getOrNull(foco)
+        val listaConFoco = lista.hasFocus()
+        canales = nuevos
+        categorias = categoriasDe(canales)
+        catActual = categorias.indexOf(catNombre).coerceAtLeast(0)
+        pintarChips()
+        mostrarCategoria(enfocar = false)
+        // El canal que suena sigue sonando; si sigue en la lista, se marca con sus datos nuevos.
+        sonando?.let { s -> canales.firstOrNull { it.url == s.url }?.let { sonando = it; adCanales.sonando = it } }
+        val i = enfocado?.let { e -> visibles.indexOfFirst { it.url == e.url } }?.takeIf { it >= 0 } ?: 0
+        if (visibles.isNotEmpty()) {
+            if (listaConFoco && !completa) enfocar(i) else { foco = i; lista.scrollToPosition(i) }
+        }
+    }
+
+    /** Favoritos de la versión 1.1 (guardados por lista) pasan al apartado común de favoritos. */
+    private fun migrarFavoritos(origen: Origen, todos: List<Canal>) {
+        var cambio = false
+        for (f in origen.fuentes) {
+            val antiguos = prefs.favoritosAntiguos(f.url)
+            if (antiguos.isEmpty()) continue
+            val nuevos = todos.filter { it.url in antiguos && it.url !in favUrls }
+            if (nuevos.isNotEmpty()) { favoritos = favoritos + nuevos; cambio = true }
+            prefs.borrarFavoritosAntiguos(f.url)
+        }
+        if (cambio) {
+            favUrls = favoritos.map { it.url }.toSet()
+            prefs.favoritos = favoritos
+        }
+    }
+
+    private fun mostrarVacio(si: Boolean) {
+        vacioCaja.visibility = if (si) View.VISIBLE else View.GONE
+    }
+
+    /** Minúsculas y sin tildes, para que «cancion» encuentre «Canción». */
+    private fun normalizar(t: String): String =
+        Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+
+    private fun mostrarCategoria(enfocar: Boolean) {
+        val cat = categorias.getOrNull(catActual) ?: TODAS
+        val q = normalizar(busqueda)
+        visibles = when {
+            q.isNotEmpty() -> canales.filter { normalizar(it.nombre).contains(q) || it.numero.toString() == q }
+            cat == TODAS -> canales
+            cat == FAVORITOS -> favoritos
+            else -> canales.filter { it.categoria == cat }
+        }
+        adCanales.canales = visibles
+        tvTituloLista.text = when {
+            q.isNotEmpty() -> getString(R.string.titulo_resultados, visibles.size)
+            else -> "$cat · ${visibles.size}"
+        }
+        tvVacio.text = when {
+            q.isNotEmpty() -> getString(R.string.sin_resultados, busqueda.trim())
+            cat == FAVORITOS -> getString(R.string.sin_favoritos)
+            else -> getString(R.string.sin_canales)
+        }
+        mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS))
+        foco = 0
+        adCategorias.activa.takeIf { it >= 0 }?.let { rvCategorias.scrollToPosition(it) }
+        if (enfocar && visibles.isNotEmpty()) {
+            val i = sonando?.let { visibles.indexOf(it) }?.takeIf { it >= 0 } ?: 0
+            enfocar(i)
+        }
+    }
+
+    private fun pintarChips() {
+        val chips = categorias.filter { it != FAVORITOS }
+        if (adCategorias.categorias != chips) adCategorias.categorias = chips
+        adCategorias.activa = chips.indexOf(categorias.getOrNull(catActual))
+        btnFavoritos.isActivated = categorias.getOrNull(catActual) == FAVORITOS
+        btnTodos.isActivated = categorias.getOrNull(catActual) == TODAS
+        // Sin categorías (todo en una lista): no se muestra la fila de chips.
+        // Las categorías se eligen en el panel «Categorías»; la fila de chips ya no se muestra.
+        val hayChips = false
+        findViewById<View>(R.id.btnCategorias).isActivated = Categorias.de(categorias.getOrNull(catActual).orEmpty()) != null
+        rvCategorias.visibility = if (hayChips) View.VISIBLE else View.INVISIBLE
+        findViewById<View>(R.id.filaCategorias).visibility =
+            if (hayChips && rvCategorias.parent === findViewById<View>(R.id.filaCategorias)) View.VISIBLE else View.GONE
+    }
+
+    private fun cambiarCategoria(i: Int) {
+        if (categorias.isEmpty()) return
+        if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
+        catActual = (i + categorias.size) % categorias.size
+        pintarChips()
+        prefs.ultimaCategoria = categorias[catActual]
+        mostrarCategoria(enfocar = lista.hasFocus() || !rvCategorias.hasFocus())
+    }
+
+    private fun enfocar(pos: Int) {
+        foco = pos
+        lista.scrollToPosition(pos)
+        lista.post { lista.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus() }
+    }
+
+    private fun elegir(pos: Int) {
+        val c = visibles.getOrNull(pos) ?: return
+        foco = pos
+        if (c == sonando) pantallaCompleta(true) else reproducir(c)
+    }
+
+    private fun zapping(paso: Int) {
+        // En el apartado de favoritos, CH+/CH− recorre solo los favoritos.
+        val base = if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty())
+            favoritos else canales
+        if (base.isEmpty()) return
+        var i = sonando?.let { base.indexOf(it) } ?: -1
+        // CH+/CH− salta los canales de YouTube (abrirían otra app).
+        var c: Canal
+        var vueltas = 0
+        do {
+            i = ((i + paso) % base.size + base.size) % base.size
+            c = base[i]
+            vueltas++
+        } while (c.esYoutube() && vueltas < base.size)
+        if (c.esYoutube()) return
+        reproducir(c)
+        visibles.indexOf(c).takeIf { it >= 0 }?.let { if (!completa) enfocar(it) else foco = it }
+    }
+
+    private fun marcar(digito: Int) {
+        marcado = (marcado + digito).takeLast(4)
+        tvMarcado.text = marcado
+        tvMarcado.visibility = View.VISIBLE
+        handler.removeCallbacks(irAMarcado)
+        handler.postDelayed(irAMarcado, 1_500)
+    }
+
+    private fun confirmarMarcado() {
+        val n = marcado.toIntOrNull()
+        marcado = ""
+        tvMarcado.visibility = View.GONE
+        val enFavoritos = categorias.getOrNull(catActual) == FAVORITOS
+        val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n } else null)
+            ?: canales.firstOrNull { it.numero == n }
+        if (c == null) {
+            Toast.makeText(this, getString(R.string.no_existe, n ?: 0), Toast.LENGTH_SHORT).show()
+            return
+        }
+        reproducir(c)
+        visibles.indexOf(c).takeIf { it >= 0 }?.let { if (!completa) enfocar(it) }
+    }
+
+    /* ---------------- Favoritos ---------------- */
+
+    private fun alternarFavorito(c: Canal) {
+        val agregar = c.url !in favUrls
+        favoritos = if (agregar) favoritos + c else favoritos.filter { it.url != c.url }
+        favUrls = favoritos.map { it.url }.toSet()
+        prefs.favoritos = favoritos
+        Toast.makeText(
+            this,
+            getString(if (agregar) R.string.fav_agregado else R.string.fav_quitado, c.nombre),
+            Toast.LENGTH_SHORT,
+        ).show()
+        if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty()) {
+            val f = foco
+            mostrarCategoria(enfocar = false)
+            if (visibles.isNotEmpty() && !completa) enfocar(f.coerceAtMost(visibles.size - 1))
+        } else {
+            adCanales.refrescar(c)
+        }
+        if (c == sonando && (completa || info.visibility == View.VISIBLE)) mostrarInfo(c)
+    }
+
+    /** Apartado «Todos los canales»: botón de arriba (vuelve a la lista completa desde favoritos o el buscador). */
+    private fun abrirTodos() {
+        if (completa) pantallaCompleta(false)
+        if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
+        cambiarCategoria(0)
+        if (visibles.isNotEmpty()) enfocar(0)
+    }
+
+    /** Apartado de favoritos: botón ★ de arriba. */
+    private fun abrirFavoritos() {
+        val i = categorias.indexOf(FAVORITOS)
+        if (i < 0) return
+        if (completa) pantallaCompleta(false)
+        cambiarCategoria(i)
+        if (visibles.isNotEmpty()) enfocar(0)
+    }
+
+    /* ---------------- Audio ---------------- */
+
+    /** Pasa a la siguiente pista de audio del canal (idiomas o pistas alternativas). */
+    private fun cambiarAudio() {
+        val pistas = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        if (pistas.size < 2) {
+            Toast.makeText(this, R.string.una_pista_audio, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val actual = pistas.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
+        val n = (actual + 1) % pistas.size
+        val (g, i) = pistas[n]
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+        val f = g.getTrackFormat(i)
+        val nombre = f.label ?: f.language?.let { java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() } }
+            ?: getString(R.string.pista_n, n + 1)
+        Toast.makeText(this, getString(R.string.audio_pista, nombre, n + 1, pistas.size), Toast.LENGTH_SHORT).show()
+    }
+
+    /* ---------------- Categorías ---------------- */
+
+    /** Todos, Favoritos y luego las categorías reales que tienen canales, en el orden de Categorias.todas. */
+    private fun categoriasDe(lista: List<Canal>): List<String> {
+        val presentes = lista.map { it.categoria }.toSet()
+        return listOf(TODAS, FAVORITOS) + Categorias.todas.map { it.nombre }.filter { it in presentes }
+    }
+
+    private fun abrirCategorias() {
+        if (completa) pantallaCompleta(false)
+        val conteo = canales.groupingBy { it.categoria }.eachCount()
+        adTiles.activa = categorias.getOrNull(catActual)
+        adTiles.items = Categorias.todas.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
+        val vertical = esVertical()
+        val grid = findViewById<RecyclerView>(R.id.gridCategorias)
+        grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, if (vertical) 1 else 3)
+        val pad = ((if (vertical) 14 else 40) * resources.displayMetrics.density).toInt()
+        (grid.parent as View).setPadding(pad, (if (vertical) 64 else 18).let { (it * resources.displayMetrics.density).toInt() }, pad, 0)
+        panelCategorias.visibility = View.VISIBLE
+        if (!gamaBaja) { panelCategorias.alpha = 0f; panelCategorias.animate().alpha(1f).setDuration(200).start() }
+        val i = adTiles.items.indexOfFirst { it.first.nombre == adTiles.activa }.coerceAtLeast(0)
+        grid.scrollToPosition(i)
+        grid.post { grid.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
+    }
+
+    private fun cerrarCategorias() {
+        panelCategorias.visibility = View.GONE
+        findViewById<View>(R.id.btnCategorias).requestFocus()
+    }
+
+    /* ---------------- Ayuda ---------------- */
+
+    private fun abrirAyuda() {
+        if (completa) pantallaCompleta(false)
+        val cont = findViewById<LinearLayout>(R.id.tarjetasAyuda)
+        val vertical = esVertical()
+        cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        if (cont.childCount == 0) {
+            findViewById<ImageView>(R.id.ayudaMascota).load(R.drawable.mascota) { crossfade(false) }
+            listOf(
+                Triple(R.string.ayuda_tv_titulo, R.array.ayuda_tv, Triple(R.drawable.ic_cat_series, 0xFF2FA8FF.toInt(), 0xFF1565D8.toInt())),
+                Triple(R.string.ayuda_celular_titulo, R.array.ayuda_celular, Triple(R.drawable.ic_celular, 0xFFEC4899.toInt(), 0xFF9D174D.toInt())),
+                Triple(R.string.ayuda_trucos_titulo, R.array.ayuda_trucos, Triple(R.drawable.ic_cat_entretenimiento, 0xFF22C55E.toInt(), 0xFF15803D.toInt())),
+            ).forEach { (titulo, pasos, estilo) ->
+                val t = LayoutInflater.from(this).inflate(R.layout.tarjeta_ayuda, cont, false)
+                val (icono, c1, c2) = estilo
+                t.findViewById<ImageView>(R.id.ayudaIcono).apply {
+                    setImageResource(icono)
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2),
+                    ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+                }
+                t.findViewById<TextView>(R.id.ayudaTitulo).setText(titulo)
+                t.findViewById<View>(R.id.ayudaLinea).background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(c1, c2),
+                )
+                val lista = t.findViewById<LinearLayout>(R.id.ayudaPasos)
+                resources.getStringArray(pasos).forEachIndexed { i, texto ->
+                    val p = LayoutInflater.from(this).inflate(R.layout.item_paso, lista, false)
+                    p.findViewById<TextView>(R.id.pasoNumero).text = (i + 1).toString()
+                    p.findViewById<TextView>(R.id.pasoTexto).text = texto
+                    lista.addView(p)
+                }
+                cont.addView(t)
+            }
+        }
+        for (i in 0 until cont.childCount) {
+            cont.getChildAt(i).layoutParams = LinearLayout.LayoutParams(
+                if (vertical) LinearLayout.LayoutParams.MATCH_PARENT else 0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, if (vertical) 0f else 1f,
+            ).apply { val m = (8 * resources.displayMetrics.density).toInt(); setMargins(m, m, m, m) }
+        }
+        val pad = ((if (vertical) 14 else 40) * resources.displayMetrics.density).toInt()
+        (cont.parent as View).setPadding(pad, ((if (vertical) 64 else 16) * resources.displayMetrics.density).toInt(), pad, pad)
+        panelAyuda.visibility = View.VISIBLE
+        if (!gamaBaja) { panelAyuda.alpha = 0f; panelAyuda.animate().alpha(1f).setDuration(200).start() }
+        findViewById<View>(R.id.scrollAyuda).requestFocus()
+    }
+
+    private fun cerrarAyuda() {
+        panelAyuda.visibility = View.GONE
+        findViewById<View>(R.id.btnAyuda).requestFocus()
+    }
+
+    /* ---------------- Comunidad ---------------- */
+
+    private fun abrirComunidad() {
+        if (completa) pantallaCompleta(false)
+        val cont = findViewById<LinearLayout>(R.id.tarjetasRedes)
+        cont.orientation = if (esVertical()) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        if (cont.childCount == 0) {
+            val lado = (124 * resources.displayMetrics.density).toInt()
+            Redes.todas.forEach { red ->
+                val t = LayoutInflater.from(this).inflate(R.layout.tarjeta_red, cont, false)
+                t.findViewById<ImageView>(R.id.redIcono).apply {
+                    setImageResource(red.icono); setBackgroundResource(red.insignia)
+                }
+                t.findViewById<TextView>(R.id.redTitulo).setText(red.titulo)
+                t.findViewById<TextView>(R.id.redDescripcion).setText(red.descripcion)
+                t.findViewById<View>(R.id.redLinea).setBackgroundResource(red.linea)
+                t.findViewById<ImageView>(R.id.redQr).setImageBitmap(Redes.qr(red.url, lado))
+                t.findViewById<TextView>(R.id.redBoton).apply {
+                    setText(red.boton)
+                    setBackgroundResource(red.fondoBoton)
+                    setOnClickListener { abrirEnlace(red.url) }
+                }
+                cont.addView(t)
+            }
+        }
+        panelSocial.visibility = View.VISIBLE
+        if (!gamaBaja) { panelSocial.alpha = 0f; panelSocial.animate().alpha(1f).setDuration(220).start() }
+        cont.getChildAt(0)?.findViewById<View>(R.id.redBoton)?.requestFocus()
+    }
+
+    private fun cerrarComunidad() {
+        panelSocial.visibility = View.GONE
+        findViewById<View>(R.id.btnComunidad).requestFocus()
+    }
+
+    /** Abre el enlace en la app correspondiente (Telegram, Instagram) o en el navegador. */
+    private fun abrirEnlace(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.sin_navegador, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /* ---------------- Buscador ---------------- */
+
+    private fun abrirBuscador() {
+        if (completa) pantallaCompleta(false)
+        etBuscar.visibility = View.VISIBLE
+        etBuscar.requestFocus()
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+            .showSoftInput(etBuscar, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun cerrarBuscador(enfocarLista: Boolean = true) {
+        ocultarTeclado()
+        etBuscar.visibility = View.GONE
+        if (etBuscar.text.isNotEmpty()) etBuscar.setText("") // dispara mostrarCategoria
+        busqueda = ""
+        mostrarCategoria(enfocar = enfocarLista)
+    }
+
+    private fun ocultarTeclado() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(etBuscar.windowToken, 0)
+    }
+
+    /* ---------------- Interfaz ---------------- */
+
+    private fun prepararSplash() {
+        splashDesde = System.currentTimeMillis()
+        // Las imágenes se decodifican al tamaño de la vista (poca memoria en equipos de gama baja).
+        findViewById<ImageView>(R.id.vacioMascota).load(R.drawable.mascota) { crossfade(false) }
+        findViewById<ImageView>(R.id.bienvenidaMascota).load(R.drawable.mascota) { crossfade(false) }
+        val arte = findViewById<ImageView>(R.id.splashArte)
+        if (esVertical()) {
+            // Celular vertical: el arte completo (16:9) centrado sobre el fondo de luces.
+            arte.scaleType = ImageView.ScaleType.FIT_CENTER
+            if (!gamaBaja) findViewById<View>(R.id.splashFondo).visibility = View.VISIBLE
+        }
+        arte.load(R.drawable.splash_arte) { crossfade(false) }
+        if (!gamaBaja) {
+            arte.alpha = 0f; arte.scaleX = 1.06f; arte.scaleY = 1.06f
+            arte.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).start()
+        }
+        // Por si la carga tarda demasiado, la pantalla de inicio no se queda para siempre.
+        handler.postDelayed({ ocultarSplash() }, 15_000)
+    }
+
+    private fun ocultarSplash() {
+        if (splash.visibility != View.VISIBLE) return
+        val espera = (1_200L - (System.currentTimeMillis() - splashDesde)).coerceAtLeast(0)
+        handler.postDelayed({
+            if (splash.visibility != View.VISIBLE) return@postDelayed
+            if (gamaBaja) {
+                splash.visibility = View.GONE
+            } else {
+                splash.animate().alpha(0f).setDuration(350).withEndAction { splash.visibility = View.GONE }.start()
+            }
+            if (visibles.isNotEmpty() && !completa) enfocar(foco.coerceIn(0, visibles.size - 1))
+        }, espera)
+    }
+
+    private fun estado(texto: String?) {
+        tvEstado.text = texto.orEmpty()
+        tvEstado.visibility = if (texto.isNullOrEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun mostrarInfo(c: Canal) {
+        tvInfoNum.text = c.numero.toString()
+        tvInfoNombre.text = if (c.url in favUrls) "★ ${c.nombre}" else c.nombre
+        tvInfoCategoria.text = c.categoria
+        if (Logos.candidatos(c, 192, 128).isNotEmpty()) {
+            Logos.cargar(ivInfoLogo, ivInfoLogo.parent as View, View(this), c, 192, 128)
+        } else {
+            (ivInfoLogo.parent as View).setBackgroundResource(R.drawable.fondo_logo)
+            ivInfoLogo.setImageResource(R.drawable.icono_sbctv)
+        }
+        info.visibility = View.VISIBLE
+        handler.removeCallbacks(ocultarInfo)
+        handler.postDelayed(ocultarInfo, 4_000)
+    }
+
+    private fun esVertical() = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    private fun pantallaCompleta(si: Boolean) {
+        completa = si
+        if (si) {
+            // En celular, el video completo se ve en horizontal.
+            if (esVertical()) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            sonando?.let { mostrarInfo(it) }
+        } else {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        aplicarDisposicion()
+        if (!si) enfocar(foco.coerceIn(0, (visibles.size - 1).coerceAtLeast(0)))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        aplicarDisposicion()
+    }
+
+    /** TV/horizontal: lista a la izquierda y video a la derecha. Celular vertical: video arriba y lista abajo. */
+    private fun aplicarDisposicion() {
+        val vertical = esVertical()
+        val dp = resources.displayMetrics.density
+
+        barra.visibility = if (completa) View.GONE else View.VISIBLE
+        acomodarBarra(vertical)
+        tvReloj.visibility = if (vertical) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.bienvenidaMascota).layoutParams = FrameLayout.LayoutParams(
+            ((if (vertical) 84 else 150) * dp).toInt(), ((if (vertical) 126 else 225) * dp).toInt(),
+        )
+        listaWrap.visibility = if (completa) View.GONE else View.VISIBLE
+        // Marco plateado con luces solo en TV/horizontal; en pantalla completa o vertical, video de borde a borde.
+        val conMarco = !completa && !vertical
+        pantalla.setBackgroundResource(if (conMarco) R.drawable.marco_video else R.color.negro)
+        val pad = if (conMarco) (10 * dp).toInt() else 0
+        pantalla.setPadding(pad, pad, pad, pad)
+        findViewById<View>(R.id.luzArriba).visibility = if (conMarco) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.luzAbajo).visibility = if (conMarco) View.VISIBLE else View.GONE
+
+        // Solo se reordenan las vistas si cambia la orientación, para no recrear la superficie del video.
+        val orden = if (vertical) listOf(pantalla, listaWrap) else listOf(listaWrap, pantalla)
+        if (cuerpo.getChildAt(0) !== orden[0]) {
+            cuerpo.removeAllViews()
+            orden.forEach { cuerpo.addView(it) }
+        }
+        val MP = LinearLayout.LayoutParams.MATCH_PARENT
+        if (vertical) {
+            cuerpo.orientation = LinearLayout.VERTICAL
+            val alto = if (completa) MP else resources.displayMetrics.widthPixels * 9 / 16
+            pantalla.layoutParams = LinearLayout.LayoutParams(MP, alto)
+            listaWrap.layoutParams = LinearLayout.LayoutParams(MP, 0, 1f).apply {
+                val m = (10 * dp).toInt(); setMargins(m, m, m, m)
+            }
+        } else {
+            cuerpo.orientation = LinearLayout.HORIZONTAL
+            listaWrap.layoutParams = LinearLayout.LayoutParams(0, MP, 0.32f).apply {
+                setMargins((16 * dp).toInt(), (8 * dp).toInt(), 0, (16 * dp).toInt())
+            }
+            pantalla.layoutParams = LinearLayout.LayoutParams(0, MP, if (completa) 1f else 0.68f).apply {
+                if (completa) setMargins(0, 0, 0, 0)
+                else setMargins((18 * dp).toInt(), (8 * dp).toInt(), (18 * dp).toInt(), (16 * dp).toInt())
+            }
+        }
+
+        val ventana = WindowCompat.getInsetsController(window, window.decorView)
+        if (completa) {
+            ventana.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            ventana.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            ventana.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    /** Celular vertical: logo + botones arriba y categorías en una segunda fila. TV: todo en una fila. */
+    private fun acomodarBarra(vertical: Boolean) {
+        val fila = findViewById<LinearLayout>(R.id.filaBarra)
+        val segunda = findViewById<FrameLayout>(R.id.filaCategorias)
+        val logo = findViewById<ImageView>(R.id.logoBarra)
+        val dp = resources.displayMetrics.density
+        val padre = rvCategorias.parent as ViewGroup
+        if (vertical && padre !== segunda) {
+            padre.removeView(rvCategorias)
+            segunda.addView(rvCategorias, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else if (!vertical && padre !== fila) {
+            padre.removeView(rvCategorias)
+            fila.addView(rvCategorias, 2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = (18 * dp).toInt(); marginEnd = (12 * dp).toInt()
+            })
+        }
+        segunda.visibility = if (vertical) View.VISIBLE else View.GONE
+        // El nombre «SBC TV» ya está en el ícono: se oculta para que quepan todos los botones.
+        findViewById<View>(R.id.marcaTexto).visibility = View.GONE
+        // Celular vertical: botones solo con ícono para que quepa el logo.
+        listOf(
+            R.id.btnTodos to R.string.todos_los_canales,
+            R.id.btnCategorias to R.string.categorias,
+            R.id.btnFavoritos to R.string.favoritos_boton,
+            R.id.btnAyuda to R.string.ayuda,
+            R.id.btnBuscar to R.string.buscar,
+            R.id.btnComunidad to R.string.comunidad,
+            R.id.btnListas to R.string.listas,
+        ).forEach { (id, texto) ->
+            // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones.
+            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda
+            findViewById<TextView>(id).apply {
+                text = if (soloIcono) "" else getString(texto)
+                contentDescription = getString(texto)
+                compoundDrawablePadding = if (soloIcono) 0 else (8 * dp).toInt()
+                val h = ((if (soloIcono) 14 else 16) * dp).toInt()
+                setPadding(h, paddingTop, if (soloIcono) h else (18 * dp).toInt(), paddingBottom)
+            }
+        }
+        // En vertical el logo ocupa el espacio libre (alineado a la izquierda) y empuja los botones a la derecha.
+        logo.scaleType = if (vertical) ImageView.ScaleType.FIT_START else ImageView.ScaleType.FIT_CENTER
+        logo.layoutParams = LinearLayout.LayoutParams(
+            if (vertical) 0 else (58 * dp).toInt(), ((if (vertical) 48 else 58) * dp).toInt(), if (vertical) 1f else 0f,
+        )
+        findViewById<View>(R.id.divisorReloj).visibility = if (vertical) View.GONE else View.VISIBLE
+    }
+
+    /* ---------------- Listas (fuentes) ---------------- */
+
+    private fun dialogoListas() {
+        val actual = seleccionActual()
+        val opciones = ArrayList<Pair<String, () -> Unit>>()
+        fun marca(clave: String) = if (actual?.clave == clave) "✓ " else "    "
+        if (principal.isNotEmpty()) {
+            opciones += (marca(PRINCIPAL) + getString(R.string.lista_principal)) to {
+                prefs.seleccion = PRINCIPAL; prefs.ultimaCategoria = null; cargarLista()
+            }
+        }
+        prefs.fuentes.forEach { f ->
+            opciones += (marca(f.url) + f.nombre) to {
+                prefs.seleccion = f.url; prefs.ultimaCategoria = null; cargarLista()
+            }
+        }
+        opciones += getString(R.string.agregar_lista) to { dialogoAgregar(primeraVez = false) }
+        if (actual != null) opciones += getString(R.string.actualizar_lista) to { cargarLista() }
+        // La lista principal no se puede borrar.
+        if (actual != null && actual.clave != PRINCIPAL) opciones += getString(R.string.borrar_lista) to { confirmarBorrar() }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.listas)
+            .setItems(opciones.map { it.first }.toTypedArray()) { _, i -> opciones[i].second() }
+            .show()
+    }
+
+    @SuppressLint("InflateParams")
+    private fun dialogoAgregar(primeraVez: Boolean) {
+        ocultarSplash()
+        val v = LayoutInflater.from(this).inflate(R.layout.dialogo_lista, null)
+        val etNombre = v.findViewById<EditText>(R.id.etNombre)
+        val etUrl = v.findViewById<EditText>(R.id.etUrl)
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.agregar_lista)
+            .setView(v)
+            .setPositiveButton(R.string.guardar, null)
+            .setNegativeButton(if (primeraVez) R.string.salir else R.string.cancelar) { _, _ -> if (primeraVez) finish() }
+            .setCancelable(!primeraVez)
+            .create()
+        if (primeraVez) dialogoInicial = d
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val url = etUrl.text.toString().trim()
+                if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
+                    etUrl.error = getString(R.string.url_invalida)
+                    return@setOnClickListener
+                }
+                val nombre = etNombre.text.toString().trim().ifBlank { getString(R.string.mi_lista) }
+                prefs.fuentes = prefs.fuentes.filter { it.url != url } + Fuente(nombre, url)
+                prefs.seleccion = url
+                prefs.ultimaCategoria = null
+                d.dismiss()
+                cargarLista()
+            }
+        }
+        d.show()
+    }
+
+    private fun confirmarBorrar() {
+        val actual = seleccionActual() ?: return
+        if (actual.clave == PRINCIPAL) return
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.confirmar_borrar, actual.nombre))
+            .setPositiveButton(R.string.borrar) { _, _ ->
+                runCatching { archivoCache(actual.clave).delete() }
+                prefs.fuentes = prefs.fuentes.filter { it.url != actual.clave }
+                prefs.seleccion = null
+                player.stop()
+                sonando = null
+                adCanales.sonando = null
+                bienvenida.visibility = View.VISIBLE
+                canales = emptyList()
+                adCanales.canales = emptyList()
+                if (seleccionActual() == null) {
+                    tvFuente.text = ""
+                    dialogoAgregar(primeraVez = true)
+                } else cargarLista()
+            }
+            .setNegativeButton(R.string.cancelar, null)
+            .show()
+    }
+
+    /* ---------------- Control remoto ---------------- */
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
+        val k = e.keyCode
+        // En el panel de Comunidad el control remoto solo navega entre sus botones.
+        if (panelSocial.visibility == View.VISIBLE || panelCategorias.visibility == View.VISIBLE ||
+            panelAyuda.visibility == View.VISIBLE
+        ) return super.dispatchKeyEvent(e)
+        // Escribiendo en el buscador: las teclas van al texto; ▼ baja a los resultados.
+        if (etBuscar.hasFocus()) {
+            if (k == KeyEvent.KEYCODE_DPAD_DOWN && visibles.isNotEmpty()) {
+                ocultarTeclado(); enfocar(0); return true
+            }
+            return super.dispatchKeyEvent(e)
+        }
+        when (k) {
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> { marcar(k - KeyEvent.KEYCODE_0); return true }
+            in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> { marcar(k - KeyEvent.KEYCODE_NUMPAD_0); return true }
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { zapping(1); return true }
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> { zapping(-1); return true }
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> {
+                sonando?.let {
+                    mostrarInfo(it)
+                    Toast.makeText(this, infoTecnica(), Toast.LENGTH_LONG).show()
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_MENU -> { dialogoListas(); return true }
+            KeyEvent.KEYCODE_SEARCH -> { abrirBuscador(); return true }
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_GREEN -> { cambiarAudio(); return true }
+            KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_BOOKMARK -> {
+                val c = if (completa) sonando else visibles.getOrNull(foco) ?: sonando
+                c?.let { alternarFavorito(it) }
+                return true
+            }
+        }
+        if (completa) {
+            when (k) {
+                KeyEvent.KEYCODE_DPAD_UP -> { zapping(1); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { zapping(-1); return true }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { sonando?.let { mostrarInfo(it) }; return true }
+            }
+        }
+        return super.dispatchKeyEvent(e)
+    }
+
+    /* ---------------- Ciclo de vida ---------------- */
+
+    override fun onStart() {
+        super.onStart()
+        if (sonando != null) { player.prepare(); player.play() }
+        // Al volver a la app se revisa el panel; luego cada 15 minutos.
+        handler.removeCallbacks(revisarPanel)
+        if (iniciado) revisarPanel.run() else handler.postDelayed(revisarPanel, REVISAR_PANEL_MS)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        handler.removeCallbacks(reintentar)
+        handler.removeCallbacks(vigilarCarga)
+        handler.removeCallbacks(vigilarVideo)
+        handler.removeCallbacks(revisarPanel)
+        player.pause()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        player.release()
+        super.onDestroy()
+    }
+}

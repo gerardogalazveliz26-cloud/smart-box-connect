@@ -1,0 +1,116 @@
+name: SBC TV Android (compilar APK)
+
+on:
+  push:
+    paths:
+      - 'sbc-tv-android/**'
+      - '.github/workflows/sbc-tv-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sbc-tv-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sbc-tv-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Firma fija: la clave del repositorio (.github/firma/sbctv.jks), o los secretos SBCTV_KEYSTORE_* si existen.
+      # Siempre la misma clave, para que cada versión se instale encima de la anterior.
+      - name: Preparar la firma
+        env:
+          KEYSTORE_B64: ${{ secrets.SBCTV_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sbctv.jks"
+            echo "Firma: clave de los secretos de GitHub"
+          else
+            cp "$GITHUB_WORKSPACE/.github/firma/sbctv.jks" "$RUNNER_TEMP/sbctv.jks"
+            echo "Firma: clave fija del repositorio (.github/firma/sbctv.jks)"
+          fi
+          echo "SBCTV_KEYSTORE_PATH=$RUNNER_TEMP/sbctv.jks" >> "$GITHUB_ENV"
+
+      - name: Probar y compilar
+        env:
+          SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+          SBCTV_KEY_ALIAS: ${{ secrets.SBCTV_KEY_ALIAS || 'sbctv' }}
+          SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+          # Listas precargadas privadas ("Nombre|URL", una por línea). Van cifradas dentro del APK.
+          SBCTV_LISTAS: ${{ secrets.SBCTV_LISTAS }}
+          # Clave para leer las listas que se administran desde el panel (panel/sbc-tv.html).
+          SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
+          # Verifica que el APK quedó firmado con la clave fija (si no, las actualizaciones darían conflicto).
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i "SHA-256"
+
+      - name: Capturas del diseño (solo ramas de trabajo)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        run: ./gradlew --no-daemon -Ppreviews :app:recordPaparazziDebug
+
+      - name: Publicar capturas del diseño
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          imgs=(app/src/test/snapshots/images/*.png)
+          [ ${#imgs[@]} -gt 0 ] || { echo "Sin capturas"; exit 0; }
+          mkdir -p capturas
+          for f in "${imgs[@]}"; do cp "$f" "capturas/$(basename "$f" | sed 's/.*CapturasTest_//')"; done
+          tag="sbc-tv-android-capturas"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "SBC TV: capturas de diseño" --notes "Capturas automáticas del diseño (no instalar)."
+          gh release upload "$tag" capturas/*.png --clobber
+          ls capturas
+
+      - name: Preparar el APK
+        id: apk
+        run: |
+          set -euo pipefail
+          name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/sbc-tv-$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "file=sbc-tv-$name.apk" >> "$GITHUB_OUTPUT"
+          sha256sum "out/sbc-tv-$name.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbc-tv-apk
+          path: sbc-tv-android/out/*.apk
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.apk.outputs.name }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag="sbc-tv-android-v$NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "out/$FILE" --clobber
+          else
+            pre=""
+            [ "$GITHUB_REF_NAME" = "main" ] || pre="--prerelease"
+            gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false \
+              --title "SBC TV $NAME" \
+              --notes "Reproductor de listas M3U/JSON para Android TV, TV Box y celulares."
+          fi

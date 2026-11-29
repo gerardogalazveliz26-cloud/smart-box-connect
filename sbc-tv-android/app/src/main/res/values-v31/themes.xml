@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: pantalla de inicio del sistema con el ícono de la mascota sobre azul marino. -->
+    <style name="Tema" parent="TemaBase">
+        <item name="android:windowSplashScreenBackground">@color/fondo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icono</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/fondo</item>
+    </style>
+</resources>

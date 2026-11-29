@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="TemaBase" parent="Theme.AppCompat.NoActionBar">
+        <!-- Mientras arranca la app se ve el ícono sobre el fondo de la pantalla de inicio (sin parpadeo blanco). -->
+        <item name="android:windowBackground">@drawable/splash_ventana</item>
+        <item name="colorPrimary">@color/acento</item>
+        <item name="colorPrimaryDark">@color/fondo</item>
+        <item name="colorAccent">@color/acento2</item>
+        <item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="alertDialogTheme">@style/Dialogo</item>
+    </style>
+
+    <style name="Tema" parent="TemaBase" />
+
+    <style name="Dialogo" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="android:background">@color/panel</item>
+        <item name="colorAccent">@color/acento2</item>
+        <item name="android:textColorPrimary">@color/texto</item>
+        <item name="android:textColorSecondary">@color/tenue</item>
+    </style>
+
+    <style name="BotonBarra">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:background">@drawable/fondo_categoria</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingTop">9dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingBottom">9dp</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/texto_categoria</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

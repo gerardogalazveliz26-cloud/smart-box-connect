@@ -1,0 +1,118 @@
+import java.util.Base64
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Capturas del diseño (Paparazzi): solo con -Ppreviews, para no afectar la compilación del APK.
+val conCapturas = project.hasProperty("previews")
+if (conCapturas) {
+    apply(plugin = "app.cash.paparazzi")
+}
+
+val keystorePath: String? = System.getenv("SBCTV_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+// Listas precargadas ("Nombre|URL", una por línea): secreto SBCTV_LISTAS + gradle.properties (sbctv.listas).
+// Se guardan cifradas (XOR + Base64) para que la URL no quede legible dentro del APK.
+val listasPrecargadas = listOf(
+    System.getenv("SBCTV_LISTAS").orEmpty(),
+    (project.findProperty("sbctv.listas") as String?).orEmpty(),
+).joinToString("\n").trim()
+
+fun ofuscar(texto: String): String {
+    val clave = "SBC-TV-2026".toByteArray()
+    val datos = texto.toByteArray(Charsets.UTF_8)
+    for (i in datos.indices) datos[i] = (datos[i].toInt() xor clave[i % clave.size].toInt()).toByte()
+    return Base64.getEncoder().encodeToString(datos)
+}
+
+android {
+    namespace = "com.smartboxconnect.sbctv"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.smartboxconnect.sbctv"
+        minSdk = 21
+        targetSdk = 34
+        versionCode = 21
+        versionName = "2.1.0"
+        buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
+        // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
+        buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
+        buildConfigField("boolean", "CATEGORIAS", (project.findProperty("sbctv.categorias") as String? ?: "true").toBoolean().toString())
+        // Clave del panel (secreto SBCTV_CLAVE_PANEL): descifra las listas que se administran desde panel/sbc-tv.html.
+        buildConfigField("String", "CLAVE_PANEL", "\"${ofuscar(System.getenv("SBCTV_CLAVE_PANEL").orEmpty().trim())}\"")
+        buildConfigField(
+            "String",
+            "PANEL_URL",
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-listas.json\""
+        )
+        buildConfigField(
+            "String",
+            "CONFIG_URL",
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-config.json\""
+        )
+        // Todos los procesadores: ARM (casi todos los equipos) y x86 (algunos TV Box, Chromebooks y emuladores).
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
+    }
+
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("SBCTV_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SBCTV_KEY_ALIAS")
+                keyPassword = System.getenv("SBCTV_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (keystorePath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    if (conCapturas) {
+        sourceSets["test"].java.srcDir("src/capturas/java")
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+}
+
+dependencies {
+    val media3 = "1.8.0"
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
+    // FFmpeg (NextLib): audio AC-3/E-AC-3/DTS/MP2 y video H.264/H.265/MPEG-2/MPEG-4 por software,
+    // para canales que el equipo no puede reproducir (no suenan o se escuchan pero no se ven).
+    implementation("io.github.anilbeesetti:nextlib-media3ext:1.8.0-0.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.coil-kt:coil:2.7.0")
+    implementation("io.coil-kt:coil-svg:2.7.0")
+    implementation("com.google.zxing:core:3.5.3")
+    testImplementation("junit:junit:4.13.2")
+}

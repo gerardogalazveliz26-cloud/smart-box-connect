@@ -1,0 +1,109 @@
+package com.smartboxconnect.sbctv
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ListaTest {
+
+    @Test
+    fun leeM3uConAtributos() {
+        val txt = """
+            #EXTM3U
+            #EXTINF:-1 tvg-chno="7" tvg-logo="http://x/logo.png" group-title="Noticias, 24h",Canal Siete
+            http://servidor/7.m3u8
+            #EXTINF:-1,Sin datos
+            #EXTVLCOPT:http-user-agent=MiReproductor/1.0
+            #EXTVLCOPT:http-referrer=http://origen/
+            http://servidor/a.ts
+            #EXTINF:-1 group-title="Deportes" tvg-chno="7",Repetido
+            http://servidor/b.m3u8
+        """.trimIndent()
+
+        val c = Lista.parsear(txt)
+        assertEquals(3, c.size)
+
+        val siete = c.first { it.nombre == "Canal Siete" }
+        assertEquals(7, siete.numero)
+        assertEquals("Noticias, 24h", siete.categoria)
+        assertEquals("http://x/logo.png", siete.logo)
+
+        val sinDatos = c.first { it.nombre == "Sin datos" }
+        assertEquals("General", sinDatos.categoria)
+        assertEquals("MiReproductor/1.0", sinDatos.userAgent)
+        assertEquals("http://origen/", sinDatos.referer)
+
+        // Los números repetidos o faltantes reciben uno libre y la lista queda ordenada.
+        assertEquals(listOf(1, 2, 7), c.map { it.numero })
+    }
+
+    @Test
+    fun urlSinExtinf() {
+        val c = Lista.m3u("#EXTM3U\nhttp://a/1.m3u8\nhttp://a/2.m3u8\n")
+        assertEquals(listOf("Canal 1", "Canal 2"), c.map { it.nombre })
+    }
+
+    @Test
+    fun unirListasContinuaLaNumeracion() {
+        val a = Lista.m3u("#EXTM3U\n#EXTINF:-1 tvg-chno=\"5\",A\nhttp://a/1\n#EXTINF:-1,B\nhttp://a/2\n")
+        val b = Lista.m3u("#EXTM3U\n#EXTINF:-1,C\nhttp://b/1\n")
+        val u = Lista.unir(listOf(a, emptyList(), b))
+        assertEquals(listOf("B" to 1, "A" to 5, "C" to 6), u.map { it.nombre to it.numero })
+    }
+
+    @Test
+    fun limpiaMarcasYDetectaYoutube() {
+        val c = Lista.m3u(
+            "#EXTM3U\n#EXTINF:-1 group-title=\"Argentina\",Encuentro Ⓨ Ⓖ\nhttps://www.youtube.com/user/encuentro/live\n" +
+                "#EXTINF:-1,Telefe\nhttps://x.com/telefe.m3u8\n"
+        )
+        assertEquals(listOf("Encuentro", "Telefe"), c.map { it.nombre })
+        assertEquals(listOf(true, false), c.map { it.esYoutube() })
+    }
+
+    @Test
+    fun claveDeNombre() {
+        assertEquals("cinear", Lista.clave("Cine.AR"))
+        assertEquals("tectv", Lista.clave("Tec TV"))
+        assertEquals("encuentro", Lista.clave("Encuentro Ⓨ Ⓖ"))
+        assertEquals("television", Lista.clave("Televisión"))
+    }
+
+    @Test
+    fun claveDeLogo() {
+        assertEquals("canal13", Logos.clave("CL | CANAL 13 HD"))
+        assertEquals("telefe", Logos.clave("[AR] Telefe (Backup)"))
+        assertEquals("chilevision", Logos.clave("Chilevisión FHD"))
+    }
+
+    @Test
+    fun ordenAlfabeticoYNumeracion() {
+        val c = Lista.ordenar(Lista.m3u("#EXTM3U\n#EXTINF:-1,telefe\nhttp://a/1\n#EXTINF:-1,Ámerica\nhttp://a/2\n#EXTINF:-1,Canal 26\nhttp://a/3\n"))
+        assertEquals(listOf("Ámerica" to 1, "Canal 26" to 2, "telefe" to 3), c.map { it.nombre to it.numero })
+    }
+
+    @Test
+    fun exclusionPorNombreExacto() {
+        val excluir = listOf("Canal Caracol", "Canal Uno", "Capital").map { Lista.clave(it) }.toSet()
+        val nombres = listOf("Canal Caracol", "CANAL CARACOL", "CARACOL HD 2", "Canal Uno", "Capital", "Canal Capital HD")
+        assertEquals(listOf("CARACOL HD 2", "Canal Capital HD"), nombres.filter { Lista.clave(it) !in excluir })
+    }
+
+    @Test
+    fun extinfSinComa() {
+        val c = Lista.m3u("#EXTM3U\n#EXTINF:-1 TYC SPORTS\nhttp://a/1.m3u8\n#EXTINF:-1, CLARO SPORTS\nhttp://a/2.m3u8\n")
+        assertEquals(listOf("TYC SPORTS", "CLARO SPORTS"), c.map { it.nombre })
+    }
+
+    @Test
+    fun categoriasPorPalabrasClave() {
+        assertEquals('d', Categorias.codigo("PLUTO TV SPORTS", ""))
+        assertEquals('d', Categorias.codigo("TYC SPORTS", ""))
+        assertEquals('n', Categorias.codigo("CNN en Español", ""))
+        assertEquals('i', Categorias.codigo("Discovery Kids", ""))
+        assertEquals('s', Categorias.codigo("Tlnovelas", ""))
+        assertEquals('p', Categorias.codigo("HBO 2", ""))
+        assertEquals('o', Categorias.codigo("History HD", ""))
+        assertEquals('p', Categorias.codigo("Canal 45", "PELICULAS"))
+        assertEquals('v', Categorias.codigo("UCV Televisión", "Chile"))
+    }
+}

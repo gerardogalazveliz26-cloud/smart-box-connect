@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SBC TV</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <div id="app">
+    <header id="barra">
+      <div id="marca">SBC <b>TV</b></div>
+      <nav id="categorias"></nav>
+      <div id="reloj"></div>
+    </header>
+
+    <main id="contenido">
+      <section id="lista-wrap">
+        <ul id="lista"></ul>
+      </section>
+
+      <section id="visor">
+        <div id="pantalla">
+          <video id="video" playsinline></video>
+          <div id="estado" class="oculto"></div>
+          <div id="info" class="oculto">
+            <span id="info-num"></span>
+            <img id="info-logo" alt="">
+            <span id="info-nombre"></span>
+          </div>
+          <div id="marcado" class="oculto"></div>
+        </div>
+        <div id="ayuda">
+          <span><kbd>▲▼</kbd> elegir</span>
+          <span><kbd>OK</kbd> ver / pantalla completa</span>
+          <span><kbd>◀▶</kbd> categoría</span>
+          <span><kbd>CH+ CH−</kbd> cambiar canal</span>
+          <span><kbd>0-9</kbd> número</span>
+          <span><kbd>Atrás</kbd> salir</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="lib/hls.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

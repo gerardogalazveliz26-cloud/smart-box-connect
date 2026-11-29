@@ -1,0 +1,270 @@
+package com.smartboxconnect.sbctv
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.android.resources.Density
+import com.android.resources.ScreenOrientation
+import org.junit.Rule
+import org.junit.Test
+
+/** Capturas del diseño (TV y celular) para revisarlo sin un equipo. Solo con -Ppreviews. */
+class CapturasTest {
+
+    private val tv = DeviceConfig.PIXEL_5.copy(
+        screenWidth = 1920, screenHeight = 1080, xdpi = 320, ydpi = 320,
+        density = Density.XHIGH, orientation = ScreenOrientation.LANDSCAPE, softButtons = false,
+    )
+    private val celular = DeviceConfig.PIXEL_5
+
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = tv, theme = "Tema", maxPercentDifference = 100.0)
+
+    private val canales = listOf(
+        "UCV Televisión" to "Chile", "TV+" to "Chile", "UChile TV" to "Chile", "El Pingüino TV" to "Chile",
+        "Canal 13" to "Nacionales", "TVN" to "Nacionales", "Mega" to "Nacionales", "Chilevisión" to "Nacionales",
+        "ESPN" to "Deportes", "TNT Sports" to "Deportes", "Discovery" to "Documentales", "Cartoon" to "Infantil",
+    ).mapIndexed { i, (n, c) -> Canal(i + 1, n, c, "", "http://x/$i") }
+
+    private fun llenar(root: View, foco: Int = 2, info: Boolean = true) {
+        root.findViewById<View>(R.id.splash).visibility = View.GONE
+        root.findViewById<TextView>(R.id.fuente).text = "Lista principal"
+        root.findViewById<TextView>(R.id.reloj).text = "21:45"
+        root.findViewById<View>(R.id.btnTodos).isActivated = true
+        root.findViewById<View>(R.id.marcaTexto).visibility = View.GONE
+        root.findViewById<TextView>(R.id.tituloLista).text = "Todos los canales · 12"
+        listOf(R.id.btnAyuda).forEach { id ->
+            root.findViewById<TextView>(id).apply {
+                text = ""; compoundDrawablePadding = 0
+                val p = (14 * root.resources.displayMetrics.density).toInt()
+                setPadding(p, paddingTop, p, paddingBottom)
+            }
+        }
+        root.findViewById<View>(R.id.categorias).visibility = View.INVISIBLE
+        listOf(R.id.btnBuscar, R.id.btnListas).forEach { id ->
+            root.findViewById<TextView>(id).apply {
+                compoundDrawablePadding = 0
+                val p = (14 * root.resources.displayMetrics.density).toInt()
+                setPadding(p, paddingTop, p, paddingBottom)
+            }
+        }
+
+        val cats = root.findViewById<RecyclerView>(R.id.categorias)
+        cats.layoutManager = LinearLayoutManager(root.context, RecyclerView.HORIZONTAL, false)
+        cats.adapter = CategoriasAdapter {}.apply {
+            categorias = listOf("Todos los canales")
+            activa = 0
+        }
+
+        val rv = root.findViewById<RecyclerView>(R.id.lista)
+        rv.layoutManager = LinearLayoutManager(root.context)
+        val ad = CanalesAdapter({}, {}, {}, { it.numero == 2 || it.numero == 5 }, animar = false)
+        rv.adapter = ad
+        ad.canales = canales
+        ad.sonando = canales[1]
+        rv.post {
+            rv.findViewHolderForAdapterPosition(foco)?.itemView?.apply {
+                isFocusableInTouchMode = true; requestFocus()
+            }
+        }
+
+        root.findViewById<View>(R.id.marcaAgua).visibility = View.GONE
+        root.findViewById<View>(R.id.bienvenida).visibility = if (info) View.GONE else View.VISIBLE
+        root.findViewById<ImageView>(R.id.bienvenidaMascota).setImageResource(R.drawable.mascota)
+        if (info) {
+            root.findViewById<View>(R.id.info).visibility = View.VISIBLE
+            root.findViewById<TextView>(R.id.infoNum).text = "2"
+            root.findViewById<TextView>(R.id.infoNombre).text = "★ TV+"
+            root.findViewById<TextView>(R.id.infoCategoria).text = "Chile"
+            root.findViewById<ImageView>(R.id.infoLogo).setImageResource(R.drawable.icono_sbctv)
+        }
+    }
+
+    @Test
+    fun principal_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun bienvenida_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, foco = 0, info = false)
+        paparazzi.snapshot(root)
+    }
+
+    private fun llenarComunidad(root: View, vertical: Boolean) {
+        root.findViewById<View>(R.id.splash).visibility = View.GONE
+        val panel = root.findViewById<View>(R.id.panelSocial)
+        panel.visibility = View.VISIBLE
+        val cont = root.findViewById<LinearLayout>(R.id.tarjetasRedes)
+        cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        val lado = (124 * root.resources.displayMetrics.density).toInt()
+        Redes.todas.forEach { red ->
+            val t = LayoutInflater.from(root.context).inflate(R.layout.tarjeta_red, cont, false)
+            t.findViewById<ImageView>(R.id.redIcono).apply { setImageResource(red.icono); setBackgroundResource(red.insignia) }
+            t.findViewById<TextView>(R.id.redTitulo).setText(red.titulo)
+            t.findViewById<TextView>(R.id.redDescripcion).setText(red.descripcion)
+            t.findViewById<View>(R.id.redLinea).setBackgroundResource(red.linea)
+            t.findViewById<ImageView>(R.id.redQr).setImageBitmap(Redes.qr(red.url, lado))
+            t.findViewById<TextView>(R.id.redBoton).apply { setText(red.boton); setBackgroundResource(red.fondoBoton) }
+            cont.addView(t)
+        }
+    }
+
+    @Test
+    fun comunidad_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        llenarComunidad(root, vertical = false)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun comunidad_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenarComunidad(root, vertical = true)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun categorias_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        root.findViewById<View>(R.id.panelCategorias).visibility = View.VISIBLE
+        val grid = root.findViewById<RecyclerView>(R.id.gridCategorias)
+        grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(root.context, 3)
+        grid.adapter = TilesAdapter {}.apply {
+            activa = "Deportes"
+            items = Categorias.todas.mapIndexed { i, c -> c to (30 - i * 2) }
+        }
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun ayuda_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        root.findViewById<View>(R.id.panelAyuda).visibility = View.VISIBLE
+        root.findViewById<ImageView>(R.id.ayudaMascota).setImageResource(R.drawable.mascota)
+        val cont = root.findViewById<LinearLayout>(R.id.tarjetasAyuda)
+        listOf(
+            R.string.ayuda_tv_titulo to R.array.ayuda_tv,
+            R.string.ayuda_celular_titulo to R.array.ayuda_celular,
+            R.string.ayuda_trucos_titulo to R.array.ayuda_trucos,
+        ).forEach { (titulo, pasos) ->
+            val t = LayoutInflater.from(root.context).inflate(R.layout.tarjeta_ayuda, cont, false)
+            t.findViewById<ImageView>(R.id.ayudaIcono).apply {
+                setImageResource(R.drawable.ic_cat_series)
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2FA8FF.toInt(), 0xFF1565D8.toInt()),
+                ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+            }
+            t.findViewById<TextView>(R.id.ayudaTitulo).setText(titulo)
+            t.findViewById<View>(R.id.ayudaLinea).setBackgroundResource(R.drawable.linea_telegram)
+            val lista = t.findViewById<LinearLayout>(R.id.ayudaPasos)
+            root.resources.getStringArray(pasos).forEachIndexed { i, texto ->
+                val p = LayoutInflater.from(root.context).inflate(R.layout.item_paso, lista, false)
+                p.findViewById<TextView>(R.id.pasoNumero).text = (i + 1).toString()
+                p.findViewById<TextView>(R.id.pasoTexto).text = texto
+                lista.addView(p)
+            }
+            cont.addView(t)
+        }
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun icono() {
+        val v = ImageView(paparazzi.context)
+        v.setImageResource(R.mipmap.ic_launcher)
+        v.setBackgroundColor(0xFF202028.toInt())
+        paparazzi.snapshot(v)
+    }
+
+    @Test
+    fun inicio_tv() {
+        paparazzi.snapshot(paparazzi.inflate<View>(R.layout.activity_main).also {
+            it.findViewById<ImageView>(R.id.splashArte).setImageResource(R.drawable.splash_arte)
+        })
+    }
+
+    @Test
+    fun favoritos_vacio_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, info = false)
+        root.findViewById<RecyclerView>(R.id.lista).adapter = CanalesAdapter({}, {}, {}, { false }, false)
+        root.findViewById<View>(R.id.vacioCaja).visibility = View.VISIBLE
+        root.findViewById<View>(R.id.btnFavoritos).isActivated = true
+        root.findViewById<View>(R.id.btnTodos).isActivated = false
+        (root.findViewById<RecyclerView>(R.id.categorias).adapter as CategoriasAdapter).activa = -1
+        root.findViewById<ImageView>(R.id.vacioMascota).setImageResource(R.drawable.mascota)
+        root.findViewById<TextView>(R.id.vacio).setText(R.string.sin_favoritos)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun principal_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, foco = -1)
+        // Disposición vertical: video arriba, lista abajo (como aplicarDisposicion()).
+        val cuerpo = root.findViewById<LinearLayout>(R.id.cuerpo)
+        val pantalla = root.findViewById<View>(R.id.pantalla)
+        val listaWrap = root.findViewById<View>(R.id.listaWrap)
+        cuerpo.removeAllViews()
+        cuerpo.orientation = LinearLayout.VERTICAL
+        val ancho = root.resources.displayMetrics.widthPixels
+        cuerpo.addView(pantalla, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ancho * 9 / 16))
+        cuerpo.addView(listaWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.findViewById<View>(R.id.reloj).visibility = View.GONE
+        // Barra en dos filas (como acomodarBarra()).
+        val fila = root.findViewById<LinearLayout>(R.id.filaBarra)
+        val cats = root.findViewById<RecyclerView>(R.id.categorias)
+        fila.removeView(cats)
+        root.findViewById<android.widget.FrameLayout>(R.id.filaCategorias).apply {
+            visibility = View.VISIBLE
+            addView(cats, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        root.findViewById<View>(R.id.marcaTexto).visibility = View.GONE
+        val dp = root.resources.displayMetrics.density
+        root.findViewById<ImageView>(R.id.logoBarra).apply {
+            scaleType = ImageView.ScaleType.FIT_START
+            layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f)
+        }
+        root.findViewById<View>(R.id.divisorReloj).visibility = View.GONE
+        listOf(R.id.btnTodos, R.id.btnFavoritos, R.id.btnBuscar, R.id.btnComunidad, R.id.btnListas).forEach { id ->
+            root.findViewById<TextView>(id).apply {
+                text = ""; compoundDrawablePadding = 0
+                setPadding((14 * dp).toInt(), paddingTop, (14 * dp).toInt(), paddingBottom)
+            }
+        }
+        pantalla.setBackgroundColor(0xFF000000.toInt())
+        pantalla.setPadding(0, 0, 0, 0)
+        root.findViewById<View>(R.id.luzArriba).visibility = View.GONE
+        root.findViewById<View>(R.id.luzAbajo).visibility = View.GONE
+        (listaWrap.layoutParams as LinearLayout.LayoutParams).setMargins((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun inicio_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        root.findViewById<View>(R.id.splashFondo).visibility = View.VISIBLE
+        root.findViewById<ImageView>(R.id.splashArte).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.splash_arte)
+        }
+        paparazzi.snapshot(root)
+    }
+}

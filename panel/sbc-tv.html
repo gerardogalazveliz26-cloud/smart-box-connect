@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel SBC TV</title>
+<style>
+  :root {
+    --bg: #050b16; --surface2: #10243f; --line: #1f4f86;
+    --azul: #1ea0ff; --cyan: #3fd4ff; --gold: #ffc83d; --text: #fff; --dim: #9db2cc;
+    --ok: #3ddc97; --danger: #ff5c7a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(circle at 15% 0%, #0f2f5a 0%, var(--bg) 55%) fixed;
+    color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header { padding: 22px 16px 8px; text-align: center; }
+  header h1 {
+    margin: 0; font-size: 26px; letter-spacing: .5px;
+    background: linear-gradient(90deg, var(--azul), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header p { margin: 4px 0 0; color: var(--dim); font-size: 13px; }
+  main { max-width: 860px; margin: 0 auto; padding: 8px 16px 40px; }
+  section {
+    background: linear-gradient(160deg, rgba(19, 46, 82, .92), rgba(8, 20, 38, .94));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+    border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 16px;
+  }
+  h2 { margin: 0 0 12px; font-size: 18px; color: var(--cyan); }
+  label { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
+  input {
+    width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: #0b1a30; color: var(--text); font: inherit;
+  }
+  input:focus { outline: 2px solid var(--cyan); border-color: transparent; }
+  .row { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  .row-add { display: grid; gap: 10px; grid-template-columns: 1fr 2fr; }
+  @media (max-width: 640px) { .row, .row-add { grid-template-columns: 1fr; } }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  button {
+    border: 1px solid var(--line); background: var(--surface2); color: var(--text);
+    padding: 10px 16px; border-radius: 22px; font: 600 14px system-ui, sans-serif; cursor: pointer;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.primary { background: linear-gradient(90deg, #1e8bff, #3fd4ff); color: #04101f; border: 0; }
+  button.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+  button.small { padding: 6px 12px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; display: none; white-space: pre-wrap; }
+  .msg.ok { display: block; background: rgba(61, 220, 151, .12); color: var(--ok); }
+  .msg.err { display: block; background: rgba(255, 92, 122, .12); color: var(--danger); }
+  .msg.info { display: block; background: rgba(46, 230, 255, .10); color: var(--cyan); }
+  .lista { border: 1px solid #16345a; border-radius: 12px; padding: 10px 12px; margin-top: 10px; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+  .lista.inactiva { opacity: .5; }
+  .lista .nombre { font-weight: 600; }
+  .lista .url { color: var(--dim); font: 12px ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .lista .acciones { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .switch { width: 22px; height: 22px; accent-color: var(--azul); cursor: pointer; }
+  .vacio { color: var(--dim); padding: 14px 0 4px; }
+  .pendiente { color: var(--gold); font-size: 13px; margin-top: 10px; display: none; }
+  .nota { color: var(--dim); font-size: 13px; }
+  .nota b { color: var(--text); }
+  code { color: var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Panel SBC TV</h1>
+  <p>Listas de la «Lista principal» de la app. Los cambios llegan solos a todos los equipos.</p>
+</header>
+<main>
+
+  <section>
+    <h2>1. Conexión</h2>
+    <label for="token">Token de GitHub (Contents: Read and write)</label>
+    <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+    <div class="row">
+      <div><label for="repo">Repositorio</label><input id="repo" value="gerardogalazveliz26-cloud/smart-box-connect"></div>
+      <div><label for="branch">Rama</label><input id="branch" value="main"></div>
+    </div>
+    <label for="clave">Clave del panel (la misma del secreto <code>SBCTV_CLAVE_PANEL</code>)</label>
+    <input id="clave" type="password" autocomplete="off">
+    <div class="btns">
+      <button class="primary" id="conectar">Guardar y cargar listas</button>
+      <button id="olvidar">Olvidar datos de este navegador</button>
+    </div>
+    <div class="msg" id="msgConexion"></div>
+  </section>
+
+  <section>
+    <h2>2. Listas</h2>
+    <div class="row-add">
+      <div><label for="nNombre">Nombre (solo lo ves tú)</label><input id="nNombre" placeholder="Ej. Servidor 1"></div>
+      <div><label for="nUrl">URL de la lista M3U</label><input id="nUrl" placeholder="http://…/get.php?username=…&password=…&type=m3u_plus"></div>
+    </div>
+    <div class="btns"><button id="agregar">Agregar lista</button></div>
+
+    <div id="listas"><div class="vacio">Conéctate para ver las listas.</div></div>
+    <div class="pendiente" id="pendiente">Hay cambios sin guardar.</div>
+    <div class="btns"><button class="primary" id="guardar" disabled>Guardar cambios</button></div>
+    <div class="msg" id="msgListas"></div>
+  </section>
+
+  <section>
+    <h2>Cómo funciona</h2>
+    <p class="nota">
+      • Los clientes ven todas estas listas juntas como <b>Lista principal</b>: nunca ven sus nombres ni sus direcciones.<br>
+      • La app revisa el panel al abrir, al volver a ella y cada 15 minutos. Si algo cambió, actualiza los canales en segundo plano <b>sin cortar lo que se está viendo</b>.<br>
+      • Desactivar (casilla) quita la lista de los equipos sin borrarla del panel.<br>
+      • El archivo <code>updates/sbc-tv-listas.json</code> se guarda <b>cifrado</b> (AES-256-GCM) con la clave del panel: aunque el repositorio sea público, las URL y contraseñas no se pueden leer sin la clave.<br>
+      • GitHub puede tardar hasta 5 minutos en entregar el archivo nuevo a los equipos.
+    </p>
+  </section>
+</main>
+
+<script>
+const ARCHIVO = "updates/sbc-tv-listas.json";
+const ITER = 60000;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const $ = (id) => document.getElementById(id);
+
+let listas = [];   // [{nombre, url, activa}]
+let sha = null;    // versión del archivo en GitHub
+let conectado = false;
+
+// ---------------------------------------------------------------- almacenamiento local
+function store(key, value) {
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key) || "null");
+    if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) { return null; }
+}
+const cfg = () => ({ token: $("token").value.trim(), repo: $("repo").value.trim(), branch: $("branch").value.trim() || "main" });
+
+// ---------------------------------------------------------------- utilidades
+function show(el, kind, text) { el.className = "msg " + kind; el.textContent = text; }
+function b64(bytes) { let s = ""; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); }
+function unb64(s) { const bin = atob(s.replace(/\s/g, "")); return Uint8Array.from(bin, (ch) => ch.charCodeAt(0)); }
+function ocultarUrl(u) {
+  // Muestra el servidor, pero no el usuario ni la contraseña.
+  try {
+    const x = new URL(u);
+    return `${x.protocol}//${x.host}${x.pathname}${x.search ? "?…" : ""}`;
+  } catch (e) { return "…"; }
+}
+
+// ---------------------------------------------------------------- cifrado (igual que en la app)
+async function deriveKey(clave, salt, iter) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(clave), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base,
+    { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function cifrar(obj, clave) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(clave, salt, ITER);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj))));
+  return { v: 1, iter: ITER, salt: b64(salt), iv: b64(iv), data: b64(ct) };
+}
+async function descifrar(file, clave) {
+  const key = await deriveKey(clave, unb64(file.salt), file.iter || ITER);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(file.iv) }, key, unb64(file.data));
+  return JSON.parse(dec.decode(pt));
+}
+
+// ---------------------------------------------------------------- API de GitHub
+async function gh(method, path, body) {
+  const { token, repo } = cfg();
+  if (!token) throw new Error("Falta el token de GitHub.");
+  const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 404 && method === "GET") return null;
+  if (!r.ok) {
+    let detail = "";
+    try { detail = (await r.json()).message || ""; } catch (e) { /* sin cuerpo */ }
+    if (r.status === 401) throw new Error("Token inválido o vencido.");
+    if (r.status === 403 || r.status === 404) throw new Error("El token no tiene permiso para guardar. En GitHub edita el token → Repository permissions → Contents: «Read and write».");
+    if (r.status === 409) throw new Error("El archivo cambió en GitHub mientras editabas. Pulsa «Guardar y cargar listas» y vuelve a hacer el cambio.");
+    throw new Error(`GitHub respondió ${r.status}. ${detail}`);
+  }
+  return r.status === 204 ? {} : r.json();
+}
+
+// ---------------------------------------------------------------- listas
+function marcarCambios(si) {
+  $("pendiente").style.display = si ? "block" : "none";
+  $("guardar").disabled = !si || !conectado;
+}
+
+function pintar() {
+  const cont = $("listas");
+  cont.innerHTML = "";
+  if (!listas.length) {
+    cont.innerHTML = '<div class="vacio">No hay listas. Agrega la primera arriba.</div>';
+    return;
+  }
+  listas.forEach((l, i) => {
+    const fila = document.createElement("div");
+    fila.className = "lista" + (l.activa ? "" : " inactiva");
+    fila.innerHTML = `
+      <input type="checkbox" class="switch" title="Activa en los equipos">
+      <div><div class="nombre"></div><div class="url"></div></div>
+      <div class="acciones">
+        <button class="small ver">Ver URL</button>
+        <button class="small subir" title="Subir">▲</button>
+        <button class="small danger quitar">Quitar</button>
+      </div>`;
+    fila.querySelector(".nombre").textContent = l.nombre;
+    const url = fila.querySelector(".url");
+    url.textContent = ocultarUrl(l.url);
+    const sw = fila.querySelector(".switch");
+    sw.checked = l.activa;
+    sw.onchange = () => { l.activa = sw.checked; pintar(); marcarCambios(true); };
+    fila.querySelector(".ver").onclick = (e) => {
+      const visible = url.textContent === l.url;
+      url.textContent = visible ? ocultarUrl(l.url) : l.url;
+      e.target.textContent = visible ? "Ver URL" : "Ocultar";
+    };
+    const subir = fila.querySelector(".subir");
+    subir.disabled = i === 0;
+    subir.onclick = () => { [listas[i - 1], listas[i]] = [listas[i], listas[i - 1]]; pintar(); marcarCambios(true); };
+    fila.querySelector(".quitar").onclick = () => {
+      if (!confirm(`¿Quitar «${l.nombre}» de todos los equipos?`)) return;
+      listas.splice(i, 1); pintar(); marcarCambios(true);
+    };
+    cont.appendChild(fila);
+  });
+}
+
+async function cargar() {
+  const msg = $("msgConexion");
+  const { token, repo, branch } = cfg();
+  const clave = $("clave").value;
+  if (!token || !repo) return show(msg, "err", "Completa el token y el repositorio.");
+  if (clave.length < 8) return show(msg, "err", "La clave del panel debe tener al menos 8 caracteres.");
+  store("sbctv_cfg", { token, repo, branch, clave });
+  $("conectar").disabled = true;
+  show(msg, "info", "Cargando…");
+  try {
+    const r = await gh("GET", `contents/${ARCHIVO}?ref=${encodeURIComponent(branch)}&t=${Date.now()}`);
+    if (!r) {
+      listas = []; sha = null;
+      show(msg, "ok", "Conectado. Todavía no hay listas guardadas: agrega la primera.");
+    } else {
+      sha = r.sha;
+      let datos;
+      try { datos = await descifrar(JSON.parse(dec.decode(unb64(r.content))), clave); }
+      catch (e) { throw new Error("La clave del panel no coincide con la del archivo guardado."); }
+      listas = (datos.listas || []).map((l) => ({ nombre: l.nombre || "Lista", url: l.url || "", activa: l.activa !== false }));
+      const fecha = datos.updated ? new Date(datos.updated).toLocaleString() : "—";
+      show(msg, "ok", `Conectado. ${listas.length} lista(s). Último cambio: ${fecha}.`);
+    }
+    conectado = true;
+    pintar();
+    marcarCambios(false);
+  } catch (e) {
+    conectado = false;
+    show(msg, "err", e.message);
+  } finally {
+    $("conectar").disabled = false;
+  }
+}
+
+async function guardar() {
+  const msg = $("msgListas");
+  $("guardar").disabled = true;
+  show(msg, "info", "Guardando…");
+  try {
+    const archivo = await cifrar({ listas, updated: Date.now() }, $("clave").value);
+    const r = await gh("PUT", `contents/${ARCHIVO}`, {
+      message: "Actualizar listas SBC TV",
+      content: b64(enc.encode(JSON.stringify(archivo, null, 2) + "\n")),
+      branch: cfg().branch,
+      ...(sha ? { sha } : {}),
+    });
+    sha = r.content && r.content.sha;
+    marcarCambios(false);
+    show(msg, "ok", "Guardado. Los equipos lo tomarán solos en los próximos minutos, sin que el cliente lo note.");
+  } catch (e) {
+    show(msg, "err", e.message);
+    $("guardar").disabled = false;
+  }
+}
+
+$("agregar").onclick = () => {
+  const msg = $("msgListas");
+  const nombre = $("nNombre").value.trim() || `Lista ${listas.length + 1}`;
+  let url = $("nUrl").value.trim();
+  if (!conectado) return show(msg, "err", "Primero conéctate (sección 1).");
+  if (!/^https?:\/\//i.test(url)) return show(msg, "err", "La URL debe empezar con http:// o https://");
+  if (listas.some((l) => l.url === url)) return show(msg, "err", "Esa lista ya está agregada.");
+  listas.push({ nombre, url, activa: true });
+  $("nNombre").value = ""; $("nUrl").value = "";
+  pintar(); marcarCambios(true);
+  show(msg, "info", "Lista agregada. Pulsa «Guardar cambios» para enviarla a los equipos.");
+};
+$("guardar").onclick = guardar;
+$("conectar").onclick = cargar;
+$("olvidar").onclick = () => {
+  store("sbctv_cfg", null);
+  $("token").value = ""; $("clave").value = "";
+  listas = []; sha = null; conectado = false;
+  pintar(); marcarCambios(false);
+  show($("msgConexion"), "ok", "Datos borrados de este navegador.");
+};
+window.addEventListener("beforeunload", (e) => {
+  if ($("pendiente").style.display === "block") { e.preventDefault(); e.returnValue = ""; }
+});
+
+// Datos guardados en este navegador (o el token del panel de NexumID, si ya está configurado).
+(function iniciar() {
+  const guardado = store("sbctv_cfg") || {};
+  const nexumid = store("nexumid_cfg") || {};
+  $("token").value = guardado.token || nexumid.token || "";
+  if (guardado.repo || nexumid.repo) $("repo").value = guardado.repo || nexumid.repo;
+  if (guardado.branch || nexumid.branch) $("branch").value = guardado.branch || nexumid.branch;
+  $("clave").value = guardado.clave || "";
+  if ($("token").value && $("clave").value) cargar();
+})();
+</script>
+</body>
+</html>
