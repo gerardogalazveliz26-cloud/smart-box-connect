@@ -28,14 +28,14 @@ fun ofuscar(texto: String): String {
 
 android {
     namespace = "com.smartboxconnect.sbctv"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 20
-        versionName = "2.0.2"
+        versionCode = 21
+        versionName = "2.1.0"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
@@ -96,7 +96,7 @@ android {
 }
 
 dependencies {
-    val media3 = "1.5.1"
+    val media3 = "1.8.0"
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
@@ -107,8 +107,9 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
     implementation("androidx.media3:media3-ui:$media3")
-    // Decodificador de audio FFmpeg (AC-3, E-AC-3, MP2, DTS…) para canales que no suenan con el decodificador del equipo.
-    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
+    // FFmpeg (NextLib): audio AC-3/E-AC-3/DTS/MP2 y video H.264/H.265/MPEG-2/MPEG-4 por software,
+    // para canales que el equipo no puede reproducir (no suenan o se escuchan pero no se ven).
+    implementation("io.github.anilbeesetti:nextlib-media3ext:1.8.0-0.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")

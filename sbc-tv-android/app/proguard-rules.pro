@@ -3,5 +3,5 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
-# Decodificador FFmpeg: clases con métodos nativos (JNI).
--keep class androidx.media3.decoder.ffmpeg.** { *; }
+# Decodificador FFmpeg (NextLib): clases con métodos nativos (JNI).
+-keep class io.github.anilbeesetti.nextlib.** { *; }

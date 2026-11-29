@@ -164,6 +164,7 @@ class MainActivity : AppCompatActivity() {
     /** Canales que se ven con el decodificador de video de software (se recuerdan entre sesiones). */
     private var videoSoftware: Set<String> = emptySet()
     @Volatile private var usarVideoSoftware = false
+    private var decodificadorVideo = ""
     private val revisarPanel = object : Runnable {
         override fun run() {
             actualizarPrincipalEnSilencio()
@@ -446,12 +447,11 @@ class MainActivity : AppCompatActivity() {
             DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
                 DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
         )
-        // Decodificadores de video: los del equipo (hardware) primero; para los canales marcados en
-        // «videoSoftware» se usan primero los de software de Android, que muestran formatos que el
-        // hardware de algunos equipos no muestra (se escucha pero no se ve).
+        // Decodificadores de video: los del equipo primero. Para los canales marcados en «videoSoftware»
+        // (se escuchan pero no se ven) el equipo no ofrece ninguno y el video lo decodifica FFmpeg.
         val selectorCodecs = MediaCodecSelector { mime, seguro, tunel ->
-            val lista = MediaCodecUtil.getDecoderInfos(mime, seguro, tunel)
-            if (MimeTypes.isVideo(mime) && usarVideoSoftware) lista.sortedBy { if (it.softwareOnly) 0 else 1 } else lista
+            if (MimeTypes.isVideo(mime) && usarVideoSoftware) emptyList()
+            else MediaCodecUtil.getDecoderInfos(mime, seguro, tunel)
         }
         val renderers = RenderersConAudio(this).setMediaCodecSelector(selectorCodecs)
         // Gama baja: búfer limitado por tamaño y video hasta 720p, para que no se trabe ni se cierre por memoria.
@@ -474,6 +474,12 @@ class MainActivity : AppCompatActivity() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.playWhenReady = true
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long,
+            ) { decodificadorVideo = decoderName }
+        })
         video.player = player
         video.useController = false
         video.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -539,7 +545,20 @@ class MainActivity : AppCompatActivity() {
         val hayVideo = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
         if (!hayVideo) return // radio o canal solo de audio
         if (c.url !in videoSoftware) activarVideoSoftware(c)
-        else estado(getString(R.string.video_no_compatible))
+        else estado(getString(R.string.video_no_compatible) + "\n" + infoTecnica())
+    }
+
+    /** Formato de video del canal y decodificador en uso (tecla INFO, para diagnosticar). */
+    private fun infoTecnica(): String {
+        val f = player.videoFormat
+        val formato = f?.let {
+            val codec = (it.codecs ?: it.sampleMimeType ?: "?").substringBefore('.')
+            "$codec ${it.width}×${it.height}"
+        } ?: player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }?.getTrackFormat(0)?.let {
+            "${it.sampleMimeType ?: "?"} ${it.width}×${it.height} (${getString(R.string.sin_decodificador)})"
+        } ?: getString(R.string.sin_video)
+        val dec = decodificadorVideo.ifBlank { "—" }
+        return getString(R.string.info_tecnica, formato, if (usarVideoSoftware) "FFmpeg" else dec)
     }
 
     private fun activarVideoSoftware(c: Canal) {
@@ -573,6 +592,7 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(vigilarCarga)
         handler.removeCallbacks(vigilarVideo)
         primerCuadro = false
+        decodificadorVideo = ""
         usarVideoSoftware = c.url in videoSoftware
         val anterior = sonando
         sonando = c
@@ -1323,7 +1343,13 @@ class MainActivity : AppCompatActivity() {
             in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> { marcar(k - KeyEvent.KEYCODE_NUMPAD_0); return true }
             KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { zapping(1); return true }
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> { zapping(-1); return true }
-            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> { sonando?.let { mostrarInfo(it) }; return true }
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> {
+                sonando?.let {
+                    mostrarInfo(it)
+                    Toast.makeText(this, infoTecnica(), Toast.LENGTH_LONG).show()
+                }
+                return true
+            }
             KeyEvent.KEYCODE_MENU -> { dialogoListas(); return true }
             KeyEvent.KEYCODE_SEARCH -> { abrirBuscador(); return true }
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_GREEN -> { cambiarAudio(); return true }
