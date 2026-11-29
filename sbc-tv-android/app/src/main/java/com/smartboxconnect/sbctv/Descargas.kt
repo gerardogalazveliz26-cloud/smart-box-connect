@@ -68,7 +68,26 @@ object Descargas {
  */
 object Xtream {
 
-    class Cuenta(val base: String, val usuario: String, val clave: String, val extension: String)
+    /**
+     * [corto]: direcciones de canal sin «/live/» (http://servidor/usuario/clave/123), el formato del enlace
+     * que pegó el usuario; algunos servidores solo aceptan uno de los dos formatos.
+     */
+    class Cuenta(
+        val base: String, val usuario: String, val clave: String, val extension: String, val corto: Boolean = false,
+    ) {
+        fun urlCanal(id: String): String =
+            if (corto) "$base/$usuario/$clave/$id" + (if (extension.isNotEmpty()) ".$extension" else "")
+            else "$base/live/$usuario/$clave/$id.${extension.ifEmpty { "ts" }}"
+    }
+
+    /** Otro formato de la misma dirección de canal Xtream (con o sin «/live/»), para reintentar si falla. */
+    fun alternativa(url: String): String? {
+        val m = Regex("^(https?://[^/]+)/(live/)?([^/]+)/([^/]+)/(\\d+)(\\.\\w+)?$", RegexOption.IGNORE_CASE).find(url.trim())
+            ?: return null
+        val (base, live, usuario, clave, id, ext) = m.destructured
+        if (usuario.equals("movie", true) || usuario.equals("series", true)) return null
+        return if (live.isNotEmpty()) "$base/$usuario/$clave/$id" else "$base/live/$usuario/$clave/$id${ext.ifEmpty { ".ts" }}"
+    }
 
     /** Enlace de UN canal de una cuenta Xtream: http://servidor:puerto/[live/]usuario/clave/123[.ts] */
     private val CANAL = Regex("^(https?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/\\d+(?:\\.\\w+)?$", RegexOption.IGNORE_CASE)
@@ -150,7 +169,15 @@ object Xtream {
     }
 
     fun cuenta(url: String): Cuenta? {
-        cuentaDeCanal(url)?.let { return cuenta(it) }
+        // Enlace de un canal: se conserva su formato (con o sin «/live/», con o sin extensión).
+        CANAL.find(url.trim())?.let { m ->
+            val (base, usuario, clave) = m.destructured
+            if (!usuario.equals("movie", true) && !usuario.equals("series", true)) {
+                val conLive = Regex("^https?://[^/]+/live/", RegexOption.IGNORE_CASE).containsMatchIn(url.trim())
+                val ext = Regex("/\\d+\\.(\\w+)$").find(url.trim())?.groupValues?.get(1).orEmpty()
+                return Cuenta(base, usuario, clave, ext, corto = !conLive)
+            }
+        }
         val u = runCatching { Uri.parse(url) }.getOrNull() ?: return null
         if (u.path?.endsWith("get.php", true) != true) return null
         val usuario = u.getQueryParameter("username") ?: return null
@@ -181,8 +208,7 @@ object Xtream {
             val grupo = (categorias[o.optString("category_id")] ?: "").replace("\"", "")
             sb.append("#EXTINF:-1 tvg-logo=\"").append(logo).append("\" group-title=\"").append(grupo).append("\",")
                 .append(nombre).append('\n')
-                .append(c.base).append("/live/").append(c.usuario).append('/').append(c.clave).append('/')
-                .append(id).append('.').append(c.extension).append('\n')
+                .append(c.urlCanal(id)).append('\n')
         }
         return sb.toString()
     }

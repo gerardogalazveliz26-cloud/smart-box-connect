@@ -153,4 +153,13 @@ class ListaTest {
         assertEquals(false, r.coincide("TVN Panamá", "PANAMA"))
         assertEquals(false, r.coincide("TVNOVELAS", "CHILE"))
     }
+
+    @Test
+    fun formatosDeDireccionXtream() {
+        assertEquals("http://s:8080/u/p/37", Xtream.alternativa("http://s:8080/live/u/p/37.ts"))
+        assertEquals("http://s:8080/live/u/p/37.ts", Xtream.alternativa("http://s:8080/u/p/37"))
+        assertEquals(null, Xtream.alternativa("http://s:8080/movie/u/p/37.mkv"))
+        assertEquals("http://s:8080/u/p/500", Xtream.Cuenta("http://s:8080", "u", "p", "", corto = true).urlCanal("500"))
+        assertEquals("http://s:8080/live/u/p/500.ts", Xtream.Cuenta("http://s:8080", "u", "p", "ts").urlCanal("500"))
+    }
 }

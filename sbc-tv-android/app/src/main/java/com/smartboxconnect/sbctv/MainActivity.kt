@@ -169,6 +169,9 @@ class MainActivity : AppCompatActivity() {
     private var videoSoftware: Set<String> = emptySet()
     @Volatile private var usarVideoSoftware = false
     private var actualizandoDesdeCache = false
+    /** Canales Xtream que abren con la otra forma de su dirección (se recuerda durante la sesión). */
+    private val urlAlternativa = HashMap<String, String>()
+    private val probadasAlternativa = HashSet<String>()
     /** Se ingresó la clave del apartado +18 (se vuelve a pedir al salir de él). */
     private var adultosDesbloqueado = false
     private fun esAdulto(c: Canal) = c.categoria == ADULTOS
@@ -534,8 +537,17 @@ class MainActivity : AppCompatActivity() {
                     player.prepare()
                     return
                 }
-                // El decodificador del equipo falló: se prueba con el de software.
+                // Canal Xtream que no abre: se prueba la otra forma de su dirección (con o sin «/live/»).
                 val c = sonando
+                if (c != null && error.errorCode in 2000..2999 && c.url !in probadasAlternativa) {
+                    Xtream.alternativa(c.url)?.let { alt ->
+                        probadasAlternativa += c.url
+                        urlAlternativa[c.url] = alt
+                        reproducir(c, esReintento = true)
+                        return
+                    }
+                }
+                // El decodificador del equipo falló: se prueba con el de software.
                 if (c != null && error.errorCode in 4001..4005 && c.url !in videoSoftware) {
                     activarVideoSoftware(c)
                     return
@@ -625,8 +637,9 @@ class MainActivity : AppCompatActivity() {
         http.setDefaultRequestProperties(
             if (c.referer.isNotBlank()) mapOf("Referer" to c.referer) else emptyMap()
         )
-        val item = MediaItem.Builder().setUri(c.url).apply {
-            if (c.url.contains("m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
+        val urlReal = urlAlternativa[c.url] ?: c.url
+        val item = MediaItem.Builder().setUri(urlReal).apply {
+            if (urlReal.contains("m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
         }.build()
         if (anterior !== c || esReintento) {
             player.stop()
@@ -639,7 +652,7 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Lista ---------------- */
 
     // «v2»: las copias de la versión 2.2.1 (cuenta Xtream completa por cada enlace de canal) se descartan.
-    private fun archivoCache(url: String) = File(filesDir, "lista_v2_${url.hashCode()}.txt")
+    private fun archivoCache(url: String) = File(filesDir, "lista_v3_${url.hashCode()}.txt")
 
     private fun descargar(url: String): String {
         // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
