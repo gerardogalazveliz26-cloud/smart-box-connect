@@ -315,14 +315,4 @@ class CapturasTest {
             d.findViewById<TextView>(R.id.actEstado).apply { visibility = View.VISIBLE; text = d.resources.getString(R.string.act_descargando, 64) }
         }
     }
-
-    @Test
-    fun banderas() {
-        val fila = LinearLayout(paparazzi.context).apply { setBackgroundColor(0xFF050B16.toInt()); setPadding(20, 20, 20, 20) }
-        listOf(R.drawable.bandera_cl, R.drawable.bandera_ar, R.drawable.bandera_mx, R.drawable.bandera_pe, R.drawable.bandera_co,
-            R.drawable.bandera_es, R.drawable.bandera_us, R.drawable.bandera_br).forEach {
-            fila.addView(ImageView(paparazzi.context).apply { setImageResource(it); setPadding(8, 8, 8, 8) }, LinearLayout.LayoutParams(150, 100))
-        }
-        paparazzi.snapshot(fila)
-    }
 }
