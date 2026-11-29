@@ -13,6 +13,7 @@ import android.view.inputmethod.InputMethodManager
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.ProgressBar
@@ -104,6 +105,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvFuente: TextView
     private lateinit var etBuscar: EditText
     private lateinit var vacioCaja: View
+    private lateinit var btnFavoritos: View
     private lateinit var splash: View
     private lateinit var marcaAgua: View
     private lateinit var pbCargando: ProgressBar
@@ -180,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         tvFuente = findViewById(R.id.fuente)
         etBuscar = findViewById(R.id.etBuscar)
         vacioCaja = findViewById(R.id.vacioCaja)
+        btnFavoritos = findViewById(R.id.btnFavoritos)
         splash = findViewById(R.id.splash)
         marcaAgua = findViewById(R.id.marcaAgua)
         pbCargando = findViewById(R.id.cargando)
@@ -200,7 +203,10 @@ class MainActivity : AppCompatActivity() {
         lista.setHasFixedSize(true)
         lista.setItemViewCacheSize(if (gamaBaja) 6 else 20)
 
-        adCategorias = CategoriasAdapter { pos -> cambiarCategoria(pos) }
+        // Favoritos no va en la fila de categorías: tiene su propio botón arriba.
+        adCategorias = CategoriasAdapter { pos ->
+            adCategorias.categorias.getOrNull(pos)?.let { nombre -> cambiarCategoria(categorias.indexOf(nombre)) }
+        }
         rvCategorias.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         rvCategorias.adapter = adCategorias
         rvCategorias.itemAnimator = null
@@ -521,8 +527,7 @@ class MainActivity : AppCompatActivity() {
             categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
                 .filter { it != TODAS && it != FAVORITOS }
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
-            adCategorias.categorias = categorias
-            adCategorias.activa = catActual
+            pintarChips()
             mostrarCategoria(enfocar = true)
             if (listas.isEmpty()) {
                 // Ninguna lista cargó: se avisa, pero los favoritos siguen disponibles.
@@ -548,8 +553,7 @@ class MainActivity : AppCompatActivity() {
         categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
             .filter { it != TODAS && it != FAVORITOS }
         catActual = categorias.indexOf(catNombre).coerceAtLeast(0)
-        adCategorias.categorias = categorias
-        adCategorias.activa = catActual
+        pintarChips()
         mostrarCategoria(enfocar = false)
         // El canal que suena sigue sonando; si sigue en la lista, se marca con sus datos nuevos.
         sonando?.let { s -> canales.firstOrNull { it.url == s.url }?.let { sonando = it; adCanales.sonando = it } }
@@ -600,18 +604,25 @@ class MainActivity : AppCompatActivity() {
         }
         mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS))
         foco = 0
-        rvCategorias.scrollToPosition(catActual)
+        adCategorias.activa.takeIf { it >= 0 }?.let { rvCategorias.scrollToPosition(it) }
         if (enfocar && visibles.isNotEmpty()) {
             val i = sonando?.let { visibles.indexOf(it) }?.takeIf { it >= 0 } ?: 0
             enfocar(i)
         }
     }
 
+    private fun pintarChips() {
+        val chips = categorias.filter { it != FAVORITOS }
+        if (adCategorias.categorias != chips) adCategorias.categorias = chips
+        adCategorias.activa = chips.indexOf(categorias.getOrNull(catActual))
+        btnFavoritos.isActivated = categorias.getOrNull(catActual) == FAVORITOS
+    }
+
     private fun cambiarCategoria(i: Int) {
         if (categorias.isEmpty()) return
         if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
         catActual = (i + categorias.size) % categorias.size
-        adCategorias.activa = catActual
+        pintarChips()
         prefs.ultimaCategoria = categorias[catActual]
         mostrarCategoria(enfocar = lista.hasFocus() || !rvCategorias.hasFocus())
     }
@@ -791,6 +802,7 @@ class MainActivity : AppCompatActivity() {
         val margen = if (completa || vertical) 0 else (16 * dp).toInt()
 
         barra.visibility = if (completa) View.GONE else View.VISIBLE
+        acomodarBarra(vertical)
         tvReloj.visibility = if (vertical) View.GONE else View.VISIBLE
         listaWrap.visibility = if (completa) View.GONE else View.VISIBLE
         pantalla.setBackgroundResource(if (completa || vertical) R.color.negro else R.drawable.marco_video)
@@ -822,6 +834,31 @@ class MainActivity : AppCompatActivity() {
         } else {
             ventana.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    /** Celular vertical: logo + botones arriba y categorías en una segunda fila. TV: todo en una fila. */
+    private fun acomodarBarra(vertical: Boolean) {
+        val fila = findViewById<LinearLayout>(R.id.filaBarra)
+        val segunda = findViewById<FrameLayout>(R.id.filaCategorias)
+        val logo = findViewById<ImageView>(R.id.logoBarra)
+        val dp = resources.displayMetrics.density
+        val padre = rvCategorias.parent as ViewGroup
+        if (vertical && padre !== segunda) {
+            padre.removeView(rvCategorias)
+            segunda.addView(rvCategorias, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else if (!vertical && padre !== fila) {
+            padre.removeView(rvCategorias)
+            fila.addView(rvCategorias, 2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = (18 * dp).toInt(); marginEnd = (12 * dp).toInt()
+            })
+        }
+        segunda.visibility = if (vertical) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.marcaTexto).visibility = if (vertical) View.GONE else View.VISIBLE
+        // En vertical el logo ocupa el espacio libre (alineado a la izquierda) y empuja los botones a la derecha.
+        logo.scaleType = if (vertical) ImageView.ScaleType.FIT_START else ImageView.ScaleType.FIT_CENTER
+        logo.layoutParams = LinearLayout.LayoutParams(
+            if (vertical) 0 else (46 * dp).toInt(), (46 * dp).toInt(), if (vertical) 1f else 0f,
+        )
     }
 
     /* ---------------- Listas (fuentes) ---------------- */

@@ -94,12 +94,13 @@ class CategoriasAdapter(private val alElegir: (posicion: Int) -> Unit) :
     var categorias: List<String> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
 
+    /** Chip activo; -1 si ninguno (por ejemplo, viendo favoritos). */
     var activa = 0
         set(v) {
             val antes = field
             field = v
-            notifyItemChanged(antes)
-            notifyItemChanged(v)
+            if (antes in categorias.indices) notifyItemChanged(antes)
+            if (v in categorias.indices) notifyItemChanged(v)
         }
 
     class VH(val texto: TextView) : RecyclerView.ViewHolder(texto)

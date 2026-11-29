@@ -18,6 +18,7 @@
             android:orientation="vertical">
 
             <LinearLayout
+                android:id="@+id/filaBarra"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/fondo_barra"
@@ -36,6 +37,7 @@
                     android:src="@drawable/logo" />
 
                 <LinearLayout
+                    android:id="@+id/marcaTexto"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
@@ -99,6 +101,16 @@
                     android:textColor="@color/texto"
                     android:textSize="20sp" />
             </LinearLayout>
+
+            <!-- En celular vertical las categorías bajan a esta segunda fila. -->
+            <FrameLayout
+                android:id="@+id/filaCategorias"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/fondo_barra"
+                android:paddingStart="10dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone" />
 
             <!-- línea de luz -->
             <View
@@ -180,9 +192,7 @@
                                 android:id="@+id/vacioMascota"
                                 android:layout_width="120dp"
                                 android:layout_height="170dp"
-                                android:background="@drawable/fondo_mascota"
                                 android:importantForAccessibility="no"
-                                android:padding="6dp"
                                 android:scaleType="fitCenter" />
 
                             <TextView

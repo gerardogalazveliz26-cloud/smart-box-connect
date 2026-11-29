@@ -41,7 +41,7 @@ class CapturasTest {
         val cats = root.findViewById<RecyclerView>(R.id.categorias)
         cats.layoutManager = LinearLayoutManager(root.context, RecyclerView.HORIZONTAL, false)
         cats.adapter = CategoriasAdapter {}.apply {
-            categorias = listOf("Todos", "★ Favoritos", "Chile", "Nacionales", "Deportes", "Documentales")
+            categorias = listOf("Todos", "Chile", "Nacionales", "Deportes", "Documentales", "Infantil")
             activa = 0
         }
 
@@ -87,6 +87,8 @@ class CapturasTest {
         llenar(root, info = false)
         root.findViewById<RecyclerView>(R.id.lista).adapter = CanalesAdapter({}, {}, {}, { false }, false)
         root.findViewById<View>(R.id.vacioCaja).visibility = View.VISIBLE
+        root.findViewById<View>(R.id.btnFavoritos).isActivated = true
+        (root.findViewById<RecyclerView>(R.id.categorias).adapter as CategoriasAdapter).activa = -1
         root.findViewById<ImageView>(R.id.vacioMascota).setImageResource(R.drawable.mascota)
         root.findViewById<TextView>(R.id.vacio).setText(R.string.sin_favoritos)
         root.findViewById<View>(R.id.marcaAgua).visibility = View.VISIBLE
@@ -108,6 +110,20 @@ class CapturasTest {
         cuerpo.addView(pantalla, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ancho * 9 / 16))
         cuerpo.addView(listaWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.findViewById<View>(R.id.reloj).visibility = View.GONE
+        // Barra en dos filas (como acomodarBarra()).
+        val fila = root.findViewById<LinearLayout>(R.id.filaBarra)
+        val cats = root.findViewById<RecyclerView>(R.id.categorias)
+        fila.removeView(cats)
+        root.findViewById<android.widget.FrameLayout>(R.id.filaCategorias).apply {
+            visibility = View.VISIBLE
+            addView(cats, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        root.findViewById<View>(R.id.marcaTexto).visibility = View.GONE
+        val dp = root.resources.displayMetrics.density
+        root.findViewById<ImageView>(R.id.logoBarra).apply {
+            scaleType = ImageView.ScaleType.FIT_START
+            layoutParams = LinearLayout.LayoutParams(0, (46 * dp).toInt(), 1f)
+        }
         paparazzi.snapshot(root)
     }
 
