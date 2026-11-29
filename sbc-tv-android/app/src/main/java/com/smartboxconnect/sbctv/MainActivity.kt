@@ -43,6 +43,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -75,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
         private const val REINTENTO_MS = 5_000L
         private const val CARGA_MAX_MS = 20_000L
+        private const val VIGILAR_VIDEO_MS = 6_000L
         private const val REVISAR_PANEL_MS = 15 * 60_000L
     }
 
@@ -155,6 +158,12 @@ class MainActivity : AppCompatActivity() {
         if (player.playbackState == Player.STATE_BUFFERING) reintentar.run()
     }
     private val irAMarcado = Runnable { confirmarMarcado() }
+    private val vigilarVideo = Runnable { revisarVideo() }
+    /** Ya se mostró al menos un cuadro de video del canal actual. */
+    private var primerCuadro = false
+    /** Canales que se ven con el decodificador de video de software (se recuerdan entre sesiones). */
+    private var videoSoftware: Set<String> = emptySet()
+    @Volatile private var usarVideoSoftware = false
     private val revisarPanel = object : Runnable {
         override fun run() {
             actualizarPrincipalEnSilencio()
@@ -177,6 +186,7 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
+        videoSoftware = prefs.videoSoftware
         gamaBaja = Equipo.gamaBaja(this)
 
         barra = findViewById(R.id.barra)
@@ -436,7 +446,14 @@ class MainActivity : AppCompatActivity() {
             DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
                 DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
         )
-        val renderers = RenderersConAudio(this)
+        // Decodificadores de video: los del equipo (hardware) primero; para los canales marcados en
+        // «videoSoftware» se usan primero los de software de Android, que muestran formatos que el
+        // hardware de algunos equipos no muestra (se escucha pero no se ve).
+        val selectorCodecs = MediaCodecSelector { mime, seguro, tunel ->
+            val lista = MediaCodecUtil.getDecoderInfos(mime, seguro, tunel)
+            if (MimeTypes.isVideo(mime) && usarVideoSoftware) lista.sortedBy { if (it.softwareOnly) 0 else 1 } else lista
+        }
+        val renderers = RenderersConAudio(this).setMediaCodecSelector(selectorCodecs)
         // Gama baja: búfer limitado por tamaño y video hasta 720p, para que no se trabe ni se cierre por memoria.
         val carga = if (gamaBaja) DefaultLoadControl.Builder()
             .setBufferDurationsMs(12_000, 25_000, 1_500, 3_000)
@@ -447,7 +464,8 @@ class MainActivity : AppCompatActivity() {
             .setBufferDurationsMs(15_000, 50_000, 2_000, 4_000)
             .build()
         val selector = DefaultTrackSelector(this).apply {
-            if (gamaBaja) setParameters(buildUponParameters().setMaxVideoSize(1280, 720).setExceedRendererCapabilitiesIfNecessary(false))
+            // Gama baja: se prefiere hasta 720p, pero si el canal solo trae una calidad mayor se reproduce igual.
+            if (gamaBaja) setParameters(buildUponParameters().setMaxVideoSize(1280, 720))
         }
         player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractores))
@@ -473,6 +491,10 @@ class MainActivity : AppCompatActivity() {
                     Player.STATE_READY -> {
                         handler.removeCallbacks(vigilarCarga)
                         handler.removeCallbacks(reintentar)
+                        if (!primerCuadro) {
+                            handler.removeCallbacks(vigilarVideo)
+                            handler.postDelayed(vigilarVideo, VIGILAR_VIDEO_MS)
+                        }
                         pbCargando.visibility = View.GONE
                         marcaAgua.visibility = View.GONE
                         estado(null)
@@ -482,10 +504,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onRenderedFirstFrame() {
+                primerCuadro = true
+                handler.removeCallbacks(vigilarVideo)
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     player.seekToDefaultPosition()
                     player.prepare()
+                    return
+                }
+                // El decodificador del equipo falló: se prueba con el de software.
+                val c = sonando
+                if (c != null && error.errorCode in 4001..4005 && c.url !in videoSoftware) {
+                    activarVideoSoftware(c)
                     return
                 }
                 pbCargando.visibility = View.GONE
@@ -494,6 +527,25 @@ class MainActivity : AppCompatActivity() {
                 programarReintento()
             }
         })
+    }
+
+    /**
+     * Se escucha pero no se ve: el canal tiene video y no se mostró ningún cuadro. Primero se reintenta
+     * con el decodificador de software; si tampoco, se avisa que el formato no es compatible.
+     */
+    private fun revisarVideo() {
+        val c = sonando ?: return
+        if (primerCuadro || !player.isPlaying) return
+        val hayVideo = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
+        if (!hayVideo) return // radio o canal solo de audio
+        if (c.url !in videoSoftware) activarVideoSoftware(c)
+        else estado(getString(R.string.video_no_compatible))
+    }
+
+    private fun activarVideoSoftware(c: Canal) {
+        videoSoftware = videoSoftware + c.url
+        prefs.videoSoftware = videoSoftware
+        reproducir(c, esReintento = true)
     }
 
     private fun programarReintento() {
@@ -519,6 +571,9 @@ class MainActivity : AppCompatActivity() {
         bienvenida.visibility = View.GONE
         handler.removeCallbacks(reintentar)
         handler.removeCallbacks(vigilarCarga)
+        handler.removeCallbacks(vigilarVideo)
+        primerCuadro = false
+        usarVideoSoftware = c.url in videoSoftware
         val anterior = sonando
         sonando = c
         adCanales.sonando = c
@@ -1309,6 +1364,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         handler.removeCallbacks(reintentar)
         handler.removeCallbacks(vigilarCarga)
+        handler.removeCallbacks(vigilarVideo)
         handler.removeCallbacks(revisarPanel)
         player.pause()
     }

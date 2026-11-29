@@ -42,6 +42,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("panel_remoto", null)
         set(v) = sp.edit().putString("panel_remoto", v).apply()
 
+    /** Canales que necesitan el decodificador de video de software. */
+    var videoSoftware: Set<String>
+        get() = sp.getStringSet("video_software", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("video_software", HashSet(v)).apply()
+
     var ultimoCanal: Int
         get() = sp.getInt("canal", -1)
         set(v) = sp.edit().putInt("canal", v).apply()

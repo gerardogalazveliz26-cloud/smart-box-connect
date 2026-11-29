@@ -96,4 +96,5 @@
     <string name="ayuda_celular_titulo">Favoritos en celular y tablet</string>
     <string name="ayuda_trucos_titulo">Más trucos</string>
     <string name="titulo_resultados">Resultados · %1$d</string>
+    <string name="video_no_compatible">Este canal usa un formato de video que este equipo no puede mostrar. Prueba en otro equipo o elige otro canal.</string>
 </resources>
