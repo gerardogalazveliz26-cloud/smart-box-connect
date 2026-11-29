@@ -55,4 +55,14 @@
         android:singleLine="true"
         android:textColor="@color/texto_canal"
         android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/estrella"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:text="★"
+        android:textColor="#FFC83D"
+        android:textSize="16sp"
+        android:visibility="gone" />
 </LinearLayout>

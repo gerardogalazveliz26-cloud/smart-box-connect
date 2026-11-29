@@ -10,6 +10,17 @@ Reproductor de **listas de canales M3U o JSON** para Android TV, TV Box y celula
 
 La lista descargada se guarda en el equipo: si un día no carga, se usa la última copia.
 
+### Buscador
+
+Botón **Buscar** (o la tecla de búsqueda del control). Encuentra canales de toda la lista por nombre, sin importar tildes ni mayúsculas, o por número exacto. Con ▼ bajas a los resultados; con Atrás cierras el buscador.
+
+### Favoritos
+
+- **TV / TV Box**: mantén presionado **OK** sobre un canal, o presiona la **tecla amarilla** (también funciona mientras ves el canal en pantalla completa).
+- **Celular**: mantén el dedo sobre el canal.
+
+Los favoritos aparecen en la categoría **★ Favoritos** y con una estrella en la lista. Se guardan por cada lista y se mantienen aunque la lista se actualice.
+
 ## Control remoto
 
 | Tecla | Acción |
@@ -20,6 +31,8 @@ La lista descargada se guarda en el equipo: si un día no carga, se usa la últi
 | CH+ / CH− | canal siguiente / anterior (también ▲▼ en pantalla completa) |
 | 0-9 | ir a un número de canal |
 | INFO | mostrar el canal actual |
+| Mantener OK / tecla amarilla | agregar o quitar de favoritos |
+| Buscar | abrir el buscador |
 | Atrás | salir de pantalla completa / cerrar |
 
 En el celular: toca un canal para verlo, y toca el video para ponerlo en pantalla completa (gira a horizontal).

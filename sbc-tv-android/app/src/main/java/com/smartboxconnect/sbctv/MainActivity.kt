@@ -6,6 +6,10 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -44,6 +48,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.text.Normalizer
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -52,6 +57,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TODAS = "Todos"
+        private const val FAVORITOS = "★ Favoritos"
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
         private const val REINTENTO_MS = 5_000L
         private const val CARGA_MAX_MS = 20_000L
@@ -82,6 +88,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvMarcado: TextView
     private lateinit var tvReloj: TextView
     private lateinit var tvFuente: TextView
+    private lateinit var etBuscar: EditText
 
     private lateinit var adCanales: CanalesAdapter
     private lateinit var adCategorias: CategoriasAdapter
@@ -95,6 +102,8 @@ class MainActivity : AppCompatActivity() {
     private var sonando: Canal? = null
     private var completa = false
     private var marcado = ""
+    private var busqueda = ""
+    private var favoritos: Set<String> = emptySet()
 
     private val ocultarInfo = Runnable { info.visibility = View.GONE }
     private val reintentar = Runnable { sonando?.let { estado(getString(R.string.reconectando)); reproducir(it, true) } }
@@ -130,10 +139,13 @@ class MainActivity : AppCompatActivity() {
         tvMarcado = findViewById(R.id.marcado)
         tvReloj = findViewById(R.id.reloj)
         tvFuente = findViewById(R.id.fuente)
+        etBuscar = findViewById(R.id.etBuscar)
 
         adCanales = CanalesAdapter(
             alElegir = { pos -> elegir(pos) },
             alEnfocar = { pos -> foco = pos },
+            alMantener = { pos -> visibles.getOrNull(pos)?.let { alternarFavorito(it) } },
+            esFavorito = { c -> c.url in favoritos },
         )
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adCanales
@@ -145,12 +157,34 @@ class MainActivity : AppCompatActivity() {
         rvCategorias.itemAnimator = null
 
         findViewById<View>(R.id.btnListas).setOnClickListener { dialogoListas() }
+        findViewById<View>(R.id.btnBuscar).setOnClickListener {
+            if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
+        }
+        etBuscar.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                busqueda = s?.toString().orEmpty()
+                mostrarCategoria(enfocar = false)
+            }
+        })
+        etBuscar.setOnEditorActionListener { _, accion, _ ->
+            if (accion == EditorInfo.IME_ACTION_SEARCH || accion == EditorInfo.IME_ACTION_DONE) {
+                ocultarTeclado()
+                if (visibles.isNotEmpty()) enfocar(0)
+                true
+            } else false
+        }
         pantalla.setOnClickListener { if (sonando != null) pantallaCompleta(!completa) }
 
         crearPlayer()
 
         onBackPressedDispatcher.addCallback(this) {
-            if (completa) pantallaCompleta(false) else finish()
+            when {
+                completa -> pantallaCompleta(false)
+                etBuscar.visibility == View.VISIBLE -> cerrarBuscador()
+                else -> finish()
+            }
         }
 
         aplicarDisposicion()
@@ -263,6 +297,7 @@ class MainActivity : AppCompatActivity() {
     private fun cargarLista() {
         val fuente = prefs.fuenteActual ?: return dialogoAgregar(primeraVez = true)
         tvFuente.text = fuente.nombre
+        favoritos = prefs.favoritos(fuente.url)
         estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
             val resultado = withContext(Dispatchers.IO) {
@@ -279,7 +314,8 @@ class MainActivity : AppCompatActivity() {
                 return@launch
             }
             canales = resultado
-            categorias = listOf(TODAS) + canales.map { it.categoria }.distinct()
+            categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
+                .filter { it != TODAS && it != FAVORITOS }
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
             adCategorias.categorias = categorias
             adCategorias.activa = catActual
@@ -297,11 +333,26 @@ class MainActivity : AppCompatActivity() {
         tvVacio.visibility = if (si) View.VISIBLE else View.GONE
     }
 
+    /** Minúsculas y sin tildes, para que «cancion» encuentre «Canción». */
+    private fun normalizar(t: String): String =
+        Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+
     private fun mostrarCategoria(enfocar: Boolean) {
         val cat = categorias.getOrNull(catActual) ?: TODAS
-        visibles = if (cat == TODAS) canales else canales.filter { it.categoria == cat }
+        val q = normalizar(busqueda)
+        visibles = when {
+            q.isNotEmpty() -> canales.filter { normalizar(it.nombre).contains(q) || it.numero.toString() == q }
+            cat == TODAS -> canales
+            cat == FAVORITOS -> canales.filter { it.url in favoritos }
+            else -> canales.filter { it.categoria == cat }
+        }
         adCanales.canales = visibles
-        mostrarVacio(visibles.isEmpty())
+        tvVacio.text = when {
+            q.isNotEmpty() -> getString(R.string.sin_resultados, busqueda.trim())
+            cat == FAVORITOS -> getString(R.string.sin_favoritos)
+            else -> getString(R.string.sin_canales)
+        }
+        mostrarVacio(visibles.isEmpty() && canales.isNotEmpty())
         foco = 0
         rvCategorias.scrollToPosition(catActual)
         if (enfocar && visibles.isNotEmpty()) {
@@ -312,6 +363,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun cambiarCategoria(i: Int) {
         if (categorias.isEmpty()) return
+        if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
         catActual = (i + categorias.size) % categorias.size
         adCategorias.activa = catActual
         prefs.ultimaCategoria = categorias[catActual]
@@ -359,6 +411,51 @@ class MainActivity : AppCompatActivity() {
         visibles.indexOf(c).takeIf { it >= 0 }?.let { if (!completa) enfocar(it) }
     }
 
+    /* ---------------- Favoritos ---------------- */
+
+    private fun alternarFavorito(c: Canal) {
+        val fuente = prefs.fuenteActual ?: return
+        val agregar = c.url !in favoritos
+        favoritos = if (agregar) favoritos + c.url else favoritos - c.url
+        prefs.guardarFavoritos(fuente.url, favoritos)
+        Toast.makeText(
+            this,
+            getString(if (agregar) R.string.fav_agregado else R.string.fav_quitado, c.nombre),
+            Toast.LENGTH_SHORT,
+        ).show()
+        if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty()) {
+            val f = foco
+            mostrarCategoria(enfocar = false)
+            if (visibles.isNotEmpty() && !completa) enfocar(f.coerceAtMost(visibles.size - 1))
+        } else {
+            adCanales.refrescar(c)
+        }
+        if (c == sonando && (completa || info.visibility == View.VISIBLE)) mostrarInfo(c)
+    }
+
+    /* ---------------- Buscador ---------------- */
+
+    private fun abrirBuscador() {
+        if (completa) pantallaCompleta(false)
+        etBuscar.visibility = View.VISIBLE
+        etBuscar.requestFocus()
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+            .showSoftInput(etBuscar, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun cerrarBuscador(enfocarLista: Boolean = true) {
+        ocultarTeclado()
+        etBuscar.visibility = View.GONE
+        if (etBuscar.text.isNotEmpty()) etBuscar.setText("") // dispara mostrarCategoria
+        busqueda = ""
+        mostrarCategoria(enfocar = enfocarLista)
+    }
+
+    private fun ocultarTeclado() {
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(etBuscar.windowToken, 0)
+    }
+
     /* ---------------- Interfaz ---------------- */
 
     private fun estado(texto: String?) {
@@ -368,7 +465,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun mostrarInfo(c: Canal) {
         tvInfoNum.text = c.numero.toString()
-        tvInfoNombre.text = c.nombre
+        tvInfoNombre.text = if (c.url in favoritos) "★ ${c.nombre}" else c.nombre
         info.visibility = View.VISIBLE
         handler.removeCallbacks(ocultarInfo)
         handler.postDelayed(ocultarInfo, 4_000)
@@ -401,6 +498,7 @@ class MainActivity : AppCompatActivity() {
         val margen = if (completa || vertical) 0 else (16 * dp).toInt()
 
         barra.visibility = if (completa) View.GONE else View.VISIBLE
+        tvReloj.visibility = if (vertical) View.GONE else View.VISIBLE
         listaWrap.visibility = if (completa) View.GONE else View.VISIBLE
         pantalla.setBackgroundResource(if (completa || vertical) R.color.negro else R.drawable.marco_video)
 
@@ -512,6 +610,13 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
         val k = e.keyCode
+        // Escribiendo en el buscador: las teclas van al texto; ▼ baja a los resultados.
+        if (etBuscar.hasFocus()) {
+            if (k == KeyEvent.KEYCODE_DPAD_DOWN && visibles.isNotEmpty()) {
+                ocultarTeclado(); enfocar(0); return true
+            }
+            return super.dispatchKeyEvent(e)
+        }
         when (k) {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> { marcar(k - KeyEvent.KEYCODE_0); return true }
             in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> { marcar(k - KeyEvent.KEYCODE_NUMPAD_0); return true }
@@ -519,6 +624,12 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> { zapping(-1); return true }
             KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> { sonando?.let { mostrarInfo(it) }; return true }
             KeyEvent.KEYCODE_MENU -> { dialogoListas(); return true }
+            KeyEvent.KEYCODE_SEARCH -> { abrirBuscador(); return true }
+            KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_BOOKMARK -> {
+                val c = if (completa) sonando else visibles.getOrNull(foco) ?: sonando
+                c?.let { alternarFavorito(it) }
+                return true
+            }
         }
         if (completa) {
             when (k) {

@@ -12,6 +12,8 @@ import coil.load
 class CanalesAdapter(
     private val alElegir: (posicion: Int) -> Unit,
     private val alEnfocar: (posicion: Int) -> Unit,
+    private val alMantener: (posicion: Int) -> Unit,
+    private val esFavorito: (Canal) -> Boolean,
 ) : RecyclerView.Adapter<CanalesAdapter.VH>() {
 
     var canales: List<Canal> = emptyList()
@@ -31,11 +33,21 @@ class CanalesAdapter(
         val iniciales: TextView = v.findViewById(R.id.iniciales)
         val logo: ImageView = v.findViewById(R.id.logo)
         val nombre: TextView = v.findViewById(R.id.nombre)
+        val estrella: TextView = v.findViewById(R.id.estrella)
+    }
+
+    fun refrescar(c: Canal) {
+        val i = canales.indexOf(c)
+        if (i >= 0) notifyItemChanged(i)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val vh = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_canal, parent, false))
         vh.itemView.setOnClickListener { vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alElegir) }
+        vh.itemView.setOnLongClickListener {
+            vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alMantener)
+            true
+        }
         vh.itemView.setOnFocusChangeListener { _, foco ->
             if (foco) vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alEnfocar)
         }
@@ -49,6 +61,7 @@ class CanalesAdapter(
         h.num.text = c.numero.toString()
         h.nombre.text = c.nombre
         h.nombre.isSelected = c == sonando
+        h.estrella.visibility = if (esFavorito(c)) View.VISIBLE else View.GONE
         h.iniciales.text = iniciales(c.nombre)
         h.iniciales.visibility = View.VISIBLE
         if (c.logo.isNotBlank()) {

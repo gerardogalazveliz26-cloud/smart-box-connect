@@ -26,4 +26,11 @@
     <string name="sin_senal">Sin señal. Reintentando…</string>
     <string name="reconectando">Reconectando…</string>
     <string name="no_existe">No existe el canal %1$d</string>
+    <string name="buscar">Buscar</string>
+    <string name="buscar_hint">Buscar canal por nombre o número</string>
+    <string name="favoritos">★ Favoritos</string>
+    <string name="sin_resultados">Sin resultados para «%1$s»</string>
+    <string name="sin_favoritos">Aún no tienes favoritos.\n\nMantén presionado OK sobre un canal (o la tecla amarilla del control) para agregarlo. En el celular, mantén el dedo sobre el canal.</string>
+    <string name="fav_agregado">★ %1$s agregado a favoritos</string>
+    <string name="fav_quitado">%1$s quitado de favoritos</string>
 </resources>

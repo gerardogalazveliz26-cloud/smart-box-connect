@@ -36,4 +36,12 @@ class Prefs(ctx: Context) {
     var ultimaCategoria: String?
         get() = sp.getString("categoria", null)
         set(v) = sp.edit().putString("categoria", v).apply()
+
+    /** Favoritos de cada lista: se guardan las URL de los canales. */
+    fun favoritos(lista: String): Set<String> =
+        sp.getStringSet("fav_${lista.hashCode()}", emptySet())?.toSet() ?: emptySet()
+
+    fun guardarFavoritos(lista: String, urls: Set<String>) {
+        sp.edit().putStringSet("fav_${lista.hashCode()}", HashSet(urls)).apply()
+    }
 }
