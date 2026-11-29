@@ -32,6 +32,7 @@ Los favoritos aparecen en la categoría **★ Favoritos** y con una estrella en 
 | 0-9 | ir a un número de canal |
 | INFO | mostrar el canal actual |
 | Mantener OK / tecla amarilla | agregar o quitar de favoritos |
+| Tecla de audio / tecla verde | cambiar la pista de audio del canal |
 | Buscar | abrir el buscador |
 | Atrás | salir de pantalla completa / cerrar |
 
@@ -41,6 +42,7 @@ En el celular: toca un canal para verlo, y toca el video para ponerlo en pantall
 
 - **M3U**: lee `tvg-logo`, `group-title`, `tvg-chno`, `tvg-name`, `#EXTGRP` y las opciones `#EXTVLCOPT:http-user-agent` / `http-referrer`.
 - **JSON**: el mismo formato de la versión web (`../sbc-tv/canales.json`).
+- Audio: incluye FFmpeg para AC-3/E-AC-3 (Dolby), DTS y MP2, que muchos TV Box no decodifican.
 - Video: HLS (`.m3u8`), MPEG-TS (`.ts` y enlaces sin extensión) y MP4. Si la señal se cae, reconecta sola.
 
 ## Compilar

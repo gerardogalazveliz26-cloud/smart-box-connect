@@ -33,7 +33,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -41,7 +43,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -414,7 +415,7 @@ class MainActivity : AppCompatActivity() {
             DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
                 DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
         )
-        val renderers = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+        val renderers = RenderersConAudio(this)
         // Gama baja: búfer limitado por tamaño y video hasta 720p, para que no se trabe ni se cierre por memoria.
         val carga = if (gamaBaja) DefaultLoadControl.Builder()
             .setBufferDurationsMs(12_000, 25_000, 1_500, 3_000)
@@ -508,6 +509,9 @@ class MainActivity : AppCompatActivity() {
         pbCargando.visibility = View.VISIBLE
         if (!esReintento && anterior?.url != c.url) marcaAgua.visibility = View.VISIBLE
 
+        // Cada canal empieza con la pista de audio predeterminada.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         http.setUserAgent(c.userAgent.ifBlank { UA })
         http.setDefaultRequestProperties(
             if (c.referer.isNotBlank()) mapOf("Referer" to c.referer) else emptyMap()
@@ -780,6 +784,27 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         cambiarCategoria(i)
         if (visibles.isNotEmpty()) enfocar(0)
+    }
+
+    /* ---------------- Audio ---------------- */
+
+    /** Pasa a la siguiente pista de audio del canal (idiomas o pistas alternativas). */
+    private fun cambiarAudio() {
+        val pistas = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        if (pistas.size < 2) {
+            Toast.makeText(this, R.string.una_pista_audio, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val actual = pistas.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
+        val n = (actual + 1) % pistas.size
+        val (g, i) = pistas[n]
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+        val f = g.getTrackFormat(i)
+        val nombre = f.label ?: f.language?.let { java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() } }
+            ?: getString(R.string.pista_n, n + 1)
+        Toast.makeText(this, getString(R.string.audio_pista, nombre, n + 1, pistas.size), Toast.LENGTH_SHORT).show()
     }
 
     /* ---------------- Comunidad ---------------- */
@@ -1127,6 +1152,7 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> { sonando?.let { mostrarInfo(it) }; return true }
             KeyEvent.KEYCODE_MENU -> { dialogoListas(); return true }
             KeyEvent.KEYCODE_SEARCH -> { abrirBuscador(); return true }
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_GREEN -> { cambiarAudio(); return true }
             KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_BOOKMARK -> {
                 val c = if (completa) sonando else visibles.getOrNull(foco) ?: sonando
                 c?.let { alternarFavorito(it) }
