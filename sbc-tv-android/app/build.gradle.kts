@@ -28,7 +28,8 @@ fun ofuscar(texto: String): String {
 
 android {
     namespace = "com.smartboxconnect.sbctv"
-    compileSdk = 36
+    // Las capturas (Paparazzi 1.3.5) aún no funcionan con la plataforma 36: solo ellas usan la 35.
+    compileSdk = if (conCapturas) 35 else 36
 
     defaultConfig {
         applicationId = "com.smartboxconnect.sbctv"
