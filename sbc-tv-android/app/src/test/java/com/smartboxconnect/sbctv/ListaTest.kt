@@ -1,0 +1,44 @@
+package com.smartboxconnect.sbctv
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ListaTest {
+
+    @Test
+    fun leeM3uConAtributos() {
+        val txt = """
+            #EXTM3U
+            #EXTINF:-1 tvg-chno="7" tvg-logo="http://x/logo.png" group-title="Noticias, 24h",Canal Siete
+            http://servidor/7.m3u8
+            #EXTINF:-1,Sin datos
+            #EXTVLCOPT:http-user-agent=MiReproductor/1.0
+            #EXTVLCOPT:http-referrer=http://origen/
+            http://servidor/a.ts
+            #EXTINF:-1 group-title="Deportes" tvg-chno="7",Repetido
+            http://servidor/b.m3u8
+        """.trimIndent()
+
+        val c = Lista.parsear(txt)
+        assertEquals(3, c.size)
+
+        val siete = c.first { it.nombre == "Canal Siete" }
+        assertEquals(7, siete.numero)
+        assertEquals("Noticias, 24h", siete.categoria)
+        assertEquals("http://x/logo.png", siete.logo)
+
+        val sinDatos = c.first { it.nombre == "Sin datos" }
+        assertEquals("General", sinDatos.categoria)
+        assertEquals("MiReproductor/1.0", sinDatos.userAgent)
+        assertEquals("http://origen/", sinDatos.referer)
+
+        // Los números repetidos o faltantes reciben uno libre y la lista queda ordenada.
+        assertEquals(listOf(1, 2, 7), c.map { it.numero })
+    }
+
+    @Test
+    fun urlSinExtinf() {
+        val c = Lista.m3u("#EXTM3U\nhttp://a/1.m3u8\nhttp://a/2.m3u8\n")
+        assertEquals(listOf("Canal 1", "Canal 2"), c.map { it.nombre })
+    }
+}

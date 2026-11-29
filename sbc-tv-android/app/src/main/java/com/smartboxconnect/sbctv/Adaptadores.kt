@@ -1,0 +1,98 @@
+package com.smartboxconnect.sbctv
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import coil.dispose
+import coil.load
+
+class CanalesAdapter(
+    private val alElegir: (posicion: Int) -> Unit,
+    private val alEnfocar: (posicion: Int) -> Unit,
+) : RecyclerView.Adapter<CanalesAdapter.VH>() {
+
+    var canales: List<Canal> = emptyList()
+        set(v) { field = v; notifyDataSetChanged() }
+
+    var sonando: Canal? = null
+        set(v) {
+            val antes = field?.let { canales.indexOf(it) } ?: -1
+            field = v
+            if (antes >= 0) notifyItemChanged(antes)
+            val ahora = v?.let { canales.indexOf(it) } ?: -1
+            if (ahora >= 0) notifyItemChanged(ahora)
+        }
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val num: TextView = v.findViewById(R.id.num)
+        val iniciales: TextView = v.findViewById(R.id.iniciales)
+        val logo: ImageView = v.findViewById(R.id.logo)
+        val nombre: TextView = v.findViewById(R.id.nombre)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val vh = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_canal, parent, false))
+        vh.itemView.setOnClickListener { vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alElegir) }
+        vh.itemView.setOnFocusChangeListener { _, foco ->
+            if (foco) vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alEnfocar)
+        }
+        return vh
+    }
+
+    override fun getItemCount() = canales.size
+
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        val c = canales[pos]
+        h.num.text = c.numero.toString()
+        h.nombre.text = c.nombre
+        h.nombre.isSelected = c == sonando
+        h.iniciales.text = iniciales(c.nombre)
+        h.iniciales.visibility = View.VISIBLE
+        if (c.logo.isNotBlank()) {
+            h.logo.load(c.logo) {
+                crossfade(true)
+                listener(onSuccess = { _, _ -> h.iniciales.visibility = View.INVISIBLE })
+            }
+        } else {
+            h.logo.dispose()
+            h.logo.setImageDrawable(null)
+        }
+    }
+
+    private fun iniciales(nombre: String): String =
+        nombre.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
+            .joinToString("") { it.first().uppercase() }
+}
+
+class CategoriasAdapter(private val alElegir: (posicion: Int) -> Unit) :
+    RecyclerView.Adapter<CategoriasAdapter.VH>() {
+
+    var categorias: List<String> = emptyList()
+        set(v) { field = v; notifyDataSetChanged() }
+
+    var activa = 0
+        set(v) {
+            val antes = field
+            field = v
+            notifyItemChanged(antes)
+            notifyItemChanged(v)
+        }
+
+    class VH(val texto: TextView) : RecyclerView.ViewHolder(texto)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val vh = VH(LayoutInflater.from(parent.context).inflate(R.layout.item_categoria, parent, false) as TextView)
+        vh.texto.setOnClickListener { vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alElegir) }
+        return vh
+    }
+
+    override fun getItemCount() = categorias.size
+
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        h.texto.text = categorias[pos]
+        h.texto.isActivated = pos == activa
+    }
+}

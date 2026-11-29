@@ -1,0 +1,101 @@
+package com.smartboxconnect.sbctv
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Canal(
+    val numero: Int,
+    val nombre: String,
+    val categoria: String,
+    val logo: String,
+    val url: String,
+    val userAgent: String = "",
+    val referer: String = "",
+)
+
+/** Lee listas M3U (#EXTM3U) o JSON ({"canales":[...]}, el mismo formato de la versión web). */
+object Lista {
+
+    fun parsear(texto: String): List<Canal> {
+        val t = texto.trimStart('﻿', ' ', '\n', '\r', '\t')
+        return if (t.startsWith("#EXTM3U") || t.contains("#EXTINF")) m3u(t) else json(t)
+    }
+
+    private val ATRIBUTO = Regex("""([\w-]+)="([^"]*)"""")
+
+    fun m3u(texto: String): List<Canal> {
+        val crudos = ArrayList<Canal>()
+        var info: Map<String, String> = emptyMap()
+        var nombre: String? = null
+        var ua = ""
+        var ref = ""
+        for (linea in texto.lineSequence()) {
+            val l = linea.trim()
+            if (l.isEmpty()) continue
+            when {
+                l.startsWith("#EXTINF", ignoreCase = true) -> {
+                    val attrs = ATRIBUTO.findAll(l).toList()
+                    info = attrs.associate { it.groupValues[1].lowercase() to it.groupValues[2] }
+                    // El nombre va después de la coma que sigue al último atributo (los atributos pueden tener comas).
+                    val coma = l.indexOf(',', attrs.lastOrNull()?.range?.last ?: 0)
+                    nombre = if (coma >= 0) l.substring(coma + 1).trim() else null
+                }
+                l.startsWith("#EXTVLCOPT:http-user-agent=", ignoreCase = true) -> ua = l.substringAfter('=').trim()
+                l.startsWith("#EXTVLCOPT:http-referrer=", ignoreCase = true) -> ref = l.substringAfter('=').trim()
+                l.startsWith("#EXTGRP:", ignoreCase = true) ->
+                    if (info["group-title"].isNullOrBlank()) info = info + ("group-title" to l.substringAfter(':').trim())
+                l.startsWith("#") -> Unit
+                else -> {
+                    crudos += Canal(
+                        numero = info["tvg-chno"]?.toIntOrNull() ?: 0,
+                        nombre = nombre?.takeIf { it.isNotBlank() } ?: info["tvg-name"] ?: "Canal ${crudos.size + 1}",
+                        categoria = info["group-title"]?.takeIf { it.isNotBlank() } ?: "General",
+                        logo = info["tvg-logo"].orEmpty(),
+                        url = l,
+                        userAgent = ua.ifBlank { info["user-agent"].orEmpty() },
+                        referer = ref,
+                    )
+                    info = emptyMap(); nombre = null; ua = ""; ref = ""
+                }
+            }
+        }
+        return numerar(crudos)
+    }
+
+    fun json(texto: String): List<Canal> {
+        val arr: JSONArray = if (texto.trimStart().startsWith("[")) JSONArray(texto)
+        else JSONObject(texto).getJSONArray("canales")
+        val crudos = ArrayList<Canal>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val url = o.optString("url")
+            if (url.isBlank()) continue
+            crudos += Canal(
+                numero = o.optInt("numero", 0),
+                nombre = o.optString("nombre").ifBlank { "Canal ${crudos.size + 1}" },
+                categoria = o.optString("categoria").ifBlank { "General" },
+                logo = o.optString("logo"),
+                url = url,
+                userAgent = o.optString("userAgent"),
+                referer = o.optString("referer"),
+            )
+        }
+        return numerar(crudos)
+    }
+
+    /** Respeta los números de la lista y asigna uno libre a los que no tienen o están repetidos. */
+    private fun numerar(crudos: List<Canal>): List<Canal> {
+        val usados = HashSet<Int>()
+        var siguiente = 1
+        val salida = crudos.map { c ->
+            var n = c.numero
+            if (n <= 0 || n in usados) {
+                while (siguiente in usados) siguiente++
+                n = siguiente
+            }
+            usados += n
+            if (n == c.numero) c else c.copy(numero = n)
+        }
+        return salida.sortedBy { it.numero }
+    }
+}

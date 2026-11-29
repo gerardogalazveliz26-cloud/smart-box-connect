@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SBC TV</string>
+    <string name="listas">Listas</string>
+    <string name="mi_lista">Mi lista</string>
+    <string name="agregar_lista">➕  Agregar lista</string>
+    <string name="actualizar_lista">⟳  Actualizar lista actual</string>
+    <string name="borrar_lista">🗑  Borrar lista actual</string>
+    <string name="nombre_lista">Nombre (opcional)</string>
+    <string name="url_lista">URL de la lista M3U o JSON</string>
+    <string name="ayuda_url">Pega el enlace de tu lista, igual que en Roku. Ej.: http://servidor.com/lista.m3u</string>
+    <string name="url_invalida">La URL debe empezar con http:// o https://</string>
+    <string name="guardar">Guardar</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="salir">Salir</string>
+    <string name="borrar">Borrar</string>
+    <string name="confirmar_borrar">¿Borrar la lista «%1$s»?</string>
+    <string name="sin_lista">Agrega tu lista de canales</string>
+    <string name="cargando_lista">Cargando lista…</string>
+    <string name="error_lista">No se pudo cargar la lista. Revisa la URL o tu conexión (botón Listas o tecla MENÚ).</string>
+    <string name="lista_vacia">La lista no tiene canales</string>
+    <string name="sin_canales">No hay canales en esta categoría</string>
+    <string name="elige_canal">Elige un canal</string>
+    <string name="cargando">Cargando…</string>
+    <string name="cargando_canal">Cargando %1$s…</string>
+    <string name="sin_senal">Sin señal. Reintentando…</string>
+    <string name="reconectando">Reconectando…</string>
+    <string name="no_existe">No existe el canal %1$d</string>
+</resources>
