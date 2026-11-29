@@ -47,6 +47,18 @@ class Prefs(ctx: Context) {
         get() = sp.getStringSet("video_software", emptySet())?.toSet() ?: emptySet()
         set(v) = sp.edit().putStringSet("video_software", HashSet(v)).apply()
 
+    /** Resultado de la auditoría de señal: URL → (da señal, cuándo se probó). */
+    var senal: Map<String, Pair<Boolean, Long>>
+        get() = runCatching {
+            val o = JSONObject(sp.getString("senal", "{}") ?: "{}")
+            o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { (it.getInt(0) == 1) to it.getLong(1) } }
+        }.getOrDefault(emptyMap())
+        set(v) {
+            val o = JSONObject()
+            v.forEach { (k, p) -> o.put(k, JSONArray().put(if (p.first) 1 else 0).put(p.second)) }
+            sp.edit().putString("senal", o.toString()).apply()
+        }
+
     var ultimoCanal: Int
         get() = sp.getInt("canal", -1)
         set(v) = sp.edit().putInt("canal", v).apply()

@@ -175,6 +175,64 @@ class MainActivity : AppCompatActivity() {
     /** Se ingresó la clave del apartado +18 (se vuelve a pedir al salir de él). */
     private var adultosDesbloqueado = false
     private fun esAdulto(c: Canal) = c.categoria == ADULTOS
+
+    /* ---- Auditoría de señal de los canales +18 ---- */
+    private val senal = HashMap<String, Pair<Boolean, Long>>()
+    private var auditando = false
+    private var auditados = 0
+    private var aAuditar = 0
+
+    /** true/false si hay un resultado vigente (24 h si dio señal, 6 h si falló); null si hay que probar. */
+    private fun senalVigente(url: String): Boolean? {
+        val (ok, cuando) = senal[url] ?: return null
+        val vigencia = if (ok) 24 * 3_600_000L else 6 * 3_600_000L
+        return if (System.currentTimeMillis() - cuando < vigencia) ok else null
+    }
+
+    /** Canales +18 que dieron señal en la última revisión. */
+    private fun adultosConSenal() = canales.filter { esAdulto(it) && senalVigente(it.url) == true }
+
+    private fun auditarAdultos() {
+        if (auditando) return
+        val pendientes = canales.filter { esAdulto(it) && senalVigente(it.url) == null }
+        if (pendientes.isEmpty()) return
+        auditando = true
+        aAuditar = pendientes.size
+        auditados = 0
+        // Muchas cuentas permiten 1 o 2 conexiones: si suena un canal del mismo servidor, se detiene
+        // para que la revisión no dé fallas falsas.
+        val hosts = pendientes.map { Auditoria.host(it.url) }.toSet()
+        if (sonando?.let { Auditoria.host(it.url) in hosts } == true && player.isPlaying) {
+            player.stop()
+            handler.removeCallbacks(reintentar)
+            handler.removeCallbacks(vigilarCarga)
+            handler.removeCallbacks(vigilarVideo)
+            pbCargando.visibility = View.GONE
+        }
+        mostrarCategoria(enfocar = false)
+        lifecycleScope.launch {
+            pendientes.chunked(2).forEachIndexed { i, par ->
+                val res = withContext(Dispatchers.IO) {
+                    par.map { c -> async { c.url to Auditoria.probar(cliente, c.url, UA) } }.awaitAll()
+                }
+                val ahora = System.currentTimeMillis()
+                res.forEach { (u, ok) -> senal[u] = ok to ahora }
+                auditados += par.size
+                if (categorias.getOrNull(catActual) == ADULTOS) {
+                    // La lista se actualiza cada 10 canales; el título, en cada paso.
+                    if (i % 5 == 4) mostrarCategoria(enfocar = false) else actualizarTituloAdultos()
+                }
+            }
+            prefs.senal = senal
+            auditando = false
+            if (categorias.getOrNull(catActual) == ADULTOS) mostrarCategoria(enfocar = true)
+        }
+    }
+
+    private fun actualizarTituloAdultos() {
+        tvTituloLista.text = if (auditando) getString(R.string.adultos_verificando, auditados, aAuditar)
+        else "$ADULTOS · ${visibles.size}"
+    }
     private var decodificadorVideo = ""
     private val revisarPanel = object : Runnable {
         override fun run() {
@@ -199,6 +257,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         videoSoftware = prefs.videoSoftware
+        senal.putAll(prefs.senal)
         gamaBaja = Equipo.gamaBaja(this)
 
         barra = findViewById(R.id.barra)
@@ -837,20 +896,23 @@ class MainActivity : AppCompatActivity() {
             }
             cat == TODAS -> canales.filter { !esAdulto(it) }
             cat == FAVORITOS -> favoritos.filter { !esAdulto(it) }
-            cat == ADULTOS -> if (adultosDesbloqueado) canales.filter { esAdulto(it) } else emptyList()
+            cat == ADULTOS -> if (adultosDesbloqueado) adultosConSenal() else emptyList()
             else -> canales.filter { it.categoria == cat }
         }
         adCanales.canales = visibles
         tvTituloLista.text = when {
             q.isNotEmpty() -> getString(R.string.titulo_resultados, visibles.size)
+            cat == ADULTOS && auditando -> getString(R.string.adultos_verificando, auditados, aAuditar)
             else -> "$cat · ${visibles.size}"
         }
         tvVacio.text = when {
             q.isNotEmpty() -> getString(R.string.sin_resultados, busqueda.trim())
             cat == FAVORITOS -> getString(R.string.sin_favoritos)
+            cat == ADULTOS && auditando -> getString(R.string.adultos_verificando_largo, auditados, aAuditar)
+            cat == ADULTOS -> getString(R.string.adultos_sin_senal)
             else -> getString(R.string.sin_canales)
         }
-        mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS))
+        mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS || cat == ADULTOS))
         foco = 0
         adCategorias.activa.takeIf { it >= 0 }?.let { rvCategorias.scrollToPosition(it) }
         if (enfocar && visibles.isNotEmpty()) {
@@ -879,7 +941,7 @@ class MainActivity : AppCompatActivity() {
         if (categorias.isEmpty()) return
         val destino = categorias[(i + categorias.size) % categorias.size]
         if (destino == ADULTOS && !adultosDesbloqueado) {
-            pedirClaveAdultos { adultosDesbloqueado = true; cambiarCategoria(i) }
+            pedirClaveAdultos { adultosDesbloqueado = true; cambiarCategoria(i); auditarAdultos() }
             return
         }
         if (destino != ADULTOS) adultosDesbloqueado = false
@@ -906,7 +968,7 @@ class MainActivity : AppCompatActivity() {
         // En el apartado de favoritos, CH+/CH− recorre solo los favoritos.
         val catAhora = categorias.getOrNull(catActual)
         val base = when {
-            catAhora == ADULTOS && adultosDesbloqueado -> canales.filter { esAdulto(it) }
+            catAhora == ADULTOS && adultosDesbloqueado -> adultosConSenal()
             catAhora == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty() -> favoritos.filter { !esAdulto(it) }
             else -> canales.filter { !esAdulto(it) }
         }
@@ -940,7 +1002,7 @@ class MainActivity : AppCompatActivity() {
         val enFavoritos = categorias.getOrNull(catActual) == FAVORITOS
         val enAdultos = categorias.getOrNull(catActual) == ADULTOS && adultosDesbloqueado
         val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n && !esAdulto(it) } else null)
-            ?: canales.firstOrNull { it.numero == n && (enAdultos || !esAdulto(it)) }
+            ?: (if (enAdultos) adultosConSenal() else canales.filter { !esAdulto(it) }).firstOrNull { it.numero == n }
         if (c == null) {
             Toast.makeText(this, getString(R.string.no_existe, n ?: 0), Toast.LENGTH_SHORT).show()
             return
