@@ -1,4 +1,4 @@
-<!-- Cartel de cada versión (1080x1920 y 1920x1080). Uso: copiar boxi.png, icono.png, logo.png y banderas.json junto a este archivo y ejecutar «node render.js». -->
+<!-- Cartel de cada versión (1080x1920 y 1920x1080). Uso: copiar boxi.png (robot NexumID recortado), icono.png, logo.png y banderas.json junto a este archivo y ejecutar «node render.js». -->
 <!doctype html>
 <html lang="es">
 <head>
@@ -81,11 +81,11 @@ const g = cv.getContext('2d');
 
 // Distribución según formato
 const D = VERT ? {
-  portal: [540, 905, 270], capsula: [560, 905, 200], boxi: [500, 1000, 720],
-  titulo: [70, 110], orbita: [1.5, 1.22], arcos: [[-196, 16]],
+  portal: [500, 900, 260], capsula: [400, 1060, 180], boxi: [480, 960, 820],
+  titulo: [70, 110], orbita: [1.6, 1.08], arcos: [[-200, -20]],
 } : {
-  portal: [1150, 470, 270], capsula: [1205, 215, 190], boxi: [1330, 170, 640],
-  titulo: [90, 110], orbita: [1.3, 1.3], arcos: [[-150, -14], [52, 128]],
+  portal: [1110, 470, 260], capsula: [1290, 400, 170], boxi: [1340, 140, 900],
+  titulo: [90, 110], orbita: [1.3, 1.3], arcos: [[-160, -40], [60, 128]],
 };
 
 // RNG con semilla (el cartel sale igual cada vez)
@@ -112,7 +112,7 @@ for (let i = 0; i < (W * H) / 2200; i++) {
   g.beginPath(); g.arc(x, y, t > .97 ? 2.2 : t * 1.3 + .2, 0, 7); g.fill();
 }
 
-// 4. Red neuronal (IA)
+// 4. Red de conexiones
 const nodos = [];
 for (let i = 0; i < 70; i++) nodos.push([r() * W, r() * H * (VERT ? .7 : 1)]);
 g.lineWidth = 1.2;
@@ -236,14 +236,14 @@ const [tx, ty] = D.titulo;
 el(`<div class="chip" style="font-size:${fs.chip}px"><i></i>Nueva actualización</div>
     <div class="cromo" style="font-size:${fs.tit}px;margin-top:22px">SBC TV</div>
     <div class="version" style="font-size:${fs.ver}px;margin-top:4px">VERSIÓN 2.7.0</div>
-    <div class="lema" style="font-size:${fs.lema}px;margin-top:18px;max-width:${VERT ? 940 : 760}px">Boxi la trae directo desde el <b>universo digital de IA</b></div>`,
+    <div class="lema" style="font-size:${fs.lema}px;margin-top:18px;max-width:${VERT ? 940 : 760}px">Boxi la trae directo desde el <b>universo digital</b></div>`,
   { left: tx + 'px', top: ty + 'px' });
 
 const lista = rasgos.map(([i, t, d]) => `<div class="rasgo" style="font-size:${fs.rasgo}px"><span class="ic" style="width:${fs.ic}px;height:${fs.ic}px"><svg style="width:${fs.ic * .55}px;height:${fs.ic * .55}px">${ICON[i].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></span><span>${t}<small style="font-size:${fs.rasgo * .72}px">${d}</small></span></div>`).join('');
 if (VERT) el(`<div class="rasgos" style="width:430px">${lista}</div>`, { left: '60px', top: '1290px' });
 else el(`<div class="rasgos" style="grid-template-columns:1fr 1fr;width:780px">${lista}</div>`, { left: tx + 'px', top: '640px' });
 
-el(`<div class="pie" style="font-size:${fs.pie}px"><img src="logo.png" style="width:${fs.pie * 2.6}px;height:${fs.pie * 2.6}px"><span><b>Smart Box Connect</b>Actualiza gratis desde la app</span></div>`,
+el(`<div class="pie" style="font-size:${fs.pie}px"><img src="logo.png" style="width:${fs.pie * 2.6}px;height:${fs.pie * 2.6}px"><span><b>NexumID</b>Potenciada por Smart Box Connect</span></div>`,
   VERT ? { left: '60px', top: '1790px' } : { left: tx + 'px', top: '955px' });
 
 // ícono de los rasgos: los <svg> anidados necesitan viewBox
