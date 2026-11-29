@@ -80,4 +80,11 @@ class ListaTest {
         val c = Lista.ordenar(Lista.m3u("#EXTM3U\n#EXTINF:-1,telefe\nhttp://a/1\n#EXTINF:-1,Ámerica\nhttp://a/2\n#EXTINF:-1,Canal 26\nhttp://a/3\n"))
         assertEquals(listOf("Ámerica" to 1, "Canal 26" to 2, "telefe" to 3), c.map { it.nombre to it.numero })
     }
+
+    @Test
+    fun exclusionPorNombreExacto() {
+        val excluir = listOf("Canal Caracol", "Canal Uno", "Capital").map { Lista.clave(it) }.toSet()
+        val nombres = listOf("Canal Caracol", "CANAL CARACOL", "CARACOL HD 2", "Canal Uno", "Capital", "Canal Capital HD")
+        assertEquals(listOf("CARACOL HD 2", "Canal Capital HD"), nombres.filter { Lista.clave(it) !in excluir })
+    }
 }
