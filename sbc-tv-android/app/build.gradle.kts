@@ -5,6 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Capturas del diseño (Paparazzi): solo con -Ppreviews, para no afectar la compilación del APK.
+val conCapturas = project.hasProperty("previews")
+if (conCapturas) {
+    apply(plugin = "app.cash.paparazzi")
+}
+
 val keystorePath: String? = System.getenv("SBCTV_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 // Listas precargadas ("Nombre|URL", una por línea): secreto SBCTV_LISTAS + gradle.properties (sbctv.listas).
 // Se guardan cifradas (XOR + Base64) para que la URL no quede legible dentro del APK.
@@ -28,8 +34,8 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Clave del panel (secreto SBCTV_CLAVE_PANEL): descifra las listas que se administran desde panel/sbc-tv.html.
         buildConfigField("String", "CLAVE_PANEL", "\"${ofuscar(System.getenv("SBCTV_CLAVE_PANEL").orEmpty().trim())}\"")
@@ -75,6 +81,9 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+    if (conCapturas) {
+        sourceSets["test"].java.srcDir("src/capturas/java")
     }
     lint {
         checkReleaseBuilds = false

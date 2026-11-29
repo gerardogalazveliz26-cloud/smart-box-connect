@@ -36,4 +36,8 @@
     <string name="error_no_es_lista">La dirección de la lista abre una página web, no una lista de canales. Usa el enlace directo a la lista M3U (botón Listas).</string>
     <string name="error_formato">La lista no tiene canales o no está en formato M3U o JSON.</string>
     <string name="lista_principal">Lista principal</string>
+    <string name="marca">SBC <font color="#3FD4FF">TV</font></string>
+    <string name="en_vivo">EN VIVO</string>
+    <string name="preparando">Preparando tus canales</string>
+    <string name="lema">Tu centro de entretenimiento digital</string>
 </resources>

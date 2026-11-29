@@ -60,6 +60,27 @@ jobs:
           # Verifica que el APK quedó firmado con la clave fija (si no, las actualizaciones darían conflicto).
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i "SHA-256"
 
+      - name: Capturas del diseño (solo ramas de trabajo)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        run: ./gradlew --no-daemon -Ppreviews :app:recordPaparazziDebug
+
+      - name: Publicar capturas del diseño
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          imgs=(app/src/test/snapshots/images/*.png)
+          [ ${#imgs[@]} -gt 0 ] || { echo "Sin capturas"; exit 0; }
+          mkdir -p capturas
+          for f in "${imgs[@]}"; do cp "$f" "capturas/$(basename "$f" | sed 's/.*CapturasTest_//')"; done
+          tag="sbc-tv-android-capturas"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "SBC TV: capturas de diseño" --notes "Capturas automáticas del diseño (no instalar)."
+          gh release upload "$tag" capturas/*.png --clobber
+          ls capturas
+
       - name: Preparar el APK
         id: apk
         run: |

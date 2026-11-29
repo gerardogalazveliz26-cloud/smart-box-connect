@@ -14,6 +14,8 @@ class CanalesAdapter(
     private val alEnfocar: (posicion: Int) -> Unit,
     private val alMantener: (posicion: Int) -> Unit,
     private val esFavorito: (Canal) -> Boolean,
+    /** En gama baja no se anima el foco ni se hace fundido de logos. */
+    private val animar: Boolean,
 ) : RecyclerView.Adapter<CanalesAdapter.VH>() {
 
     var canales: List<Canal> = emptyList()
@@ -34,6 +36,7 @@ class CanalesAdapter(
         val logo: ImageView = v.findViewById(R.id.logo)
         val nombre: TextView = v.findViewById(R.id.nombre)
         val estrella: TextView = v.findViewById(R.id.estrella)
+        val categoria: TextView = v.findViewById(R.id.categoria)
     }
 
     fun refrescar(c: Canal) {
@@ -48,8 +51,12 @@ class CanalesAdapter(
             vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alMantener)
             true
         }
-        vh.itemView.setOnFocusChangeListener { _, foco ->
+        vh.itemView.setOnFocusChangeListener { v, foco ->
             if (foco) vh.bindingAdapterPosition.takeIf { it >= 0 }?.let(alEnfocar)
+            if (animar) {
+                val escala = if (foco) 1.03f else 1f
+                v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
+            }
         }
         return vh
     }
@@ -61,12 +68,13 @@ class CanalesAdapter(
         h.num.text = c.numero.toString()
         h.nombre.text = c.nombre
         h.nombre.isSelected = c == sonando
+        h.categoria.text = c.categoria
         h.estrella.visibility = if (esFavorito(c)) View.VISIBLE else View.GONE
         h.iniciales.text = iniciales(c.nombre)
         h.iniciales.visibility = View.VISIBLE
         if (c.logo.isNotBlank()) {
             h.logo.load(c.logo) {
-                crossfade(true)
+                size(160, 104)
                 listener(onSuccess = { _, _ -> h.iniciales.visibility = View.INVISIBLE })
             }
         } else {

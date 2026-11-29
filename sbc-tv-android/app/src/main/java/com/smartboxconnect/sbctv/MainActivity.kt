@@ -13,6 +13,9 @@ import android.view.inputmethod.InputMethodManager
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowManager
+import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -33,7 +36,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -42,6 +47,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -97,6 +103,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvReloj: TextView
     private lateinit var tvFuente: TextView
     private lateinit var etBuscar: EditText
+    private lateinit var vacioCaja: View
+    private lateinit var splash: View
+    private lateinit var marcaAgua: View
+    private lateinit var pbCargando: ProgressBar
+    private lateinit var ivInfoLogo: ImageView
+    private lateinit var tvInfoCategoria: TextView
+    private var gamaBaja = false
+    private var splashDesde = 0L
 
     private lateinit var adCanales: CanalesAdapter
     private lateinit var adCategorias: CategoriasAdapter
@@ -143,8 +157,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La pantalla nunca se apaga ni entra el protector de pantalla mientras la app está abierta.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
+        gamaBaja = Equipo.gamaBaja(this)
 
         barra = findViewById(R.id.barra)
         cuerpo = findViewById(R.id.cuerpo)
@@ -162,16 +179,26 @@ class MainActivity : AppCompatActivity() {
         tvReloj = findViewById(R.id.reloj)
         tvFuente = findViewById(R.id.fuente)
         etBuscar = findViewById(R.id.etBuscar)
+        vacioCaja = findViewById(R.id.vacioCaja)
+        splash = findViewById(R.id.splash)
+        marcaAgua = findViewById(R.id.marcaAgua)
+        pbCargando = findViewById(R.id.cargando)
+        ivInfoLogo = findViewById(R.id.infoLogo)
+        tvInfoCategoria = findViewById(R.id.infoCategoria)
+        prepararSplash()
 
         adCanales = CanalesAdapter(
             alElegir = { pos -> elegir(pos) },
             alEnfocar = { pos -> foco = pos },
             alMantener = { pos -> visibles.getOrNull(pos)?.let { alternarFavorito(it) } },
             esFavorito = { c -> c.url in favUrls },
+            animar = !gamaBaja,
         )
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adCanales
         lista.itemAnimator = null
+        lista.setHasFixedSize(true)
+        lista.setItemViewCacheSize(if (gamaBaja) 6 else 20)
 
         adCategorias = CategoriasAdapter { pos -> cambiarCategoria(pos) }
         rvCategorias.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -342,8 +369,22 @@ class MainActivity : AppCompatActivity() {
                 DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
         )
         val renderers = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+        // Gama baja: búfer limitado por tamaño y video hasta 720p, para que no se trabe ni se cierre por memoria.
+        val carga = if (gamaBaja) DefaultLoadControl.Builder()
+            .setBufferDurationsMs(12_000, 25_000, 1_500, 3_000)
+            .setTargetBufferBytes(24 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+        else DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 50_000, 2_000, 4_000)
+            .build()
+        val selector = DefaultTrackSelector(this).apply {
+            if (gamaBaja) setParameters(buildUponParameters().setMaxVideoSize(1280, 720).setExceedRendererCapabilitiesIfNecessary(false))
+        }
         player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractores))
+            .setLoadControl(carga)
+            .setTrackSelector(selector)
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.playWhenReady = true
@@ -356,13 +397,16 @@ class MainActivity : AppCompatActivity() {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
                     Player.STATE_BUFFERING -> {
-                        estado(getString(R.string.cargando))
+                        pbCargando.visibility = View.VISIBLE
+                        estado(null)
                         handler.removeCallbacks(vigilarCarga)
                         handler.postDelayed(vigilarCarga, CARGA_MAX_MS)
                     }
                     Player.STATE_READY -> {
                         handler.removeCallbacks(vigilarCarga)
                         handler.removeCallbacks(reintentar)
+                        pbCargando.visibility = View.GONE
+                        marcaAgua.visibility = View.GONE
                         estado(null)
                     }
                     Player.STATE_ENDED -> programarReintento()
@@ -376,6 +420,8 @@ class MainActivity : AppCompatActivity() {
                     player.prepare()
                     return
                 }
+                pbCargando.visibility = View.GONE
+                marcaAgua.visibility = View.VISIBLE
                 estado(getString(R.string.sin_senal))
                 programarReintento()
             }
@@ -397,7 +443,9 @@ class MainActivity : AppCompatActivity() {
             mostrarInfo(c)
             prefs.ultimoCanal = c.numero
         }
-        estado(getString(R.string.cargando_canal, c.nombre))
+        estado(null)
+        pbCargando.visibility = View.VISIBLE
+        if (!esReintento && anterior?.url != c.url) marcaAgua.visibility = View.VISIBLE
 
         http.setUserAgent(c.userAgent.ifBlank { UA })
         http.setDefaultRequestProperties(
@@ -479,9 +527,11 @@ class MainActivity : AppCompatActivity() {
             if (listas.isEmpty()) {
                 // Ninguna lista cargó: se avisa, pero los favoritos siguen disponibles.
                 estado(getString(resultados.firstOrNull()?.second?.takeIf { it != 0 } ?: R.string.error_lista))
+                ocultarSplash()
                 return@launch
             }
             estado(getString(R.string.elige_canal))
+            ocultarSplash()
 
             canales.firstOrNull { it.numero == prefs.ultimoCanal }?.let { c ->
                 visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
@@ -526,7 +576,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mostrarVacio(si: Boolean) {
-        tvVacio.visibility = if (si) View.VISIBLE else View.GONE
+        vacioCaja.visibility = if (si) View.VISIBLE else View.GONE
     }
 
     /** Minúsculas y sin tildes, para que «cancion» encuentre «Canción». */
@@ -668,6 +718,37 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- Interfaz ---------------- */
 
+    private fun prepararSplash() {
+        splashDesde = System.currentTimeMillis()
+        // En celular vertical, logo arriba y mascota abajo.
+        (splash as LinearLayout).orientation = if (esVertical()) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        // La mascota se decodifica al tamaño de la vista (poca memoria en equipos de gama baja).
+        findViewById<ImageView>(R.id.splashMascota).load(R.drawable.mascota) { crossfade(false) }
+        findViewById<ImageView>(R.id.vacioMascota).load(R.drawable.mascota) { crossfade(false) }
+        if (!gamaBaja) {
+            findViewById<View>(R.id.splashLogo).apply {
+                scaleX = 0.85f; scaleY = 0.85f; alpha = 0f
+                animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(600).start()
+            }
+        }
+        // Por si la carga tarda demasiado, la pantalla de inicio no se queda para siempre.
+        handler.postDelayed({ ocultarSplash() }, 15_000)
+    }
+
+    private fun ocultarSplash() {
+        if (splash.visibility != View.VISIBLE) return
+        val espera = (1_200L - (System.currentTimeMillis() - splashDesde)).coerceAtLeast(0)
+        handler.postDelayed({
+            if (splash.visibility != View.VISIBLE) return@postDelayed
+            if (gamaBaja) {
+                splash.visibility = View.GONE
+            } else {
+                splash.animate().alpha(0f).setDuration(350).withEndAction { splash.visibility = View.GONE }.start()
+            }
+            if (visibles.isNotEmpty() && !completa) enfocar(foco.coerceIn(0, visibles.size - 1))
+        }, espera)
+    }
+
     private fun estado(texto: String?) {
         tvEstado.text = texto.orEmpty()
         tvEstado.visibility = if (texto.isNullOrEmpty()) View.GONE else View.VISIBLE
@@ -676,6 +757,8 @@ class MainActivity : AppCompatActivity() {
     private fun mostrarInfo(c: Canal) {
         tvInfoNum.text = c.numero.toString()
         tvInfoNombre.text = if (c.url in favUrls) "★ ${c.nombre}" else c.nombre
+        tvInfoCategoria.text = c.categoria
+        if (c.logo.isNotBlank()) ivInfoLogo.load(c.logo) { size(192, 128) } else ivInfoLogo.setImageResource(R.drawable.logo)
         info.visibility = View.VISIBLE
         handler.removeCallbacks(ocultarInfo)
         handler.postDelayed(ocultarInfo, 4_000)
@@ -769,6 +852,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("InflateParams")
     private fun dialogoAgregar(primeraVez: Boolean) {
+        ocultarSplash()
         val v = LayoutInflater.from(this).inflate(R.layout.dialogo_lista, null)
         val etNombre = v.findViewById<EditText>(R.id.etNombre)
         val etUrl = v.findViewById<EditText>(R.id.etUrl)
