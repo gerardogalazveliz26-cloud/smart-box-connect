@@ -81,6 +81,25 @@ object Xtream {
         return "$base/get.php?username=${Uri.encode(usuario)}&password=${Uri.encode(clave)}&type=m3u_plus&output=ts"
     }
 
+    /** Número del canal en un enlace de canal Xtream («…/usuario/clave/283775.ts» → «283775»). */
+    fun idDeCanal(url: String): String? =
+        CANAL.find(url.trim())?.let { Regex("/(\\d+)(?:\\.\\w+)?$").find(it.value)?.groupValues?.get(1) }
+
+    /**
+     * Deja en la lista M3U de la cuenta solo el canal [id] (su nombre, logo y grupo reales).
+     * Si la cuenta no lo trae, arma el canal con el enlace original.
+     */
+    fun soloCanal(m3u: String, id: String, enlace: String): String {
+        val lineas = m3u.lines()
+        val patron = Regex("/$id(\\.\\w+)?$")
+        for (i in lineas.indices) {
+            if (patron.containsMatchIn(lineas[i].trim()) && i > 0 && lineas[i - 1].startsWith("#EXTINF", true)) {
+                return "#EXTM3U\n${lineas[i - 1]}\n${lineas[i].trim()}\n"
+            }
+        }
+        return "#EXTM3U\n#EXTINF:-1,Canal $id\n$enlace\n"
+    }
+
     fun cuenta(url: String): Cuenta? {
         cuentaDeCanal(url)?.let { return cuenta(it) }
         val u = runCatching { Uri.parse(url) }.getOrNull() ?: return null

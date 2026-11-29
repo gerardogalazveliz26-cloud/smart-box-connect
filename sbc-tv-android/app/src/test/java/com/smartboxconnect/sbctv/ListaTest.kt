@@ -120,4 +120,14 @@ class ListaTest {
         assertEquals(true, Xtream.esVod("http://s:8080/series/u/p/2.mp4"))
         assertEquals(false, Xtream.esVod("http://s:8080/live/u/p/3.ts"))
     }
+
+    @Test
+    fun canalXtreamSuelto() {
+        val m3u = "#EXTM3U\n#EXTINF:-1 tvg-logo=\"http://l/1.png\" group-title=\"CL\",Canal Uno\nhttp://s:8080/live/u/p/37.ts\n" +
+            "#EXTINF:-1 group-title=\"AR\",Canal Dos\nhttp://s:8080/live/u/p/283775.ts\n"
+        val solo = Lista.m3u(Xtream.soloCanal(m3u, "283775", "http://s:8080/u/p/283775"))
+        assertEquals(listOf("Canal Dos"), solo.map { it.nombre })
+        val falta = Lista.m3u(Xtream.soloCanal(m3u, "999", "http://s:8080/u/p/999"))
+        assertEquals(listOf("http://s:8080/u/p/999"), falta.map { it.url })
+    }
 }

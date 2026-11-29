@@ -631,13 +631,31 @@ class MainActivity : AppCompatActivity() {
     private fun descargar(url: String): String {
         // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
         if (url.startsWith("asset:", true)) return assets.open(url.substringAfter(':')).bufferedReader().use { it.readText() }
-        // Cuenta Xtream: solo los canales en vivo (sin películas ni series), mucho más rápido.
-        Xtream.cuenta(url)?.let { c ->
-            runCatching { return Xtream.m3uEnVivo(cliente, c, UA) }
+        // Enlace de UN canal de una cuenta Xtream: se agrega solo ese canal (con su nombre y logo de la cuenta).
+        Xtream.idDeCanal(url)?.let { id ->
+            val cuenta = Xtream.cuenta(url)
+            val m3u = cuenta?.let { c -> runCatching { m3uDeCuenta(c) }.getOrNull() }
+                ?: Xtream.cuentaDeCanal(url)?.let { runCatching { Descargas.texto(cliente, it, UA) }.getOrNull() }
+                ?: ""
+            return Xtream.soloCanal(m3u, id, url.trim())
         }
-        // Enlace de un canal Xtream y el servidor no tiene player_api: se pide la lista M3U de la cuenta.
-        Xtream.cuentaDeCanal(url)?.let { return Descargas.texto(cliente, it, UA) }
+        // Cuenta Xtream completa (get.php): solo los canales en vivo, sin películas ni series.
+        Xtream.cuenta(url)?.let { c ->
+            runCatching { return m3uDeCuenta(c) }
+        }
         return Descargas.texto(cliente, url, UA)
+    }
+
+    /** Canales en vivo de una cuenta Xtream; se recuerda unos minutos para no pedirla una vez por canal. */
+    private val cuentasRecientes = HashMap<String, Pair<Long, String>>()
+
+    @Synchronized
+    private fun m3uDeCuenta(c: Xtream.Cuenta): String {
+        val clave = c.base + "|" + c.usuario
+        cuentasRecientes[clave]?.let { (cuando, texto) ->
+            if (System.currentTimeMillis() - cuando < 10 * 60_000L) return texto
+        }
+        return Xtream.m3uEnVivo(cliente, c, UA).also { cuentasRecientes[clave] = System.currentTimeMillis() to it }
     }
 
     private fun pareceHtml(t: String): Boolean {
