@@ -40,7 +40,7 @@ class CapturasTest {
         root.findViewById<View>(R.id.btnTodos).isActivated = true
         root.findViewById<View>(R.id.marcaTexto).visibility = View.GONE
         root.findViewById<TextView>(R.id.tituloLista).text = "Todos los canales · 12"
-        listOf(R.id.btnComunidad).forEach { id ->
+        listOf(R.id.btnAyuda).forEach { id ->
             root.findViewById<TextView>(id).apply {
                 text = ""; compoundDrawablePadding = 0
                 val p = (14 * root.resources.displayMetrics.density).toInt()

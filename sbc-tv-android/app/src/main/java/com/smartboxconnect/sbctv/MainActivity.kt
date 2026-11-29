@@ -1203,8 +1203,7 @@ class MainActivity : AppCompatActivity() {
             R.id.btnListas to R.string.listas,
         ).forEach { (id, texto) ->
             // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones.
-            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas ||
-                id == R.id.btnComunidad || id == R.id.btnAyuda
+            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda
             findViewById<TextView>(id).apply {
                 text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)
@@ -1340,11 +1339,6 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_DOWN -> { zapping(-1); return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { sonando?.let { mostrarInfo(it) }; return true }
-            }
-        } else if (lista.hasFocus()) {
-            when (k) {
-                KeyEvent.KEYCODE_DPAD_LEFT -> { cambiarCategoria(catActual - 1); return true }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> { cambiarCategoria(catActual + 1); return true }
             }
         }
         return super.dispatchKeyEvent(e)
