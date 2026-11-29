@@ -100,4 +100,5 @@
     <string name="info_tecnica">Video: %1$s · Decodificador: %2$s</string>
     <string name="sin_decodificador">sin decodificador</string>
     <string name="sin_video">sin pista de video</string>
+    <string name="error_es_canal">La dirección es el video de un solo canal, no una lista de canales. Usa la dirección de la lista (para cuentas Xtream: …/get.php?username=…&amp;password=…&amp;type=m3u_plus).</string>
 </resources>

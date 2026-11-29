@@ -294,6 +294,20 @@ $("agregar").onclick = () => {
   let url = $("nUrl").value.trim();
   if (!conectado) return show(msg, "err", "Primero conéctate (sección 1).");
   if (!/^https?:\/\//i.test(url)) return show(msg, "err", "La URL debe empezar con http:// o https://");
+  // Enlace de UN canal de una cuenta Xtream (…/usuario/clave/123 o …/live/usuario/clave/123.ts):
+  // se ofrece agregar la cuenta completa (get.php), que es lo que la app sabe leer como lista.
+  const xt = url.match(/^(https?:\/\/[^\/]+)\/(?:live\/)?([^\/]+)\/([^\/]+)\/\d+(?:\.\w+)?$/i);
+  if (xt) {
+    const cuenta = `${xt[1]}/get.php?username=${encodeURIComponent(xt[2])}&password=${encodeURIComponent(xt[3])}&type=m3u_plus&output=ts`;
+    if (!confirm("Ese enlace es UN canal de una cuenta Xtream, no una lista.\n\n¿Agregar la cuenta completa (todos sus canales en vivo)?")) {
+      return show(msg, "err", "No se agregó. El panel necesita la dirección de una LISTA de canales.");
+    }
+    url = cuenta;
+  }
+  // Lista de reproducción de un solo canal (segmentos de video), no de canales.
+  if (/\/(tracks-[^\/]+|chunklist[^\/]*|mono|index_\d+)\.m3u8(\?|$)/i.test(url)) {
+    return show(msg, "err", "Ese enlace es el video de UN canal, no una lista de canales. El panel necesita la dirección de una lista (.m3u o get.php).");
+  }
   if (listas.some((l) => l.url === url)) return show(msg, "err", "Esa lista ya está agregada.");
   listas.push({ nombre, url, activa: true });
   $("nNombre").value = ""; $("nUrl").value = "";

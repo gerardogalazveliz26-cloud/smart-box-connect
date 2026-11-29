@@ -164,6 +164,7 @@ class MainActivity : AppCompatActivity() {
     /** Canales que se ven con el decodificador de video de software (se recuerdan entre sesiones). */
     private var videoSoftware: Set<String> = emptySet()
     @Volatile private var usarVideoSoftware = false
+    private var actualizandoDesdeCache = false
     private var decodificadorVideo = ""
     private val revisarPanel = object : Runnable {
         override fun run() {
@@ -630,11 +631,11 @@ class MainActivity : AppCompatActivity() {
     private fun descargar(url: String): String {
         // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
         if (url.startsWith("asset:", true)) return assets.open(url.substringAfter(':')).bufferedReader().use { it.readText() }
-        val req = Request.Builder().url(url).header("User-Agent", UA).build()
-        cliente.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
-            return r.body?.string().orEmpty()
+        // Cuenta Xtream: solo los canales en vivo (sin películas ni series), mucho más rápido.
+        Xtream.cuenta(url)?.let { c ->
+            runCatching { return Xtream.m3uEnVivo(cliente, c, UA) }
         }
+        return Descargas.texto(cliente, url, UA)
     }
 
     private fun pareceHtml(t: String): Boolean {
@@ -643,22 +644,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Descarga una lista; si falla, usa la última copia buena. Devuelve los canales o el motivo del error. */
+    /** Canales de una lista, sin películas ni series de Xtream ni entradas que no sean direcciones. */
+    private fun parsearLista(t: String): List<Canal> =
+        Lista.parsear(t).filter { !Xtream.esVod(it.url) && (it.url.contains("://")) }
+
+    /** Última copia guardada de una lista (para mostrar los canales al instante al abrir la app). */
+    private fun leerCache(url: String): List<Canal>? =
+        runCatching { parsearLista(archivoCache(url).readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
+
     private fun descargarLista(url: String): Pair<List<Canal>?, Int> {
         val cache = archivoCache(url)
-        val descargado = runCatching { descargar(url) }.getOrNull()
+        var noEsLista = false
+        val descargado = runCatching { descargar(url) }.onFailure { if (it is NoEsLista) noEsLista = true }.getOrNull()
         // Solo se guarda en caché si de verdad es una lista con canales.
         val desdeRed = descargado?.let { t ->
-            runCatching { Lista.parsear(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            runCatching { parsearLista(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
                 ?.also { runCatching { cache.writeText(t) } }
         }
         if (desdeRed != null) return desdeRed to 0
         val error = when {
+            noEsLista -> R.string.error_es_canal
             descargado == null -> R.string.error_lista
             pareceHtml(descargado) -> R.string.error_no_es_lista
             else -> R.string.error_formato
         }
-        val desdeCache = runCatching { Lista.parsear(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
-        return desdeCache to error
+        return leerCache(url) to error
     }
 
     /**
@@ -671,6 +681,23 @@ class MainActivity : AppCompatActivity() {
         tvFuente.text = origen.nombre
         if (!silencioso) estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
+            // Apertura rápida: si hay copias guardadas, se muestran al instante y la lista se actualiza
+            // en segundo plano (sin «Cargando lista…» cada vez que se abre la app).
+            if (!silencioso && !actualizandoDesdeCache) {
+                val guardadas = withContext(Dispatchers.IO) {
+                    Logos.cargarIndice(this@MainActivity)
+                    Categorias.cargarIndice(this@MainActivity)
+                    origen.fuentes.map { f -> async { leerCache(f.url) } }.awaitAll()
+                }
+                if (guardadas.all { it != null }) {
+                    val listas = guardadas.filterNotNull().map { Categorias.asignar(depurar(origen, it)) }
+                    mostrarListas(origen, listas, emptyList())
+                    actualizandoDesdeCache = true
+                    cargarLista(silencioso = true)
+                    actualizandoDesdeCache = false
+                    return@launch
+                }
+            }
             val resultados = withContext(Dispatchers.IO) {
                 Logos.cargarIndice(this@MainActivity) // para buscar logos por nombre
                 Categorias.cargarIndice(this@MainActivity) // categorías reales de los canales
@@ -681,6 +708,13 @@ class MainActivity : AppCompatActivity() {
                 if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas)))
                 return@launch
             }
+            mostrarListas(origen, listas, resultados.map { it.second })
+        }
+    }
+
+    /** Muestra los canales cargados (desde la red o desde las copias guardadas). */
+    private fun mostrarListas(origen: Origen, listas: List<List<Canal>>, errores: List<Int>) {
+        run {
             migrarFavoritos(origen, listas.flatten())
             // Los favoritos guardados también pasan a su categoría real.
             Categorias.asignar(favoritos).let { if (it != favoritos) { favoritos = it; prefs.favoritos = it } }
@@ -691,9 +725,9 @@ class MainActivity : AppCompatActivity() {
             mostrarCategoria(enfocar = true)
             if (listas.isEmpty()) {
                 // Ninguna lista cargó: se avisa, pero los favoritos siguen disponibles.
-                estado(getString(resultados.firstOrNull()?.second?.takeIf { it != 0 } ?: R.string.error_lista))
+                estado(getString(errores.firstOrNull { it != 0 } ?: R.string.error_lista))
                 ocultarSplash()
-                return@launch
+                return
             }
             estado(getString(R.string.elige_canal))
             ocultarSplash()

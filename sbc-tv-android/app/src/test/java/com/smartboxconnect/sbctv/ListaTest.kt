@@ -106,4 +106,18 @@ class ListaTest {
         assertEquals('p', Categorias.codigo("Canal 45", "PELICULAS"))
         assertEquals('v', Categorias.codigo("UCV Televisión", "Chile"))
     }
+
+    @Test
+    fun detectaStreamDeUnCanal() {
+        assertEquals(true, Descargas.esStreamHls("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg1.ts\n"))
+        assertEquals(true, Descargas.esStreamHls("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow.m3u8\n"))
+        assertEquals(false, Descargas.esStreamHls("#EXTM3U\n#EXTINF:-1,Canal\nhttp://a/1.m3u8\n"))
+    }
+
+    @Test
+    fun excluyePeliculasYSeriesDeXtream() {
+        assertEquals(true, Xtream.esVod("http://s:8080/movie/u/p/1.mkv"))
+        assertEquals(true, Xtream.esVod("http://s:8080/series/u/p/2.mp4"))
+        assertEquals(false, Xtream.esVod("http://s:8080/live/u/p/3.ts"))
+    }
 }
