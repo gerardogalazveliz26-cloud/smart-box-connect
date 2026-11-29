@@ -34,11 +34,13 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 25
-        versionName = "2.3.0"
+        versionCode = 26
+        versionName = "2.3.1"
         buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
+        // Canales que se suman de las cuentas Xtream por nombre («TVN|chile;Otro|pais»).
+        buildConfigField("String", "INCLUIR", "\"${(project.findProperty("sbctv.incluir") as String?).orEmpty().replace("\"", "")}\"")
         buildConfigField("boolean", "CATEGORIAS", (project.findProperty("sbctv.categorias") as String? ?: "true").toBoolean().toString())
         // Clave del panel (secreto SBCTV_CLAVE_PANEL): descifra las listas que se administran desde panel/sbc-tv.html.
         buildConfigField("String", "CLAVE_PANEL", "\"${ofuscar(System.getenv("SBCTV_CLAVE_PANEL").orEmpty().trim())}\"")

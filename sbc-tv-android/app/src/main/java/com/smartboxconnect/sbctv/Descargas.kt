@@ -89,7 +89,35 @@ object Xtream {
      * Deja en la lista M3U de la cuenta solo el canal [id] (su nombre, logo y grupo reales).
      * Si la cuenta no lo trae, arma el canal con el enlace original.
      */
-    fun soloCanal(m3u: String, id: String, enlace: String, conAdultos: Boolean = false): String {
+    /**
+     * Regla para sumar canales de la cuenta por nombre: «TVN|chile» = nombre con la palabra «tvn» y de Chile
+     * (grupo «CHILE…» o nombre que empieza con «CL»). Sin «|país» basta el nombre.
+     */
+    class Incluir(texto: String) {
+        private val palabra: Regex
+        private val pais: String
+        init {
+            val partes = texto.split("|", limit = 2)
+            palabra = Regex("\\b" + Regex.escape(normal(partes[0])) + "\\b")
+            pais = normal(partes.getOrElse(1) { "" })
+        }
+        fun coincide(nombre: String, grupo: String): Boolean {
+            val n = " " + normal(nombre) + " "
+            if (!palabra.containsMatchIn(n)) return false
+            if (pais.isEmpty()) return true
+            val g = " " + normal(grupo) + " "
+            val codigo = when (pais) { "chile" -> "cl"; "argentina" -> "ar"; "mexico" -> "mx"; "colombia" -> "co"; "peru" -> "pe"; else -> pais.take(2) }
+            return g.contains(pais) || g.trimStart().startsWith("$codigo ") || n.trimStart().startsWith("$codigo ")
+        }
+        companion object {
+            fun normal(t: String) = java.text.Normalizer.normalize(t.lowercase(), java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{Mn}+"), "").replace(Regex("[^a-z0-9]+"), " ").trim()
+        }
+    }
+
+    fun soloCanal(
+        m3u: String, id: String, enlace: String, conAdultos: Boolean = false, incluir: List<Incluir> = emptyList(),
+    ): String {
         val lineas = m3u.lines()
         val patron = Regex("/$id(\\.\\w+)?$")
         val sb = StringBuilder("#EXTM3U\n")
@@ -101,10 +129,17 @@ object Xtream {
             when {
                 !encontrado && patron.containsMatchIn(l) -> { sb.append(extinf).append('\n').append(l).append('\n'); encontrado = true }
                 conAdultos && esAdulto(extinf) -> sb.append(extinf).append('\n').append(l).append('\n')
+                incluir.isNotEmpty() && incluye(extinf, incluir) -> sb.append(extinf).append('\n').append(l).append('\n')
             }
         }
         if (!encontrado) sb.append("#EXTINF:-1,Canal ").append(id).append('\n').append(enlace).append('\n')
         return sb.toString()
+    }
+
+    private fun incluye(extinf: String, reglas: List<Incluir>): Boolean {
+        val grupo = Regex("group-title=\"([^\"]*)\"", RegexOption.IGNORE_CASE).find(extinf)?.groupValues?.get(1).orEmpty()
+        val nombre = extinf.substringAfterLast(',')
+        return reglas.any { it.coincide(nombre, grupo) }
     }
 
     /** Línea #EXTINF de un canal para adultos (por su grupo o su nombre). */

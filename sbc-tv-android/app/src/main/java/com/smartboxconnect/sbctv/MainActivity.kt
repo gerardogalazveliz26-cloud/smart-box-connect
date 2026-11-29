@@ -149,6 +149,8 @@ class MainActivity : AppCompatActivity() {
     private var principal: List<Fuente> = emptyList()
     /** Ajustes de la lista principal (updates/sbc-tv-config.json o, sin conexión, los del APK). */
     @Volatile private var excluir: Set<String> = emptySet()
+    /** Canales que se suman de las cuentas Xtream por nombre (ej. «TVN|chile»). */
+    @Volatile private var incluir: List<String> = emptyList()
     @Volatile private var conCategorias = true
 
     /** Lo que se está viendo: la lista principal o una lista del usuario. */
@@ -329,7 +331,7 @@ class MainActivity : AppCompatActivity() {
         (Ofuscado.listas() + leerPanel() + leerConfig()).distinctBy { it.url }
 
     /** Cambió algo de la lista principal (listas, canales excluidos o categorías). */
-    private fun firmaPrincipal() = principal.joinToString("|") { it.url } + "#" + excluir.sorted() + "#" + conCategorias
+    private fun firmaPrincipal() = principal.joinToString("|") { it.url } + "#" + excluir.sorted() + "#" + conCategorias + "#" + incluir
 
     /**
      * Lista principal: sin canales de YouTube, sin los canales excluidos y, si así se configuró,
@@ -397,6 +399,7 @@ class MainActivity : AppCompatActivity() {
         }.getOrNull()?.also { prefs.configRemota = it } ?: prefs.configRemota
         // Valores del APK por si el archivo no se puede leer.
         excluir = BuildConfig.EXCLUIR.split("|").map { Lista.clave(it) }.filter { it.isNotEmpty() }.toSet()
+        incluir = BuildConfig.INCLUIR.split(";").map { it.trim() }.filter { it.isNotEmpty() }
         conCategorias = BuildConfig.CATEGORIAS
         if (texto == null) return emptyList()
         return runCatching {
@@ -405,6 +408,9 @@ class MainActivity : AppCompatActivity() {
                 excluir = (0 until arr.length()).map { Lista.clave(arr.optString(it)) }.filter { it.isNotEmpty() }.toSet()
             }
             if (o.has("categorias")) conCategorias = o.optBoolean("categorias", true)
+            o.optJSONArray("incluir")?.let { arr ->
+                incluir = (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
+            }
             if (!o.optBoolean("enabled", true)) return emptyList()
             val salida = ArrayList<Fuente>()
             o.optJSONArray("listas")?.let { arr ->
@@ -644,7 +650,7 @@ class MainActivity : AppCompatActivity() {
             val m3u = cuenta?.let { c -> runCatching { m3uDeCuenta(c) }.getOrNull() }
                 ?: Xtream.cuentaDeCanal(url)?.let { runCatching { Descargas.texto(cliente, it, UA) }.getOrNull() }
                 ?: ""
-            return Xtream.soloCanal(m3u, id, url.trim(), conAdultos = true)
+            return Xtream.soloCanal(m3u, id, url.trim(), conAdultos = true, incluir = incluir.map { Xtream.Incluir(it) })
         }
         // Cuenta Xtream completa (get.php): solo los canales en vivo, sin películas ni series.
         Xtream.cuenta(url)?.let { c ->

@@ -143,4 +143,14 @@ class ListaTest {
         val c = Lista.m3u(Xtream.soloCanal(m3u, "37", "http://s/u/p/37", conAdultos = true))
         assertEquals(listOf("ESPN", "Canal X"), c.map { it.nombre })
     }
+
+    @Test
+    fun incluirTvnDeChile() {
+        val r = Xtream.Incluir("TVN|chile")
+        assertEquals(true, r.coincide("CL | TVN HD", "CANALES"))
+        assertEquals(true, r.coincide("TVN 24 Horas", "CHILE"))
+        assertEquals(true, r.coincide("TVN", "Chile Nacionales"))
+        assertEquals(false, r.coincide("TVN Panamá", "PANAMA"))
+        assertEquals(false, r.coincide("TVNOVELAS", "CHILE"))
+    }
 }
