@@ -37,11 +37,20 @@ class CapturasTest {
         root.findViewById<View>(R.id.splash).visibility = View.GONE
         root.findViewById<TextView>(R.id.fuente).text = "Lista principal"
         root.findViewById<TextView>(R.id.reloj).text = "21:45"
+        root.findViewById<View>(R.id.btnTodos).isActivated = true
+        root.findViewById<View>(R.id.categorias).visibility = View.INVISIBLE
+        listOf(R.id.btnBuscar, R.id.btnListas).forEach { id ->
+            root.findViewById<TextView>(id).apply {
+                compoundDrawablePadding = 0
+                val p = (14 * root.resources.displayMetrics.density).toInt()
+                setPadding(p, paddingTop, p, paddingBottom)
+            }
+        }
 
         val cats = root.findViewById<RecyclerView>(R.id.categorias)
         cats.layoutManager = LinearLayoutManager(root.context, RecyclerView.HORIZONTAL, false)
         cats.adapter = CategoriasAdapter {}.apply {
-            categorias = listOf("Todos", "Chile", "Nacionales", "Deportes", "Documentales", "Infantil")
+            categorias = listOf("Todos los canales")
             activa = 0
         }
 
@@ -140,6 +149,7 @@ class CapturasTest {
         root.findViewById<RecyclerView>(R.id.lista).adapter = CanalesAdapter({}, {}, {}, { false }, false)
         root.findViewById<View>(R.id.vacioCaja).visibility = View.VISIBLE
         root.findViewById<View>(R.id.btnFavoritos).isActivated = true
+        root.findViewById<View>(R.id.btnTodos).isActivated = false
         (root.findViewById<RecyclerView>(R.id.categorias).adapter as CategoriasAdapter).activa = -1
         root.findViewById<ImageView>(R.id.vacioMascota).setImageResource(R.drawable.mascota)
         root.findViewById<TextView>(R.id.vacio).setText(R.string.sin_favoritos)
@@ -176,7 +186,7 @@ class CapturasTest {
             layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f)
         }
         root.findViewById<View>(R.id.divisorReloj).visibility = View.GONE
-        listOf(R.id.btnFavoritos, R.id.btnBuscar, R.id.btnListas).forEach { id ->
+        listOf(R.id.btnTodos, R.id.btnFavoritos, R.id.btnBuscar, R.id.btnComunidad, R.id.btnListas).forEach { id ->
             root.findViewById<TextView>(id).apply {
                 text = ""; compoundDrawablePadding = 0
                 setPadding((14 * dp).toInt(), paddingTop, (14 * dp).toInt(), paddingBottom)

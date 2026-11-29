@@ -68,7 +68,7 @@ import java.util.concurrent.TimeUnit
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val TODAS = "Todos"
+        private const val TODAS = "Todos los canales"
         private const val FAVORITOS = "★ Favoritos"
         private const val PRINCIPAL = "principal"
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
@@ -109,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etBuscar: EditText
     private lateinit var vacioCaja: View
     private lateinit var btnFavoritos: View
+    private lateinit var btnTodos: View
     private lateinit var panelSocial: View
     private lateinit var splash: View
     private lateinit var marcaAgua: View
@@ -191,6 +192,7 @@ class MainActivity : AppCompatActivity() {
         etBuscar = findViewById(R.id.etBuscar)
         vacioCaja = findViewById(R.id.vacioCaja)
         btnFavoritos = findViewById(R.id.btnFavoritos)
+        btnTodos = findViewById(R.id.btnTodos)
         panelSocial = findViewById(R.id.panelSocial)
         splash = findViewById(R.id.splash)
         marcaAgua = findViewById(R.id.marcaAgua)
@@ -225,6 +227,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnListas).setOnClickListener { dialogoListas() }
         findViewById<View>(R.id.btnFavoritos).setOnClickListener { abrirFavoritos() }
+        btnTodos.setOnClickListener { abrirTodos() }
         findViewById<View>(R.id.btnComunidad).setOnClickListener { abrirComunidad() }
         findViewById<View>(R.id.btnCerrarRedes).setOnClickListener { cerrarComunidad() }
         findViewById<View>(R.id.btnBuscar).setOnClickListener {
@@ -669,6 +672,7 @@ class MainActivity : AppCompatActivity() {
         if (adCategorias.categorias != chips) adCategorias.categorias = chips
         adCategorias.activa = chips.indexOf(categorias.getOrNull(catActual))
         btnFavoritos.isActivated = categorias.getOrNull(catActual) == FAVORITOS
+        btnTodos.isActivated = categorias.getOrNull(catActual) == TODAS
         // Sin categorías (todo en una lista): no se muestra la fila de chips.
         val hayChips = chips.size > 1
         rvCategorias.visibility = if (hayChips) View.VISIBLE else View.INVISIBLE
@@ -759,6 +763,14 @@ class MainActivity : AppCompatActivity() {
             adCanales.refrescar(c)
         }
         if (c == sonando && (completa || info.visibility == View.VISIBLE)) mostrarInfo(c)
+    }
+
+    /** Apartado «Todos los canales»: botón de arriba (vuelve a la lista completa desde favoritos o el buscador). */
+    private fun abrirTodos() {
+        if (completa) pantallaCompleta(false)
+        if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
+        cambiarCategoria(0)
+        if (visibles.isNotEmpty()) enfocar(0)
     }
 
     /** Apartado de favoritos: botón ★ de arriba. */
@@ -987,17 +999,20 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.marcaTexto).visibility = if (vertical) View.GONE else View.VISIBLE
         // Celular vertical: botones solo con ícono para que quepa el logo.
         listOf(
+            R.id.btnTodos to R.string.todos_los_canales,
             R.id.btnFavoritos to R.string.favoritos_boton,
             R.id.btnBuscar to R.string.buscar,
             R.id.btnComunidad to R.string.comunidad,
             R.id.btnListas to R.string.listas,
         ).forEach { (id, texto) ->
+            // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones.
+            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas
             findViewById<TextView>(id).apply {
-                text = if (vertical) "" else getString(texto)
+                text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)
-                compoundDrawablePadding = if (vertical) 0 else (8 * dp).toInt()
-                val h = ((if (vertical) 14 else 18) * dp).toInt()
-                setPadding(h, paddingTop, if (vertical) h else (20 * dp).toInt(), paddingBottom)
+                compoundDrawablePadding = if (soloIcono) 0 else (8 * dp).toInt()
+                val h = ((if (soloIcono) 14 else 16) * dp).toInt()
+                setPadding(h, paddingTop, if (soloIcono) h else (18 * dp).toInt(), paddingBottom)
             }
         }
         // En vertical el logo ocupa el espacio libre (alineado a la izquierda) y empuja los botones a la derecha.

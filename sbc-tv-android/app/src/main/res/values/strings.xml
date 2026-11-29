@@ -60,4 +60,5 @@
     <string name="red_paypal_desc">¿Te gusta SBC TV? Apóyanos con una donación por PayPal.</string>
     <string name="red_paypal_boton">Donar con PayPal</string>
     <string name="sin_navegador">Este equipo no puede abrir enlaces. Escanea el código QR con tu celular.</string>
+    <string name="todos_los_canales">Todos los canales</string>
 </resources>

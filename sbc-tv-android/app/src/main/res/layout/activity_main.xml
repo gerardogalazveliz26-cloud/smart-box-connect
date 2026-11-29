@@ -103,6 +103,12 @@
                     android:paddingBottom="3dp" />
 
                 <TextView
+                    android:id="@+id/btnTodos"
+                    style="@style/BotonBarra"
+                    android:drawableStart="@drawable/ic_todos"
+                    android:text="@string/todos_los_canales" />
+
+                <TextView
                     android:id="@+id/btnFavoritos"
                     style="@style/BotonBarra"
                     android:drawableStart="@drawable/ic_estrella"
@@ -112,7 +118,7 @@
                     android:id="@+id/btnBuscar"
                     style="@style/BotonBarra"
                     android:drawableStart="@drawable/ic_buscar"
-                    android:text="@string/buscar" />
+                    android:text="" />
 
                 <TextView
                     android:id="@+id/btnComunidad"
@@ -125,7 +131,7 @@
                     style="@style/BotonBarra"
                     android:layout_marginEnd="0dp"
                     android:drawableStart="@drawable/ic_lista"
-                    android:text="@string/listas" />
+                    android:text="" />
 
                 <View
                     android:id="@+id/divisorReloj"
