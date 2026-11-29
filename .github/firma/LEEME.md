@@ -14,3 +14,7 @@ Aviso: el repositorio es público, así que cualquiera puede ver esta clave. No 
 
 - **No la borres ni la cambies**: con otra clave, la app ya instalada no podrá actualizarse.
 - Mismo aviso: como el repositorio es público, cualquiera puede ver esta clave.
+
+# Firma de SBC Checker
+
+`checker.jks` (alias `checker`) firma **SBC Checker**. No la borres ni la cambies, o la app instalada no podrá actualizarse.

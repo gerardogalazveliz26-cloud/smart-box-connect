@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SBC Checker</string>
+    <string name="sub">Revisa qué canales de una lista dan señal</string>
+    <string name="paso1">1. Lista</string>
+    <string name="hint_url">URL de la lista M3U o cuenta Xtream (get.php o enlace de un canal)</string>
+    <string name="cargar">Cargar lista</string>
+    <string name="paso2">2. Grupos a revisar</string>
+    <string name="todos">Todos</string>
+    <string name="ninguno">Ninguno</string>
+    <string name="hint_filtro">Filtrar grupos (ej. chile, adultos, deportes)</string>
+    <string name="paso3">3. Revisar</string>
+    <string name="simultaneos">Canales a la vez</string>
+    <string name="espera">Espera máxima por canal</string>
+    <string name="aviso_conexiones">Muchas cuentas permiten solo 1 o 2 conexiones. Si la cuenta está en uso en otro equipo, o pruebas muchos a la vez, habrá fallas falsas.</string>
+    <string name="revisar">Revisar</string>
+    <string name="pausar">Pausar</string>
+    <string name="continuar">Continuar</string>
+    <string name="detener">Detener</string>
+    <string name="paso4">4. Resultado</string>
+    <string name="ver_funcionan">✓ Funcionan (%1$d)</string>
+    <string name="ver_fallan">✗ Fallan (%1$d)</string>
+    <string name="guardar">Guardar M3U</string>
+    <string name="compartir">Compartir</string>
+    <string name="progreso">%1$d de %2$d revisados · ✓ %3$d · ✗ %4$d</string>
+    <string name="restante">Tiempo restante aprox.: %1$s</string>
+    <string name="guardado">Lista guardada (%1$d canales que funcionan).</string>
+    <string name="sin_resultados">Todavía no hay canales que funcionen.</string>
+</resources>
