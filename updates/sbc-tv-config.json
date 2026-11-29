@@ -30,5 +30,8 @@
       "nombre": "Deportes",
       "url": "asset:deportes.m3u"
     }
+  ],
+  "incluir": [
+    "TVN|chile"
   ]
 }

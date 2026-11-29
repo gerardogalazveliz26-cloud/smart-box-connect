@@ -74,6 +74,8 @@ class MainActivity : AppCompatActivity() {
         private const val TODAS = "Todos los canales"
         private const val FAVORITOS = "★ Favoritos"
         private const val PRINCIPAL = "principal"
+        private const val ADULTOS = Categorias.ADULTOS
+        private const val CLAVE_ADULTOS = "1234"
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
         private const val REINTENTO_MS = 5_000L
         private const val CARGA_MAX_MS = 20_000L
@@ -147,6 +149,8 @@ class MainActivity : AppCompatActivity() {
     private var principal: List<Fuente> = emptyList()
     /** Ajustes de la lista principal (updates/sbc-tv-config.json o, sin conexión, los del APK). */
     @Volatile private var excluir: Set<String> = emptySet()
+    /** Canales que se suman de las cuentas Xtream por nombre (ej. «TVN|chile»). */
+    @Volatile private var incluir: List<String> = emptyList()
     @Volatile private var conCategorias = true
 
     /** Lo que se está viendo: la lista principal o una lista del usuario. */
@@ -155,7 +159,9 @@ class MainActivity : AppCompatActivity() {
     private val ocultarInfo = Runnable { info.visibility = View.GONE }
     private val reintentar = Runnable { sonando?.let { estado(getString(R.string.reconectando)); reproducir(it, true) } }
     private val vigilarCarga = Runnable {
-        if (player.playbackState == Player.STATE_BUFFERING) reintentar.run()
+        if (player.playbackState == Player.STATE_BUFFERING) {
+            reintentar.run()
+        }
     }
     private val irAMarcado = Runnable { confirmarMarcado() }
     private val vigilarVideo = Runnable { revisarVideo() }
@@ -164,6 +170,32 @@ class MainActivity : AppCompatActivity() {
     /** Canales que se ven con el decodificador de video de software (se recuerdan entre sesiones). */
     private var videoSoftware: Set<String> = emptySet()
     @Volatile private var usarVideoSoftware = false
+    private var actualizandoDesdeCache = false
+    /** Canales Xtream que abren con la otra forma de su dirección (se recuerda durante la sesión). */
+    private val urlAlternativa = HashMap<String, String>()
+    private val probadasAlternativa = HashSet<String>()
+    /** Se ingresó la clave del apartado +18 (se vuelve a pedir al salir de él). */
+    private var adultosDesbloqueado = false
+    private fun esAdulto(c: Canal) = c.categoria == ADULTOS
+
+    /* ---- Canales +18 sin señal: se ocultan solos al fallar (24 h) ---- */
+    private val senal = HashMap<String, Pair<Boolean, Long>>()
+
+    /** false si el canal falló hace menos de 24 h; true si funcionó; null si no se sabe. */
+    private fun senalVigente(url: String): Boolean? {
+        val (ok, cuando) = senal[url] ?: return null
+        return if (System.currentTimeMillis() - cuando < 24 * 3_600_000L) ok else null
+    }
+
+    /** Canales +18: se muestran todos (su disponibilidad depende del servidor; se avisa al entrar). */
+    private fun adultosConSenal() = canales.filter { esAdulto(it) }
+
+    private fun marcarSenal(c: Canal, ok: Boolean) {
+        if (!esAdulto(c) || senal[c.url]?.first == ok && senalVigente(c.url) != null) return
+        senal[c.url] = ok to System.currentTimeMillis()
+        prefs.senal = senal
+    }
+
     private var decodificadorVideo = ""
     private val revisarPanel = object : Runnable {
         override fun run() {
@@ -188,6 +220,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         videoSoftware = prefs.videoSoftware
+        senal.putAll(prefs.senal)
         gamaBaja = Equipo.gamaBaja(this)
 
         barra = findViewById(R.id.barra)
@@ -248,6 +281,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnFavoritos).setOnClickListener { abrirFavoritos() }
         btnTodos.setOnClickListener { abrirTodos() }
         findViewById<View>(R.id.btnComunidad).setOnClickListener { abrirComunidad() }
+        findViewById<View>(R.id.btnAdultos).setOnClickListener { abrirAdultos() }
         findViewById<View>(R.id.btnCategorias).setOnClickListener { abrirCategorias() }
         findViewById<View>(R.id.btnAyuda).setOnClickListener { abrirAyuda() }
         findViewById<View>(R.id.btnCerrarCategorias).setOnClickListener { cerrarCategorias() }
@@ -322,7 +356,7 @@ class MainActivity : AppCompatActivity() {
         (Ofuscado.listas() + leerPanel() + leerConfig()).distinctBy { it.url }
 
     /** Cambió algo de la lista principal (listas, canales excluidos o categorías). */
-    private fun firmaPrincipal() = principal.joinToString("|") { it.url } + "#" + excluir.sorted() + "#" + conCategorias
+    private fun firmaPrincipal() = principal.joinToString("|") { it.url } + "#" + excluir.sorted() + "#" + conCategorias + "#" + incluir
 
     /**
      * Lista principal: sin canales de YouTube, sin los canales excluidos y, si así se configuró,
@@ -390,6 +424,7 @@ class MainActivity : AppCompatActivity() {
         }.getOrNull()?.also { prefs.configRemota = it } ?: prefs.configRemota
         // Valores del APK por si el archivo no se puede leer.
         excluir = BuildConfig.EXCLUIR.split("|").map { Lista.clave(it) }.filter { it.isNotEmpty() }.toSet()
+        incluir = BuildConfig.INCLUIR.split(";").map { it.trim() }.filter { it.isNotEmpty() }
         conCategorias = BuildConfig.CATEGORIAS
         if (texto == null) return emptyList()
         return runCatching {
@@ -398,6 +433,9 @@ class MainActivity : AppCompatActivity() {
                 excluir = (0 until arr.length()).map { Lista.clave(arr.optString(it)) }.filter { it.isNotEmpty() }.toSet()
             }
             if (o.has("categorias")) conCategorias = o.optBoolean("categorias", true)
+            o.optJSONArray("incluir")?.let { arr ->
+                incluir = (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
+            }
             if (!o.optBoolean("enabled", true)) return emptyList()
             val salida = ArrayList<Fuente>()
             o.optJSONArray("listas")?.let { arr ->
@@ -512,6 +550,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onRenderedFirstFrame() {
                 primerCuadro = true
+                sonando?.let { marcarSenal(it, true) }
                 handler.removeCallbacks(vigilarVideo)
             }
 
@@ -521,8 +560,17 @@ class MainActivity : AppCompatActivity() {
                     player.prepare()
                     return
                 }
-                // El decodificador del equipo falló: se prueba con el de software.
+                // Canal Xtream que no abre: se prueba la otra forma de su dirección (con o sin «/live/»).
                 val c = sonando
+                if (c != null && error.errorCode in 2000..2999 && c.url !in probadasAlternativa) {
+                    Xtream.alternativa(c.url)?.let { alt ->
+                        probadasAlternativa += c.url
+                        urlAlternativa[c.url] = alt
+                        reproducir(c, esReintento = true)
+                        return
+                    }
+                }
+                // El decodificador del equipo falló: se prueba con el de software.
                 if (c != null && error.errorCode in 4001..4005 && c.url !in videoSoftware) {
                     activarVideoSoftware(c)
                     return
@@ -612,8 +660,9 @@ class MainActivity : AppCompatActivity() {
         http.setDefaultRequestProperties(
             if (c.referer.isNotBlank()) mapOf("Referer" to c.referer) else emptyMap()
         )
-        val item = MediaItem.Builder().setUri(c.url).apply {
-            if (c.url.contains("m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
+        val urlReal = urlAlternativa[c.url] ?: c.url
+        val item = MediaItem.Builder().setUri(urlReal).apply {
+            if (urlReal.contains("m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
         }.build()
         if (anterior !== c || esReintento) {
             player.stop()
@@ -625,16 +674,43 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- Lista ---------------- */
 
-    private fun archivoCache(url: String) = File(filesDir, "lista_${url.hashCode()}.txt")
+    // «v2»: las copias de la versión 2.2.1 (cuenta Xtream completa por cada enlace de canal) se descartan.
+    private fun archivoCache(url: String) = File(filesDir, "lista_v3_${url.hashCode()}.txt")
 
     private fun descargar(url: String): String {
         // Listas incluidas en la app (por ejemplo «asset:deportes.m3u»).
         if (url.startsWith("asset:", true)) return assets.open(url.substringAfter(':')).bufferedReader().use { it.readText() }
-        val req = Request.Builder().url(url).header("User-Agent", UA).build()
-        cliente.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException("HTTP ${r.code}")
-            return r.body?.string().orEmpty()
+        // Lista subida al panel como archivo: se descarga cifrada del repositorio y se descifra con la clave del panel.
+        if (url.startsWith("archivo:", true)) {
+            val id = url.substringAfter(':').filter { it.isLetterOrDigit() }
+            val json = Descargas.texto(cliente, BuildConfig.ARCHIVOS_URL + id + ".json", UA)
+            return PanelRemoto.descifrarArchivo(json, PanelRemoto.clave())
         }
+        // Enlace de UN canal de una cuenta Xtream: se agrega solo ese canal (con su nombre y logo de la cuenta).
+        Xtream.idDeCanal(url)?.let { id ->
+            val cuenta = Xtream.cuenta(url)
+            val m3u = cuenta?.let { c -> runCatching { m3uDeCuenta(c) }.getOrNull() }
+                ?: Xtream.cuentaDeCanal(url)?.let { runCatching { Descargas.texto(cliente, it, UA) }.getOrNull() }
+                ?: ""
+            return Xtream.soloCanal(m3u, id, url.trim(), conAdultos = true, incluir = incluir.map { Xtream.Incluir(it) })
+        }
+        // Cuenta Xtream completa (get.php): solo los canales en vivo, sin películas ni series.
+        Xtream.cuenta(url)?.let { c ->
+            runCatching { return m3uDeCuenta(c) }
+        }
+        return Descargas.texto(cliente, url, UA)
+    }
+
+    /** Canales en vivo de una cuenta Xtream; se recuerda unos minutos para no pedirla una vez por canal. */
+    private val cuentasRecientes = HashMap<String, Pair<Long, String>>()
+
+    @Synchronized
+    private fun m3uDeCuenta(c: Xtream.Cuenta): String {
+        val clave = c.base + "|" + c.usuario
+        cuentasRecientes[clave]?.let { (cuando, texto) ->
+            if (System.currentTimeMillis() - cuando < 10 * 60_000L) return texto
+        }
+        return Xtream.m3uEnVivo(cliente, c, UA).also { cuentasRecientes[clave] = System.currentTimeMillis() to it }
     }
 
     private fun pareceHtml(t: String): Boolean {
@@ -643,22 +719,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Descarga una lista; si falla, usa la última copia buena. Devuelve los canales o el motivo del error. */
+    /** Canales de una lista, sin películas ni series de Xtream ni entradas que no sean direcciones. */
+    private fun parsearLista(t: String): List<Canal> =
+        Lista.parsear(t).filter { !Xtream.esVod(it.url) && (it.url.contains("://")) }
+
+    /** Última copia guardada de una lista (para mostrar los canales al instante al abrir la app). */
+    private fun leerCache(url: String): List<Canal>? =
+        runCatching { parsearLista(archivoCache(url).readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
+
     private fun descargarLista(url: String): Pair<List<Canal>?, Int> {
         val cache = archivoCache(url)
-        val descargado = runCatching { descargar(url) }.getOrNull()
+        var noEsLista = false
+        val descargado = runCatching { descargar(url) }.onFailure { if (it is NoEsLista) noEsLista = true }.getOrNull()
         // Solo se guarda en caché si de verdad es una lista con canales.
         val desdeRed = descargado?.let { t ->
-            runCatching { Lista.parsear(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            runCatching { parsearLista(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
                 ?.also { runCatching { cache.writeText(t) } }
         }
         if (desdeRed != null) return desdeRed to 0
         val error = when {
+            noEsLista -> R.string.error_es_canal
             descargado == null -> R.string.error_lista
             pareceHtml(descargado) -> R.string.error_no_es_lista
             else -> R.string.error_formato
         }
-        val desdeCache = runCatching { Lista.parsear(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
-        return desdeCache to error
+        return leerCache(url) to error
     }
 
     /**
@@ -671,6 +756,23 @@ class MainActivity : AppCompatActivity() {
         tvFuente.text = origen.nombre
         if (!silencioso) estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
+            // Apertura rápida: si hay copias guardadas, se muestran al instante y la lista se actualiza
+            // en segundo plano (sin «Cargando lista…» cada vez que se abre la app).
+            if (!silencioso && !actualizandoDesdeCache) {
+                val guardadas = withContext(Dispatchers.IO) {
+                    Logos.cargarIndice(this@MainActivity)
+                    Categorias.cargarIndice(this@MainActivity)
+                    origen.fuentes.map { f -> async { leerCache(f.url) } }.awaitAll()
+                }
+                if (guardadas.all { it != null }) {
+                    val listas = guardadas.filterNotNull().map { Categorias.asignar(depurar(origen, it)) }
+                    mostrarListas(origen, listas, emptyList())
+                    actualizandoDesdeCache = true
+                    cargarLista(silencioso = true)
+                    actualizandoDesdeCache = false
+                    return@launch
+                }
+            }
             val resultados = withContext(Dispatchers.IO) {
                 Logos.cargarIndice(this@MainActivity) // para buscar logos por nombre
                 Categorias.cargarIndice(this@MainActivity) // categorías reales de los canales
@@ -678,27 +780,34 @@ class MainActivity : AppCompatActivity() {
             }
             val listas = resultados.mapNotNull { it.first }.map { Categorias.asignar(depurar(origen, it)) }
             if (silencioso) {
-                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas)))
+                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas).distinctBy { it.url }))
                 return@launch
             }
+            mostrarListas(origen, listas, resultados.map { it.second })
+        }
+    }
+
+    /** Muestra los canales cargados (desde la red o desde las copias guardadas). */
+    private fun mostrarListas(origen: Origen, listas: List<List<Canal>>, errores: List<Int>) {
+        run {
             migrarFavoritos(origen, listas.flatten())
             // Los favoritos guardados también pasan a su categoría real.
             Categorias.asignar(favoritos).let { if (it != favoritos) { favoritos = it; prefs.favoritos = it } }
-            canales = Lista.ordenar(Lista.unir(listas))
+            canales = Lista.ordenar(Lista.unir(listas).distinctBy { it.url })
             categorias = categoriasDe(canales)
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
             pintarChips()
             mostrarCategoria(enfocar = true)
             if (listas.isEmpty()) {
                 // Ninguna lista cargó: se avisa, pero los favoritos siguen disponibles.
-                estado(getString(resultados.firstOrNull()?.second?.takeIf { it != 0 } ?: R.string.error_lista))
+                estado(getString(errores.firstOrNull { it != 0 } ?: R.string.error_lista))
                 ocultarSplash()
-                return@launch
+                return
             }
             estado(getString(R.string.elige_canal))
             ocultarSplash()
 
-            canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() }?.let { c ->
+            canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() && !esAdulto(it) }?.let { c ->
                 visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
                 reproducir(c)
             }
@@ -750,9 +859,14 @@ class MainActivity : AppCompatActivity() {
         val cat = categorias.getOrNull(catActual) ?: TODAS
         val q = normalizar(busqueda)
         visibles = when {
-            q.isNotEmpty() -> canales.filter { normalizar(it.nombre).contains(q) || it.numero.toString() == q }
-            cat == TODAS -> canales
-            cat == FAVORITOS -> favoritos
+            // Los canales +18 solo aparecen dentro de su apartado, con la clave ingresada.
+            q.isNotEmpty() -> canales.filter {
+                (normalizar(it.nombre).contains(q) || it.numero.toString() == q) &&
+                    (!esAdulto(it) || (cat == ADULTOS && adultosDesbloqueado))
+            }
+            cat == TODAS -> canales.filter { !esAdulto(it) }
+            cat == FAVORITOS -> favoritos.filter { !esAdulto(it) }
+            cat == ADULTOS -> if (adultosDesbloqueado) adultosConSenal() else emptyList()
             else -> canales.filter { it.categoria == cat }
         }
         adCanales.canales = visibles
@@ -763,9 +877,10 @@ class MainActivity : AppCompatActivity() {
         tvVacio.text = when {
             q.isNotEmpty() -> getString(R.string.sin_resultados, busqueda.trim())
             cat == FAVORITOS -> getString(R.string.sin_favoritos)
+            cat == ADULTOS -> getString(R.string.sin_adultos)
             else -> getString(R.string.sin_canales)
         }
-        mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS))
+        mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS || cat == ADULTOS))
         foco = 0
         adCategorias.activa.takeIf { it >= 0 }?.let { rvCategorias.scrollToPosition(it) }
         if (enfocar && visibles.isNotEmpty()) {
@@ -779,6 +894,7 @@ class MainActivity : AppCompatActivity() {
         if (adCategorias.categorias != chips) adCategorias.categorias = chips
         adCategorias.activa = chips.indexOf(categorias.getOrNull(catActual))
         btnFavoritos.isActivated = categorias.getOrNull(catActual) == FAVORITOS
+        findViewById<View>(R.id.btnAdultos).isActivated = categorias.getOrNull(catActual) == ADULTOS
         btnTodos.isActivated = categorias.getOrNull(catActual) == TODAS
         // Sin categorías (todo en una lista): no se muestra la fila de chips.
         // Las categorías se eligen en el panel «Categorías»; la fila de chips ya no se muestra.
@@ -791,6 +907,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun cambiarCategoria(i: Int) {
         if (categorias.isEmpty()) return
+        val destino = categorias[(i + categorias.size) % categorias.size]
+        if (destino == ADULTOS && !adultosDesbloqueado) {
+            pedirClaveAdultos { adultosDesbloqueado = true; cambiarCategoria(i); avisoAdultos() }
+            return
+        }
+        if (destino != ADULTOS) adultosDesbloqueado = false
         if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
         catActual = (i + categorias.size) % categorias.size
         pintarChips()
@@ -812,8 +934,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun zapping(paso: Int) {
         // En el apartado de favoritos, CH+/CH− recorre solo los favoritos.
-        val base = if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty())
-            favoritos else canales
+        val catAhora = categorias.getOrNull(catActual)
+        val base = when {
+            catAhora == ADULTOS && adultosDesbloqueado -> adultosConSenal()
+            catAhora == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty() -> favoritos.filter { !esAdulto(it) }
+            else -> canales.filter { !esAdulto(it) }
+        }
         if (base.isEmpty()) return
         var i = sonando?.let { base.indexOf(it) } ?: -1
         // CH+/CH− salta los canales de YouTube (abrirían otra app).
@@ -842,8 +968,9 @@ class MainActivity : AppCompatActivity() {
         marcado = ""
         tvMarcado.visibility = View.GONE
         val enFavoritos = categorias.getOrNull(catActual) == FAVORITOS
-        val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n } else null)
-            ?: canales.firstOrNull { it.numero == n }
+        val enAdultos = categorias.getOrNull(catActual) == ADULTOS && adultosDesbloqueado
+        val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n && !esAdulto(it) } else null)
+            ?: (if (enAdultos) adultosConSenal() else canales.filter { !esAdulto(it) }).firstOrNull { it.numero == n }
         if (c == null) {
             Toast.makeText(this, getString(R.string.no_existe, n ?: 0), Toast.LENGTH_SHORT).show()
             return
@@ -855,6 +982,10 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Favoritos ---------------- */
 
     private fun alternarFavorito(c: Canal) {
+        if (esAdulto(c)) {
+            Toast.makeText(this, R.string.adultos_no_favoritos, Toast.LENGTH_SHORT).show()
+            return
+        }
         val agregar = c.url !in favUrls
         favoritos = if (agregar) favoritos + c else favoritos.filter { it.url != c.url }
         favUrls = favoritos.map { it.url }.toSet()
@@ -880,6 +1011,61 @@ class MainActivity : AppCompatActivity() {
         if (busqueda.isNotEmpty() || etBuscar.visibility == View.VISIBLE) cerrarBuscador(enfocarLista = false)
         cambiarCategoria(0)
         if (visibles.isNotEmpty()) enfocar(0)
+    }
+
+    /** Apartado +18: pide la clave y muestra solo los canales para adultos. */
+    private fun abrirAdultos() {
+        val i = categorias.indexOf(ADULTOS)
+        if (i < 0) {
+            Toast.makeText(this, R.string.sin_adultos, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (completa) pantallaCompleta(false)
+        cambiarCategoria(i)
+        if (adultosDesbloqueado && visibles.isNotEmpty()) enfocar(0)
+    }
+
+    /** Aviso al entrar a +18: la señal depende del servidor y la app es gratuita. */
+    private fun avisoAdultos() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.aviso_adultos_titulo)
+            .setMessage(R.string.aviso_adultos)
+            .setPositiveButton(R.string.entendido, null)
+            .setNeutralButton(R.string.apoyar_donacion) { _, _ ->
+                Redes.todas.lastOrNull()?.let { abrirEnlace(it.url) }
+            }
+            .show()
+    }
+
+    @SuppressLint("InflateParams")
+    private fun pedirClaveAdultos(alAcertar: () -> Unit) {
+        val campo = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            filters = arrayOf(android.text.InputFilter.LengthFilter(8))
+            hint = getString(R.string.clave)
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9DB2CC.toInt())
+        }
+        val caja = FrameLayout(this).apply {
+            val m = (24 * resources.displayMetrics.density).toInt()
+            setPadding(m, m / 3, m, 0)
+            addView(campo)
+        }
+        val d = AlertDialog.Builder(this)
+            .setTitle(R.string.adultos_titulo)
+            .setMessage(R.string.adultos_mensaje)
+            .setView(caja)
+            .setPositiveButton(R.string.entrar, null)
+            .setNegativeButton(R.string.cancelar, null)
+            .create()
+        d.setOnShowListener {
+            campo.requestFocus()
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (campo.text.toString() == CLAVE_ADULTOS) { d.dismiss(); alAcertar() }
+                else { campo.text.clear(); campo.error = getString(R.string.clave_incorrecta) }
+            }
+        }
+        d.show()
     }
 
     /** Apartado de favoritos: botón ★ de arriba. */
@@ -924,7 +1110,7 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         val conteo = canales.groupingBy { it.categoria }.eachCount()
         adTiles.activa = categorias.getOrNull(catActual)
-        adTiles.items = Categorias.todas.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
+        adTiles.items = Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
         val vertical = esVertical()
         val grid = findViewById<RecyclerView>(R.id.gridCategorias)
         grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, if (vertical) 1 else 3)
@@ -1217,13 +1403,15 @@ class MainActivity : AppCompatActivity() {
             R.id.btnTodos to R.string.todos_los_canales,
             R.id.btnCategorias to R.string.categorias,
             R.id.btnFavoritos to R.string.favoritos_boton,
+            R.id.btnAdultos to R.string.adultos_boton,
             R.id.btnAyuda to R.string.ayuda,
             R.id.btnBuscar to R.string.buscar,
             R.id.btnComunidad to R.string.comunidad,
             R.id.btnListas to R.string.listas,
         ).forEach { (id, texto) ->
             // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones.
-            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda
+            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda ||
+                id == R.id.btnComunidad || id == R.id.btnAdultos
             findViewById<TextView>(id).apply {
                 text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)

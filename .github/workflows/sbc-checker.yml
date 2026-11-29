@@ -1,0 +1,79 @@
+name: SBC Checker (compilar APK)
+
+on:
+  push:
+    paths:
+      - 'sbc-checker-android/**'
+      - '.github/workflows/sbc-checker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sbc-checker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sbc-checker-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Firma fija (.github/firma/checker.jks): cada versión se instala encima de la anterior.
+      - name: Preparar la firma
+        run: |
+          cp "$GITHUB_WORKSPACE/.github/firma/checker.jks" "$RUNNER_TEMP/checker.jks"
+          echo "CHECKER_KEYSTORE_PATH=$RUNNER_TEMP/checker.jks" >> "$GITHUB_ENV"
+
+      - name: Probar y compilar
+        env:
+          CHECKER_KEYSTORE_PASSWORD: ${{ secrets.CHECKER_KEYSTORE_PASSWORD || 'iyZPjvAq5IqQUp8TbQ6SOFPU' }}
+          CHECKER_KEY_ALIAS: checker
+          CHECKER_KEY_PASSWORD: ${{ secrets.CHECKER_KEYSTORE_PASSWORD || 'iyZPjvAq5IqQUp8TbQ6SOFPU' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
+
+      - name: Preparar el APK
+        id: apk
+        run: |
+          set -euo pipefail
+          name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/sbc-checker-$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "file=sbc-checker-$name.apk" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbc-checker-apk
+          path: sbc-checker-android/out/*.apk
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.apk.outputs.name }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag="sbc-checker-v$NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "out/$FILE" --clobber
+          else
+            pre=""
+            [ "$GITHUB_REF_NAME" = "main" ] || pre="--prerelease"
+            gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false \
+              --title "SBC Checker $NAME" \
+              --notes "Revisa qué canales de una lista M3U o cuenta Xtream dan señal."
+          fi

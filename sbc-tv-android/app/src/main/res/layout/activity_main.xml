@@ -111,7 +111,6 @@
                 <TextView
                     android:id="@+id/btnCategorias"
                     style="@style/BotonBarra"
-                    android:visibility="gone"
                     android:drawableStart="@drawable/ic_categorias"
                     android:text="@string/categorias" />
 
@@ -132,6 +131,13 @@
                     style="@style/BotonBarra"
                     android:drawableStart="@drawable/ic_comunidad"
                     android:text="@string/comunidad" />
+
+                <TextView
+                    android:id="@+id/btnAdultos"
+                    style="@style/BotonBarra"
+                    android:contentDescription="@string/adultos_titulo"
+                    android:drawableStart="@drawable/ic_candado"
+                    android:text="@string/adultos_boton" />
 
                 <TextView
                     android:id="@+id/btnAyuda"

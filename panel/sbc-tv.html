@@ -97,6 +97,13 @@
     </div>
     <div class="btns"><button id="agregar">Agregar lista</button></div>
 
+    <label style="margin-top:16px">…o sube un archivo de lista (.m3u / .m3u8) desde tu equipo</label>
+    <div class="row-add">
+      <div><input id="aNombre" placeholder="Nombre (solo lo ves tú)"></div>
+      <div><input id="aArchivo" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,audio/mpegurl,text/plain"></div>
+    </div>
+    <div class="btns"><button id="agregarArchivo">Agregar archivo .m3u</button></div>
+
     <div id="listas"><div class="vacio">Conéctate para ver las listas.</div></div>
     <div class="pendiente" id="pendiente">Hay cambios sin guardar.</div>
     <div class="btns"><button class="primary" id="guardar" disabled>Guardar cambios</button></div>
@@ -109,6 +116,7 @@
       • Los clientes ven todas estas listas juntas como <b>Lista principal</b>: nunca ven sus nombres ni sus direcciones.<br>
       • La app revisa el panel al abrir, al volver a ella y cada 15 minutos. Si algo cambió, actualiza los canales en segundo plano <b>sin cortar lo que se está viendo</b>.<br>
       • Desactivar (casilla) quita la lista de los equipos sin borrarla del panel.<br>
+      • Los archivos .m3u se guardan <b>cifrados</b> en <code>updates/sbc-tv-archivos/</code>; al quitarlos del panel y guardar, se borran del repositorio.<br>
       • El archivo <code>updates/sbc-tv-listas.json</code> se guarda <b>cifrado</b> (AES-256-GCM) con la clave del panel: aunque el repositorio sea público, las URL y contraseñas no se pueden leer sin la clave.<br>
       • GitHub puede tardar hasta 5 minutos en entregar el archivo nuevo a los equipos.
     </p>
@@ -117,6 +125,9 @@
 
 <script>
 const ARCHIVO = "updates/sbc-tv-listas.json";
+const CARPETA_ARCHIVOS = "updates/sbc-tv-archivos";   // listas subidas como archivo (cifradas)
+const archivosNuevos = {};   // id → texto M3U, se suben al guardar
+const archivosQuitados = new Set();
 const ITER = 60000;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -213,7 +224,9 @@ function pintar() {
       </div>`;
     fila.querySelector(".nombre").textContent = l.nombre;
     const url = fila.querySelector(".url");
-    url.textContent = ocultarUrl(l.url);
+    const esArchivo = l.url.startsWith("archivo:");
+    url.textContent = esArchivo ? `Archivo .m3u${l.canales ? " · " + l.canales + " canales" : ""}` : ocultarUrl(l.url);
+    if (esArchivo) fila.querySelector(".ver").style.display = "none";
     const sw = fila.querySelector(".switch");
     sw.checked = l.activa;
     sw.onchange = () => { l.activa = sw.checked; pintar(); marcarCambios(true); };
@@ -227,6 +240,10 @@ function pintar() {
     subir.onclick = () => { [listas[i - 1], listas[i]] = [listas[i], listas[i - 1]]; pintar(); marcarCambios(true); };
     fila.querySelector(".quitar").onclick = () => {
       if (!confirm(`¿Quitar «${l.nombre}» de todos los equipos?`)) return;
+      if (l.url.startsWith("archivo:")) {
+        const id = l.url.slice(8);
+        if (archivosNuevos[id]) delete archivosNuevos[id]; else archivosQuitados.add(id);
+      }
       listas.splice(i, 1); pintar(); marcarCambios(true);
     };
     cont.appendChild(fila);
@@ -252,7 +269,7 @@ async function cargar() {
       let datos;
       try { datos = await descifrar(JSON.parse(dec.decode(unb64(r.content))), clave); }
       catch (e) { throw new Error("La clave del panel no coincide con la del archivo guardado."); }
-      listas = (datos.listas || []).map((l) => ({ nombre: l.nombre || "Lista", url: l.url || "", activa: l.activa !== false }));
+      listas = (datos.listas || []).map((l) => ({ nombre: l.nombre || "Lista", url: l.url || "", activa: l.activa !== false, ...(l.canales ? { canales: l.canales } : {}) }));
       const fecha = datos.updated ? new Date(datos.updated).toLocaleString() : "—";
       show(msg, "ok", `Conectado. ${listas.length} lista(s). Último cambio: ${fecha}.`);
     }
@@ -272,7 +289,28 @@ async function guardar() {
   $("guardar").disabled = true;
   show(msg, "info", "Guardando…");
   try {
-    const archivo = await cifrar({ listas, updated: Date.now() }, $("clave").value);
+    const clave = $("clave").value;
+    for (const [id, texto] of Object.entries(archivosNuevos)) {
+      show(msg, "info", "Subiendo archivo cifrado…");
+      const cifrado = await cifrar({ m3u: texto, updated: Date.now() }, clave);
+      const previo = await gh("GET", `contents/${CARPETA_ARCHIVOS}/${id}.json?ref=${encodeURIComponent(cfg().branch)}`);
+      await gh("PUT", `contents/${CARPETA_ARCHIVOS}/${id}.json`, {
+        message: "Actualizar lista SBC TV (archivo)",
+        content: b64(enc.encode(JSON.stringify(cifrado) + "\n")),
+        branch: cfg().branch,
+        ...(previo && previo.sha ? { sha: previo.sha } : {}),
+      });
+      delete archivosNuevos[id];
+    }
+    for (const id of [...archivosQuitados]) {
+      const previo = await gh("GET", `contents/${CARPETA_ARCHIVOS}/${id}.json?ref=${encodeURIComponent(cfg().branch)}`);
+      if (previo && previo.sha) {
+        await gh("DELETE", `contents/${CARPETA_ARCHIVOS}/${id}.json`, { message: "Quitar lista SBC TV (archivo)", sha: previo.sha, branch: cfg().branch });
+      }
+      archivosQuitados.delete(id);
+    }
+    show(msg, "info", "Guardando…");
+    const archivo = await cifrar({ listas, updated: Date.now() }, clave);
     const r = await gh("PUT", `contents/${ARCHIVO}`, {
       message: "Actualizar listas SBC TV",
       content: b64(enc.encode(JSON.stringify(archivo, null, 2) + "\n")),
@@ -288,12 +326,46 @@ async function guardar() {
   }
 }
 
+$("agregarArchivo").onclick = async () => {
+  const msg = $("msgListas");
+  if (!conectado) return show(msg, "err", "Primero conéctate (sección 1).");
+  const f = $("aArchivo").files && $("aArchivo").files[0];
+  if (!f) return show(msg, "err", "Elige un archivo .m3u.");
+  if (f.size > 25 * 1024 * 1024) return show(msg, "err", "El archivo es demasiado grande (máximo 25 MB).");
+  const texto = await f.text();
+  const canales = (texto.match(/^#EXTINF/gim) || []).length;
+  if (!/^\s*(\uFEFF)?#EXTM3U/i.test(texto) || canales === 0) {
+    return show(msg, "err", "Ese archivo no es una lista M3U con canales.");
+  }
+  const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  archivosNuevos[id] = texto;
+  const nombre = $("aNombre").value.trim() || f.name.replace(/\.m3u8?$/i, "");
+  listas.push({ nombre, url: `archivo:${id}`, activa: true, canales });
+  $("aNombre").value = ""; $("aArchivo").value = "";
+  pintar(); marcarCambios(true);
+  show(msg, "info", `Archivo agregado (${canales} canales). Pulsa «Guardar cambios» para enviarlo a los equipos.`);
+};
+
 $("agregar").onclick = () => {
   const msg = $("msgListas");
   const nombre = $("nNombre").value.trim() || `Lista ${listas.length + 1}`;
   let url = $("nUrl").value.trim();
   if (!conectado) return show(msg, "err", "Primero conéctate (sección 1).");
   if (!/^https?:\/\//i.test(url)) return show(msg, "err", "La URL debe empezar con http:// o https://");
+  // Enlace de UN canal de una cuenta Xtream (…/usuario/clave/123 o …/live/usuario/clave/123.ts):
+  // se ofrece agregar la cuenta completa (get.php), que es lo que la app sabe leer como lista.
+  const xt = url.match(/^(https?:\/\/[^\/]+)\/(?:live\/)?([^\/]+)\/([^\/]+)\/\d+(?:\.\w+)?$/i);
+  if (xt) {
+    const cuenta = `${xt[1]}/get.php?username=${encodeURIComponent(xt[2])}&password=${encodeURIComponent(xt[3])}&type=m3u_plus&output=ts`;
+    if (!confirm("Ese enlace es UN canal de una cuenta Xtream, no una lista.\n\n¿Agregar la cuenta completa (todos sus canales en vivo)?")) {
+      return show(msg, "err", "No se agregó. El panel necesita la dirección de una LISTA de canales.");
+    }
+    url = cuenta;
+  }
+  // Lista de reproducción de un solo canal (segmentos de video), no de canales.
+  if (/\/(tracks-[^\/]+|chunklist[^\/]*|mono|index_\d+)\.m3u8(\?|$)/i.test(url)) {
+    return show(msg, "err", "Ese enlace es el video de UN canal, no una lista de canales. El panel necesita la dirección de una lista (.m3u o get.php).");
+  }
   if (listas.some((l) => l.url === url)) return show(msg, "err", "Esa lista ya está agregada.");
   listas.push({ nombre, url, activa: true });
   $("nNombre").value = ""; $("nUrl").value = "";

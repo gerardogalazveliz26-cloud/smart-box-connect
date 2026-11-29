@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#050B16</color>
+    <color name="panel">#0B1A30</color>
+    <color name="panel2">#10243F</color>
+    <color name="borde">#2C5A94</color>
+    <color name="texto">#FFFFFF</color>
+    <color name="tenue">#9DB2CC</color>
+    <color name="acento">#1EA0FF</color>
+    <color name="acento2">#3FD4FF</color>
+    <color name="ok">#22C55E</color>
+    <color name="falla">#EF4444</color>
+</resources>

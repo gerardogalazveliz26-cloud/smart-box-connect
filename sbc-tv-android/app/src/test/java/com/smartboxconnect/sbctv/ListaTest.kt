@@ -106,4 +106,60 @@ class ListaTest {
         assertEquals('p', Categorias.codigo("Canal 45", "PELICULAS"))
         assertEquals('v', Categorias.codigo("UCV Televisión", "Chile"))
     }
+
+    @Test
+    fun detectaStreamDeUnCanal() {
+        assertEquals(true, Descargas.esStreamHls("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg1.ts\n"))
+        assertEquals(true, Descargas.esStreamHls("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow.m3u8\n"))
+        assertEquals(false, Descargas.esStreamHls("#EXTM3U\n#EXTINF:-1,Canal\nhttp://a/1.m3u8\n"))
+    }
+
+    @Test
+    fun excluyePeliculasYSeriesDeXtream() {
+        assertEquals(true, Xtream.esVod("http://s:8080/movie/u/p/1.mkv"))
+        assertEquals(true, Xtream.esVod("http://s:8080/series/u/p/2.mp4"))
+        assertEquals(false, Xtream.esVod("http://s:8080/live/u/p/3.ts"))
+    }
+
+    @Test
+    fun canalXtreamSuelto() {
+        val m3u = "#EXTM3U\n#EXTINF:-1 tvg-logo=\"http://l/1.png\" group-title=\"CL\",Canal Uno\nhttp://s:8080/live/u/p/37.ts\n" +
+            "#EXTINF:-1 group-title=\"AR\",Canal Dos\nhttp://s:8080/live/u/p/283775.ts\n"
+        val solo = Lista.m3u(Xtream.soloCanal(m3u, "283775", "http://s:8080/u/p/283775"))
+        assertEquals(listOf("Canal Dos"), solo.map { it.nombre })
+        val falta = Lista.m3u(Xtream.soloCanal(m3u, "999", "http://s:8080/u/p/999"))
+        assertEquals(listOf("http://s:8080/u/p/999"), falta.map { it.url })
+    }
+
+    @Test
+    fun adultosAparte() {
+        assertEquals('x', Categorias.codigo("Venus HD", ""))
+        assertEquals('x', Categorias.codigo("Canal 1", "ADULTOS +18"))
+        assertEquals('x', Categorias.codigo("Canal 2", "XXX"))
+        assertEquals('d', Categorias.codigo("ESPN", "DEPORTES"))
+        val m3u = "#EXTM3U\n#EXTINF:-1 group-title=\"DEPORTES\",ESPN\nhttp://s/live/u/p/37.ts\n" +
+            "#EXTINF:-1 group-title=\"ADULTOS +18\",Canal X\nhttp://s/live/u/p/500.ts\n" +
+            "#EXTINF:-1 group-title=\"NOTICIAS\",CNN\nhttp://s/live/u/p/600.ts\n"
+        val c = Lista.m3u(Xtream.soloCanal(m3u, "37", "http://s/u/p/37", conAdultos = true))
+        assertEquals(listOf("ESPN", "Canal X"), c.map { it.nombre })
+    }
+
+    @Test
+    fun incluirTvnDeChile() {
+        val r = Xtream.Incluir("TVN|chile")
+        assertEquals(true, r.coincide("CL | TVN HD", "CANALES"))
+        assertEquals(true, r.coincide("TVN 24 Horas", "CHILE"))
+        assertEquals(true, r.coincide("TVN", "Chile Nacionales"))
+        assertEquals(false, r.coincide("TVN Panamá", "PANAMA"))
+        assertEquals(false, r.coincide("TVNOVELAS", "CHILE"))
+    }
+
+    @Test
+    fun formatosDeDireccionXtream() {
+        assertEquals("http://s:8080/u/p/37", Xtream.alternativa("http://s:8080/live/u/p/37.ts"))
+        assertEquals("http://s:8080/live/u/p/37.ts", Xtream.alternativa("http://s:8080/u/p/37"))
+        assertEquals(null, Xtream.alternativa("http://s:8080/movie/u/p/37.mkv"))
+        assertEquals("http://s:8080/u/p/500", Xtream.Cuenta("http://s:8080", "u", "p", "", corto = true).urlCanal("500"))
+        assertEquals("http://s:8080/live/u/p/500.ts", Xtream.Cuenta("http://s:8080", "u", "p", "ts").urlCanal("500"))
+    }
 }

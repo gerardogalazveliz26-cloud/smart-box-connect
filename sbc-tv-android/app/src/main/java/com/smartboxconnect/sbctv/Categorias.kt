@@ -16,6 +16,16 @@ import java.text.Normalizer
  */
 object Categorias {
 
+    /** Categoría protegida con clave: no se muestra en «Todos los canales» ni en el buscador. */
+    const val ADULTOS = "Adultos"
+
+    private val ADULTO = Regex("\\b(adult\\w*|xxx|porn\\w*|erotic\\w*|erotik\\w*|playboy|venus|brazzers|hustler|penthouse|dorcel|redlight|sextreme|sexy|sex|hot ?xxx|18 ?plus)\\b")
+
+    /** Canal para adultos según su nombre o el grupo de su lista («ADULTOS», «XXX», «+18»…). */
+    fun esAdulto(nombre: String, grupo: String): Boolean =
+        ADULTO.containsMatchIn(normal(nombre)) || ADULTO.containsMatchIn(normal(grupo)) ||
+            grupo.contains("+18") || grupo.contains("18+")
+
     class Cat(val codigo: Char, val nombre: String, val icono: Int, val color1: Int, val color2: Int)
 
     /** En el orden en que se muestran. */
@@ -32,6 +42,7 @@ object Categorias {
         Cat('e', "Estilo de vida", R.drawable.ic_cat_estilo, 0xFF14B8A6.toInt(), 0xFF0F766E.toInt()),
         Cat('r', "Religión", R.drawable.ic_cat_religion, 0xFFA78BFA.toInt(), 0xFF6D28D9.toInt()),
         Cat('v', "Variados", R.drawable.ic_cat_variados, 0xFF64748B.toInt(), 0xFF334155.toInt()),
+        Cat('x', ADULTOS, R.drawable.ic_candado, 0xFFE11D48.toInt(), 0xFF881337.toInt()),
     )
     private val porCodigo = todas.associateBy { it.codigo }
     private val porNombre = todas.associateBy { it.nombre }
@@ -75,6 +86,7 @@ object Categorias {
 
     /** Categoría del canal. [grupo] es el group-title de su lista (puede venir vacío). */
     fun codigo(nombre: String, grupo: String): Char {
+        if (esAdulto(nombre, grupo)) return 'x'
         indice[Logos.clave(nombre)]?.let { return it }
         val n = normal(nombre)
         reglas.firstOrNull { it.second.containsMatchIn(n) }?.let { return it.first }
