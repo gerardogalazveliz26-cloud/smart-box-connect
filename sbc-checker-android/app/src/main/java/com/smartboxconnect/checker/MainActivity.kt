@@ -1,7 +1,10 @@
 package com.smartboxconnect.checker
 
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -16,7 +19,6 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
@@ -30,7 +32,7 @@ import java.text.Normalizer
 
 class MainActivity : AppCompatActivity() {
 
-    private val vm: CheckerViewModel by viewModels()
+    private val vm = Motor
     private val prefs by lazy { getSharedPreferences("checker", Context.MODE_PRIVATE) }
 
     private lateinit var etUrl: EditText
@@ -53,6 +55,10 @@ class MainActivity : AppCompatActivity() {
     private val adResultados = ResultadosAdapter()
     private var verFuncionan = true
     private var gruposMostrados: List<Pair<String, Int>>? = null
+
+    private val pedirNotificaciones = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        CheckerService.iniciar(this)
+    }
 
     private val guardar = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -117,7 +123,13 @@ class MainActivity : AppCompatActivity() {
         opciones(R.id.opcionesSimultaneos, listOf(1, 2, 3, 5, 8), vm.simultaneos, { "$it" }) { vm.simultaneos = it }
         opciones(R.id.opcionesEspera, listOf(5, 8, 10, 15, 20), vm.segundos.toInt(), { "$it s" }) { vm.segundos = it.toLong() }
 
-        btnRevisar.setOnClickListener { vm.iniciar() }
+        btnRevisar.setOnClickListener {
+            // Android 13+: permiso para mostrar el avance en una notificación (si no se da, revisa igual).
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) pedirNotificaciones.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else CheckerService.iniciar(this)
+        }
         btnPausar.setOnClickListener {
             if (vm.estado.value.fase == Estado.Fase.PAUSADO) vm.continuar() else vm.pausar()
         }

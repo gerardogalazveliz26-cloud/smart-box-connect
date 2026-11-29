@@ -1,8 +1,8 @@
 package com.smartboxconnect.checker
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +30,13 @@ data class Estado(
     enum class Fase { INICIO, CARGANDO, LISTA, REVISANDO, PAUSADO, TERMINADO }
 }
 
-class CheckerViewModel : ViewModel() {
+/**
+ * Motor de la revisión. Vive fuera de la pantalla (lo usa el servicio en primer plano), así la revisión
+ * sigue aunque la app pase a segundo plano o se apague la pantalla.
+ */
+object Motor {
+
+    private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val cliente = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -58,6 +64,9 @@ class CheckerViewModel : ViewModel() {
     private fun publicar(f: (Estado) -> Estado) {
         _estado.update { actual -> f(actual).let { it.copy(version = actual.version + 1) } }
     }
+
+    val revisando: Boolean
+        get() = _estado.value.fase == Estado.Fase.REVISANDO || _estado.value.fase == Estado.Fase.PAUSADO
 
     fun cargar(url: String) {
         if (url.isBlank()) return

@@ -26,4 +26,8 @@
     <string name="restante">Tiempo restante aprox.: %1$s</string>
     <string name="guardado">Lista guardada (%1$d canales que funcionan).</string>
     <string name="sin_resultados">Todavía no hay canales que funcionen.</string>
+    <string name="canal_notif">Revisión de canales</string>
+    <string name="notif_revisando">Revisando canales…</string>
+    <string name="notif_pausado">Revisión en pausa</string>
+    <string name="notif_terminado">Revisión terminada: %1$d funcionan</string>
 </resources>
