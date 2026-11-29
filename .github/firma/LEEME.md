@@ -7,3 +7,10 @@
 - **No la borres ni la cambies**: con otra clave, las apps ya instaladas no podrán actualizarse.
 
 Aviso: el repositorio es público, así que cualquiera puede ver esta clave. No instales NexumID desde fuentes que no sean este repositorio.
+
+# Firma de SBC TV
+
+`sbctv.jks` es la clave de **SBC TV para Android** (alias `sbctv`). El workflow `sbc-tv-android.yml` la usa automáticamente, así cada versión se instala encima de la anterior.
+
+- **No la borres ni la cambies**: con otra clave, la app ya instalada no podrá actualizarse.
+- Mismo aviso: como el repositorio es público, cualquiera puede ver esta clave.

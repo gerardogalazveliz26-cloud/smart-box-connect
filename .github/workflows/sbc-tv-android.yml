@@ -30,28 +30,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Firma estable con los secretos SBCTV_KEYSTORE_* (o los de NexumID).
-      # Sin secretos, el APK se firma con una clave temporal y no se puede instalar encima de otra versión.
+      # Firma fija: la clave del repositorio (.github/firma/sbctv.jks), o los secretos SBCTV_KEYSTORE_* si existen.
+      # Siempre la misma clave, para que cada versión se instale encima de la anterior.
       - name: Preparar la firma
         env:
-          KEYSTORE_B64: ${{ secrets.SBCTV_KEYSTORE_B64 || secrets.NEXUMID_KEYSTORE_B64 }}
+          KEYSTORE_B64: ${{ secrets.SBCTV_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sbctv.jks"
-            echo "SBCTV_KEYSTORE_PATH=$RUNNER_TEMP/sbctv.jks" >> "$GITHUB_ENV"
             echo "Firma: clave de los secretos de GitHub"
           else
-            echo "::warning::Sin secretos de firma: se usa una clave temporal."
+            cp "$GITHUB_WORKSPACE/.github/firma/sbctv.jks" "$RUNNER_TEMP/sbctv.jks"
+            echo "Firma: clave fija del repositorio (.github/firma/sbctv.jks)"
           fi
+          echo "SBCTV_KEYSTORE_PATH=$RUNNER_TEMP/sbctv.jks" >> "$GITHUB_ENV"
 
       - name: Probar y compilar
         env:
-          SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || secrets.NEXUMID_KEYSTORE_PASSWORD }}
-          SBCTV_KEY_ALIAS: ${{ secrets.SBCTV_KEY_ALIAS || secrets.NEXUMID_KEY_ALIAS }}
-          SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || secrets.NEXUMID_KEY_PASSWORD }}
+          SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+          SBCTV_KEY_ALIAS: ${{ secrets.SBCTV_KEY_ALIAS || 'sbctv' }}
+          SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+          # Listas precargadas privadas ("Nombre|URL", una por línea). Van cifradas dentro del APK.
+          SBCTV_LISTAS: ${{ secrets.SBCTV_LISTAS }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
+          # Verifica que el APK quedó firmado con la clave fija (si no, las actualizaciones darían conflicto).
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i "SHA-256"
 
       - name: Preparar el APK
         id: apk

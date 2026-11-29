@@ -83,6 +83,18 @@ object Lista {
         return numerar(crudos)
     }
 
+    /** Junta varias listas en una: la primera conserva sus números y las siguientes continúan después. */
+    fun unir(listas: List<List<Canal>>): List<Canal> {
+        var desplazamiento = 0
+        val salida = ArrayList<Canal>()
+        for (l in listas) {
+            if (l.isEmpty()) continue
+            l.forEach { salida += if (desplazamiento == 0) it else it.copy(numero = it.numero + desplazamiento) }
+            desplazamiento = salida.maxOf { it.numero }
+        }
+        return salida
+    }
+
     /** Respeta los números de la lista y asigna uno libre a los que no tienen o están repetidos. */
     private fun numerar(crudos: List<Canal>): List<Canal> {
         val usados = HashSet<Int>()

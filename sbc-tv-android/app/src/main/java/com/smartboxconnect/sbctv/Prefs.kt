@@ -22,12 +22,20 @@ class Prefs(ctx: Context) {
             sp.edit().putString("fuentes", arr.toString()).apply()
         }
 
-    var actual: Int
-        get() = sp.getInt("actual", 0)
+    /** Índice de la versión 1.x (se migra a [seleccion]). */
+    var actualAntiguo: Int
+        get() = sp.getInt("actual", -1)
         set(v) = sp.edit().putInt("actual", v).apply()
 
-    val fuenteActual: Fuente?
-        get() = fuentes.let { it.getOrNull(actual) ?: it.firstOrNull() }
+    /** "principal" o la URL de una lista del usuario. */
+    var seleccion: String?
+        get() = sp.getString("seleccion", null)
+        set(v) = sp.edit().putString("seleccion", v).apply()
+
+    /** Última copia de updates/sbc-tv-config.json (por si no hay internet al abrir). */
+    var configRemota: String?
+        get() = sp.getString("config_remota", null)
+        set(v) = sp.edit().putString("config_remota", v).apply()
 
     var ultimoCanal: Int
         get() = sp.getInt("canal", -1)
@@ -37,21 +45,45 @@ class Prefs(ctx: Context) {
         get() = sp.getString("categoria", null)
         set(v) = sp.edit().putString("categoria", v).apply()
 
-    /** URL de la lista precargada (la que viene de la configuración). */
-    var precargada: String?
+    /** Lista precargada de la versión 1.2, que se guardaba como lista del usuario (se migra). */
+    var precargadaAntigua: String?
         get() = sp.getString("precargada", null)
         set(v) = sp.edit().putString("precargada", v).apply()
 
-    /** URL de la lista precargada que el usuario borró: no se vuelve a agregar. */
-    var precargadaBorrada: String?
-        get() = sp.getString("precargada_borrada", null)
-        set(v) = sp.edit().putString("precargada_borrada", v).apply()
-
-    /** Favoritos de cada lista: se guardan las URL de los canales. */
-    fun favoritos(lista: String): Set<String> =
+    /** Favoritos de la versión 1.1 (URL por lista). Se migran a [favoritos]. */
+    fun favoritosAntiguos(lista: String): Set<String> =
         sp.getStringSet("fav_${lista.hashCode()}", emptySet())?.toSet() ?: emptySet()
 
-    fun guardarFavoritos(lista: String, urls: Set<String>) {
-        sp.edit().putStringSet("fav_${lista.hashCode()}", HashSet(urls)).apply()
+    fun borrarFavoritosAntiguos(lista: String) {
+        sp.edit().remove("fav_${lista.hashCode()}").apply()
     }
+
+    /** Favoritos de todas las listas, con los datos completos del canal para poder verlos sin cargar su lista. */
+    var favoritos: List<Canal>
+        get() {
+            val arr = runCatching { JSONArray(sp.getString("favoritos", "[]")) }.getOrElse { JSONArray() }
+            return (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let {
+                    Canal(
+                        numero = it.optInt("numero"),
+                        nombre = it.optString("nombre"),
+                        categoria = it.optString("categoria"),
+                        logo = it.optString("logo"),
+                        url = it.optString("url"),
+                        userAgent = it.optString("userAgent"),
+                        referer = it.optString("referer"),
+                    )
+                }
+            }.filter { it.url.isNotBlank() }
+        }
+        set(v) {
+            val arr = JSONArray()
+            v.forEach {
+                arr.put(
+                    JSONObject().put("numero", it.numero).put("nombre", it.nombre).put("categoria", it.categoria)
+                        .put("logo", it.logo).put("url", it.url).put("userAgent", it.userAgent).put("referer", it.referer)
+                )
+            }
+            sp.edit().putString("favoritos", arr.toString()).apply()
+        }
 }

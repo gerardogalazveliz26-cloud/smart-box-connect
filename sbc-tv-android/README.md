@@ -19,7 +19,7 @@ Botón **Buscar** (o la tecla de búsqueda del control). Encuentra canales de to
 - **TV / TV Box**: mantén presionado **OK** sobre un canal, o presiona la **tecla amarilla** (también funciona mientras ves el canal en pantalla completa).
 - **Celular**: mantén el dedo sobre el canal.
 
-Los favoritos aparecen en la categoría **★ Favoritos** y con una estrella en la lista. Se guardan por cada lista y se mantienen aunque la lista se actualice.
+Los favoritos aparecen en la categoría **★ Favoritos** y con una estrella en la lista. Botón **★ Favoritos** arriba (o la categoría ★ Favoritos). Reúne los favoritos de **todas** las listas, y se pueden ver aunque la lista de donde salieron no esté cargada. Dentro de favoritos, CH+/CH− recorre solo los favoritos.
 
 ## Control remoto
 
@@ -48,17 +48,24 @@ En el celular: toca un canal para verlo, y toca el video para ponerlo en pantall
 El workflow `.github/workflows/sbc-tv-android.yml` prueba y compila el APK en cada push que toque esta carpeta, y lo publica en *Releases* con el tag `sbc-tv-android-v<versión>`.
 
 - Para una versión nueva, sube `versionCode` y `versionName` en `app/build.gradle.kts`.
-- **Firma**: agrega en *Settings → Secrets and variables → Actions* los secretos `SBCTV_KEYSTORE_B64`, `SBCTV_KEYSTORE_PASSWORD`, `SBCTV_KEY_ALIAS` y `SBCTV_KEY_PASSWORD` (si no están, usa los `NEXUMID_*`). Sin secretos, el APK se firma con una clave temporal y cada versión hay que desinstalar la anterior antes de instalarla.
+- **Firma**: siempre con la clave fija `.github/firma/sbctv.jks`, así cada versión se instala encima de la anterior. No la borres ni la cambies. (Si cargas los secretos `SBCTV_KEYSTORE_*`, se usan esos.)
 
-## Lista precargada
+## Lista principal (listas precargadas)
 
-Al abrir, la app lee **`updates/sbc-tv-config.json`** (rama `main`) y agrega esa lista automáticamente:
+Las listas precargadas se juntan en una sola **Lista principal**. El cliente ve los canales, pero no ve los nombres ni las direcciones de esas listas, y no puede editarlas ni borrarlas. Sus propias listas sí aparecen en el menú **Listas**.
+
+Hay tres lugares para precargar listas (se juntan todas, sin repetir):
+
+| Dónde | Para qué | ¿Hace falta reinstalar? |
+|---|---|---|
+| Secreto de GitHub **`SBCTV_LISTAS`** | Listas con usuario y contraseña. Una por línea: `Nombre|URL`. Van cifradas dentro del APK y no quedan en el repositorio. | Sí (se compila una versión nueva) |
+| `gradle.properties` → `sbctv.listas` | Listas públicas, sin credenciales. | Sí |
+| `updates/sbc-tv-config.json` (rama `main`) | Listas públicas que quieras cambiar sin reinstalar. | No |
+
+Formato de `updates/sbc-tv-config.json`:
 
 ```json
-{ "enabled": true, "nombre": "Android Latinos TV", "url": "https://android-latinos.com/tv/tv.php" }
+{ "enabled": true, "listas": [ { "nombre": "Mi lista", "url": "https://…/lista.m3u" } ] }
 ```
 
-- Para cambiar la lista de todos los equipos, edita ese archivo: no hace falta reinstalar. La app reemplaza la lista precargada anterior y no toca las listas que agregó cada cliente.
-- Si el cliente borra la lista precargada, no se vuelve a agregar (a menos que cambies la URL).
-- Si el archivo no se puede leer, usa la de respaldo que va dentro del APK (`sbctv.listaPredeterminada` y `sbctv.listaNombre` en `gradle.properties`).
-- Si la URL abre una página web en lugar de una lista M3U, la app lo avisa en pantalla.
+Si una URL abre una página web en lugar de una lista M3U, la app lo avisa en pantalla.

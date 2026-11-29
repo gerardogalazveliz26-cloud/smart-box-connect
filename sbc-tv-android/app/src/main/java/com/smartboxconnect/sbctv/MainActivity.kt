@@ -43,6 +43,8 @@ import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -58,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TODAS = "Todos"
         private const val FAVORITOS = "★ Favoritos"
+        private const val PRINCIPAL = "principal"
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
         private const val REINTENTO_MS = 5_000L
         private const val CARGA_MAX_MS = 20_000L
@@ -107,7 +110,13 @@ class MainActivity : AppCompatActivity() {
     private var completa = false
     private var marcado = ""
     private var busqueda = ""
-    private var favoritos: Set<String> = emptySet()
+    private var favoritos: List<Canal> = emptyList()
+    private var favUrls: Set<String> = emptySet()
+    /** Listas precargadas: se muestran juntas como «lista principal» y el cliente no las ve ni las edita. */
+    private var principal: List<Fuente> = emptyList()
+
+    /** Lo que se está viendo: la lista principal o una lista del usuario. */
+    private class Origen(val clave: String, val nombre: String, val fuentes: List<Fuente>)
 
     private val ocultarInfo = Runnable { info.visibility = View.GONE }
     private val reintentar = Runnable { sonando?.let { estado(getString(R.string.reconectando)); reproducir(it, true) } }
@@ -149,7 +158,7 @@ class MainActivity : AppCompatActivity() {
             alElegir = { pos -> elegir(pos) },
             alEnfocar = { pos -> foco = pos },
             alMantener = { pos -> visibles.getOrNull(pos)?.let { alternarFavorito(it) } },
-            esFavorito = { c -> c.url in favoritos },
+            esFavorito = { c -> c.url in favUrls },
         )
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adCanales
@@ -161,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         rvCategorias.itemAnimator = null
 
         findViewById<View>(R.id.btnListas).setOnClickListener { dialogoListas() }
+        findViewById<View>(R.id.btnFavoritos).setOnClickListener { abrirFavoritos() }
         findViewById<View>(R.id.btnBuscar).setOnClickListener {
             if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
         }
@@ -194,15 +204,17 @@ class MainActivity : AppCompatActivity() {
         aplicarDisposicion()
         reloj.run()
 
+        favoritos = prefs.favoritos
+        favUrls = favoritos.map { it.url }.toSet()
+
         estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
-            // Lista precargada: primero la del archivo de configuración del repo (se puede cambiar sin
-            // reinstalar); si no se puede leer, la que viene dentro del APK.
-            val remota = withContext(Dispatchers.IO) { leerConfig() }
-            val precargada = remota ?: BuildConfig.LISTA_PREDETERMINADA.takeIf { it.isNotBlank() }
-                ?.let { Fuente(BuildConfig.LISTA_NOMBRE.ifBlank { getString(R.string.mi_lista) }, it) }
-            precargada?.let { aplicarPrecargada(it) }
-            if (prefs.fuentes.isEmpty()) {
+            // Lista principal = listas del APK (cifradas) + las de updates/sbc-tv-config.json (se pueden
+            // cambiar sin reinstalar). El cliente solo ve «Lista principal», nunca sus nombres ni URL.
+            val remotas = withContext(Dispatchers.IO) { leerConfig() }
+            principal = (Ofuscado.listas() + remotas).distinctBy { it.url }
+            migrarVersionAnterior()
+            if (seleccionActual() == null) {
                 estado(getString(R.string.sin_lista))
                 dialogoAgregar(primeraVez = true)
             } else {
@@ -211,37 +223,58 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Lee updates/sbc-tv-config.json: {"enabled": true, "nombre": "...", "url": "..."}. */
-    private fun leerConfig(): Fuente? = runCatching {
-        val req = Request.Builder().url(BuildConfig.CONFIG_URL).header("Cache-Control", "no-cache").build()
-        clienteRapido.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) return null
-            val o = org.json.JSONObject(r.body?.string().orEmpty())
-            val url = o.optString("url").trim()
-            if (!o.optBoolean("enabled", true) || !url.startsWith("http", ignoreCase = true)) return null
-            Fuente(o.optString("nombre").ifBlank { getString(R.string.mi_lista) }, url)
-        }
-    }.getOrNull()
-
     /**
-     * Agrega o actualiza la lista precargada sin tocar las listas que agregó el usuario.
-     * Si el usuario la borró, no se vuelve a agregar (salvo que cambie la URL).
+     * Lee updates/sbc-tv-config.json: {"enabled": true, "listas": [{"nombre": "...", "url": "..."}]}
+     * (también acepta {"nombre": "...", "url": "..."}). Si no hay internet, usa la última copia.
      */
-    private fun aplicarPrecargada(f: Fuente) {
-        val anterior = prefs.precargada
-        val lista = prefs.fuentes.toMutableList()
-        val i = lista.indexOfFirst { it.url == anterior }
-        when {
-            i >= 0 -> lista[i] = f
-            lista.any { it.url == f.url } -> Unit
-            f.url == prefs.precargadaBorrada -> Unit
-            else -> {
-                lista.add(0, f)
-                if (lista.size > 1) prefs.actual = prefs.actual + 1
+    private fun leerConfig(): List<Fuente> {
+        val texto = runCatching {
+            val req = Request.Builder().url(BuildConfig.CONFIG_URL).header("Cache-Control", "no-cache").build()
+            clienteRapido.newCall(req).execute().use { r ->
+                if (r.isSuccessful) r.body?.string() else null
             }
+        }.getOrNull()?.also { prefs.configRemota = it } ?: prefs.configRemota ?: return emptyList()
+        return runCatching {
+            val o = org.json.JSONObject(texto)
+            if (!o.optBoolean("enabled", true)) return emptyList()
+            val salida = ArrayList<Fuente>()
+            o.optJSONArray("listas")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val l = arr.optJSONObject(i) ?: continue
+                    val url = l.optString("url").trim()
+                    if (url.startsWith("http", true)) salida += Fuente(l.optString("nombre").ifBlank { "Lista" }, url)
+                }
+            }
+            o.optString("url").trim().takeIf { it.startsWith("http", true) }?.let {
+                salida += Fuente(o.optString("nombre").ifBlank { "Lista" }, it)
+            }
+            salida
+        }.getOrDefault(emptyList())
+    }
+
+    /** Versión 1.x: la lista precargada se guardaba como lista del usuario y la selección era un índice. */
+    private fun migrarVersionAnterior() {
+        // Primero la selección (el índice se refiere a la lista antigua, antes de quitar la precargada).
+        if (prefs.seleccion == null && prefs.actualAntiguo >= 0) {
+            prefs.seleccion = prefs.fuentes.getOrNull(prefs.actualAntiguo)?.url
+            prefs.actualAntiguo = -1
         }
-        prefs.fuentes = lista
-        prefs.precargada = f.url
+        prefs.precargadaAntigua?.let { vieja ->
+            prefs.fuentes = prefs.fuentes.filter { it.url != vieja }
+            prefs.precargadaAntigua = null
+        }
+        val principales = principal.map { it.url }.toSet()
+        if (prefs.fuentes.any { it.url in principales }) prefs.fuentes = prefs.fuentes.filter { it.url !in principales }
+    }
+
+    private fun seleccionActual(): Origen? {
+        val sel = prefs.seleccion
+        val delUsuario = prefs.fuentes
+        if (sel != null && sel != PRINCIPAL) {
+            delUsuario.firstOrNull { it.url == sel }?.let { return Origen(it.url, it.nombre, listOf(it)) }
+        }
+        if (principal.isNotEmpty()) return Origen(PRINCIPAL, getString(R.string.lista_principal), principal)
+        return delUsuario.firstOrNull()?.let { Origen(it.url, it.nombre, listOf(it)) }
     }
 
     /* ---------------- Reproductor ---------------- */
@@ -342,46 +375,70 @@ class MainActivity : AppCompatActivity() {
         return inicio.startsWith("<!doctype") || inicio.startsWith("<html") || inicio.contains("<head") || inicio.contains("<body")
     }
 
+    /** Descarga una lista; si falla, usa la última copia buena. Devuelve los canales o el motivo del error. */
+    private fun descargarLista(url: String): Pair<List<Canal>?, Int> {
+        val cache = archivoCache(url)
+        val descargado = runCatching { descargar(url) }.getOrNull()
+        // Solo se guarda en caché si de verdad es una lista con canales.
+        val desdeRed = descargado?.let { t ->
+            runCatching { Lista.parsear(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
+                ?.also { runCatching { cache.writeText(t) } }
+        }
+        if (desdeRed != null) return desdeRed to 0
+        val error = when {
+            descargado == null -> R.string.error_lista
+            pareceHtml(descargado) -> R.string.error_no_es_lista
+            else -> R.string.error_formato
+        }
+        val desdeCache = runCatching { Lista.parsear(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        return desdeCache to error
+    }
+
     private fun cargarLista() {
-        val fuente = prefs.fuenteActual ?: return dialogoAgregar(primeraVez = true)
-        tvFuente.text = fuente.nombre
-        favoritos = prefs.favoritos(fuente.url)
+        val origen = seleccionActual() ?: return dialogoAgregar(primeraVez = true)
+        prefs.seleccion = origen.clave
+        tvFuente.text = origen.nombre
         estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
-            var error = R.string.error_lista
-            val resultado = withContext(Dispatchers.IO) {
-                val cache = archivoCache(fuente.url)
-                val descargado = runCatching { descargar(fuente.url) }.getOrNull()
-                // Solo se guarda en caché si de verdad es una lista con canales.
-                val desdeRed = descargado?.let { t ->
-                    runCatching { Lista.parsear(t) }.getOrNull()?.takeIf { it.isNotEmpty() }
-                        ?.also { runCatching { cache.writeText(t) } }
-                }
-                desdeRed ?: run {
-                    if (descargado != null) {
-                        error = if (pareceHtml(descargado)) R.string.error_no_es_lista else R.string.error_formato
-                    }
-                    runCatching { Lista.parsear(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
-                }
+            val resultados = withContext(Dispatchers.IO) {
+                origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
-            if (resultado == null) {
-                estado(getString(error))
-                mostrarVacio(false)
-                return@launch
-            }
-            canales = resultado
+            val listas = resultados.mapNotNull { it.first }
+            migrarFavoritos(origen, listas.flatten())
+            canales = Lista.unir(listas)
             categorias = listOf(TODAS, FAVORITOS) + canales.map { it.categoria }.distinct()
                 .filter { it != TODAS && it != FAVORITOS }
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
             adCategorias.categorias = categorias
             adCategorias.activa = catActual
             mostrarCategoria(enfocar = true)
-            estado(if (canales.isEmpty()) getString(R.string.lista_vacia) else getString(R.string.elige_canal))
+            if (listas.isEmpty()) {
+                // Ninguna lista cargó: se avisa, pero los favoritos siguen disponibles.
+                estado(getString(resultados.firstOrNull()?.second?.takeIf { it != 0 } ?: R.string.error_lista))
+                return@launch
+            }
+            estado(getString(R.string.elige_canal))
 
             canales.firstOrNull { it.numero == prefs.ultimoCanal }?.let { c ->
                 visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
                 reproducir(c)
             }
+        }
+    }
+
+    /** Favoritos de la versión 1.1 (guardados por lista) pasan al apartado común de favoritos. */
+    private fun migrarFavoritos(origen: Origen, todos: List<Canal>) {
+        var cambio = false
+        for (f in origen.fuentes) {
+            val antiguos = prefs.favoritosAntiguos(f.url)
+            if (antiguos.isEmpty()) continue
+            val nuevos = todos.filter { it.url in antiguos && it.url !in favUrls }
+            if (nuevos.isNotEmpty()) { favoritos = favoritos + nuevos; cambio = true }
+            prefs.borrarFavoritosAntiguos(f.url)
+        }
+        if (cambio) {
+            favUrls = favoritos.map { it.url }.toSet()
+            prefs.favoritos = favoritos
         }
     }
 
@@ -399,7 +456,7 @@ class MainActivity : AppCompatActivity() {
         visibles = when {
             q.isNotEmpty() -> canales.filter { normalizar(it.nombre).contains(q) || it.numero.toString() == q }
             cat == TODAS -> canales
-            cat == FAVORITOS -> canales.filter { it.url in favoritos }
+            cat == FAVORITOS -> favoritos
             else -> canales.filter { it.categoria == cat }
         }
         adCanales.canales = visibles
@@ -408,7 +465,7 @@ class MainActivity : AppCompatActivity() {
             cat == FAVORITOS -> getString(R.string.sin_favoritos)
             else -> getString(R.string.sin_canales)
         }
-        mostrarVacio(visibles.isEmpty() && canales.isNotEmpty())
+        mostrarVacio(visibles.isEmpty() && (canales.isNotEmpty() || cat == FAVORITOS))
         foco = 0
         rvCategorias.scrollToPosition(catActual)
         if (enfocar && visibles.isNotEmpty()) {
@@ -439,9 +496,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun zapping(paso: Int) {
-        if (canales.isEmpty()) return
-        val i = sonando?.let { canales.indexOf(it) } ?: -1
-        val c = canales[((i + paso) % canales.size + canales.size) % canales.size]
+        // En el apartado de favoritos, CH+/CH− recorre solo los favoritos.
+        val base = if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty() && favoritos.isNotEmpty())
+            favoritos else canales
+        if (base.isEmpty()) return
+        val i = sonando?.let { base.indexOf(it) } ?: -1
+        val c = base[((i + paso) % base.size + base.size) % base.size]
         reproducir(c)
         visibles.indexOf(c).takeIf { it >= 0 }?.let { if (!completa) enfocar(it) else foco = it }
     }
@@ -458,7 +518,9 @@ class MainActivity : AppCompatActivity() {
         val n = marcado.toIntOrNull()
         marcado = ""
         tvMarcado.visibility = View.GONE
-        val c = canales.firstOrNull { it.numero == n }
+        val enFavoritos = categorias.getOrNull(catActual) == FAVORITOS
+        val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n } else null)
+            ?: canales.firstOrNull { it.numero == n }
         if (c == null) {
             Toast.makeText(this, getString(R.string.no_existe, n ?: 0), Toast.LENGTH_SHORT).show()
             return
@@ -470,10 +532,10 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Favoritos ---------------- */
 
     private fun alternarFavorito(c: Canal) {
-        val fuente = prefs.fuenteActual ?: return
-        val agregar = c.url !in favoritos
-        favoritos = if (agregar) favoritos + c.url else favoritos - c.url
-        prefs.guardarFavoritos(fuente.url, favoritos)
+        val agregar = c.url !in favUrls
+        favoritos = if (agregar) favoritos + c else favoritos.filter { it.url != c.url }
+        favUrls = favoritos.map { it.url }.toSet()
+        prefs.favoritos = favoritos
         Toast.makeText(
             this,
             getString(if (agregar) R.string.fav_agregado else R.string.fav_quitado, c.nombre),
@@ -487,6 +549,15 @@ class MainActivity : AppCompatActivity() {
             adCanales.refrescar(c)
         }
         if (c == sonando && (completa || info.visibility == View.VISIBLE)) mostrarInfo(c)
+    }
+
+    /** Apartado de favoritos: botón ★ de arriba. */
+    private fun abrirFavoritos() {
+        val i = categorias.indexOf(FAVORITOS)
+        if (i < 0) return
+        if (completa) pantallaCompleta(false)
+        cambiarCategoria(i)
+        if (visibles.isNotEmpty()) enfocar(0)
     }
 
     /* ---------------- Buscador ---------------- */
@@ -521,7 +592,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun mostrarInfo(c: Canal) {
         tvInfoNum.text = c.numero.toString()
-        tvInfoNombre.text = if (c.url in favoritos) "★ ${c.nombre}" else c.nombre
+        tvInfoNombre.text = if (c.url in favUrls) "★ ${c.nombre}" else c.nombre
         info.visibility = View.VISIBLE
         handler.removeCallbacks(ocultarInfo)
         handler.postDelayed(ocultarInfo, 4_000)
@@ -590,20 +661,26 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Listas (fuentes) ---------------- */
 
     private fun dialogoListas() {
-        val fuentes = prefs.fuentes
-        val opciones = fuentes.mapIndexed { i, f -> (if (i == prefs.actual) "✓ " else "    ") + f.nombre } +
-            listOf(getString(R.string.agregar_lista)) +
-            (if (fuentes.isNotEmpty()) listOf(getString(R.string.actualizar_lista), getString(R.string.borrar_lista)) else emptyList())
+        val actual = seleccionActual()
+        val opciones = ArrayList<Pair<String, () -> Unit>>()
+        fun marca(clave: String) = if (actual?.clave == clave) "✓ " else "    "
+        if (principal.isNotEmpty()) {
+            opciones += (marca(PRINCIPAL) + getString(R.string.lista_principal)) to {
+                prefs.seleccion = PRINCIPAL; prefs.ultimaCategoria = null; cargarLista()
+            }
+        }
+        prefs.fuentes.forEach { f ->
+            opciones += (marca(f.url) + f.nombre) to {
+                prefs.seleccion = f.url; prefs.ultimaCategoria = null; cargarLista()
+            }
+        }
+        opciones += getString(R.string.agregar_lista) to { dialogoAgregar(primeraVez = false) }
+        if (actual != null) opciones += getString(R.string.actualizar_lista) to { cargarLista() }
+        // La lista principal no se puede borrar.
+        if (actual != null && actual.clave != PRINCIPAL) opciones += getString(R.string.borrar_lista) to { confirmarBorrar() }
         AlertDialog.Builder(this)
             .setTitle(R.string.listas)
-            .setItems(opciones.toTypedArray()) { _, i ->
-                when {
-                    i < fuentes.size -> { prefs.actual = i; cargarLista() }
-                    i == fuentes.size -> dialogoAgregar(primeraVez = false)
-                    i == fuentes.size + 1 -> cargarLista()
-                    else -> confirmarBorrar()
-                }
-            }
+            .setItems(opciones.map { it.first }.toTypedArray()) { _, i -> opciones[i].second() }
             .show()
     }
 
@@ -627,8 +704,8 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 val nombre = etNombre.text.toString().trim().ifBlank { getString(R.string.mi_lista) }
-                prefs.fuentes = prefs.fuentes + Fuente(nombre, url)
-                prefs.actual = prefs.fuentes.size - 1
+                prefs.fuentes = prefs.fuentes.filter { it.url != url } + Fuente(nombre, url)
+                prefs.seleccion = url
                 prefs.ultimaCategoria = null
                 d.dismiss()
                 cargarLista()
@@ -638,22 +715,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmarBorrar() {
-        val f = prefs.fuenteActual ?: return
+        val actual = seleccionActual() ?: return
+        if (actual.clave == PRINCIPAL) return
         AlertDialog.Builder(this)
-            .setMessage(getString(R.string.confirmar_borrar, f.nombre))
+            .setMessage(getString(R.string.confirmar_borrar, actual.nombre))
             .setPositiveButton(R.string.borrar) { _, _ ->
-                runCatching { archivoCache(f.url).delete() }
-                if (f.url == prefs.precargada) prefs.precargadaBorrada = f.url
-                val todas = prefs.fuentes
-                val borrar = prefs.actual.coerceIn(0, todas.size - 1)
-                prefs.fuentes = todas.filterIndexed { i, _ -> i != borrar }
-                prefs.actual = 0
+                runCatching { archivoCache(actual.clave).delete() }
+                prefs.fuentes = prefs.fuentes.filter { it.url != actual.clave }
+                prefs.seleccion = null
                 player.stop()
                 sonando = null
                 adCanales.sonando = null
                 canales = emptyList()
                 adCanales.canales = emptyList()
-                if (prefs.fuentes.isEmpty()) {
+                if (seleccionActual() == null) {
                     tvFuente.text = ""
                     dialogoAgregar(primeraVez = true)
                 } else cargarLista()

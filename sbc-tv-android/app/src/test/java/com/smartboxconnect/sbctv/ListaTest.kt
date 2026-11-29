@@ -41,4 +41,12 @@ class ListaTest {
         val c = Lista.m3u("#EXTM3U\nhttp://a/1.m3u8\nhttp://a/2.m3u8\n")
         assertEquals(listOf("Canal 1", "Canal 2"), c.map { it.nombre })
     }
+
+    @Test
+    fun unirListasContinuaLaNumeracion() {
+        val a = Lista.m3u("#EXTM3U\n#EXTINF:-1 tvg-chno=\"5\",A\nhttp://a/1\n#EXTINF:-1,B\nhttp://a/2\n")
+        val b = Lista.m3u("#EXTM3U\n#EXTINF:-1,C\nhttp://b/1\n")
+        val u = Lista.unir(listOf(a, emptyList(), b))
+        assertEquals(listOf("B" to 1, "A" to 5, "C" to 6), u.map { it.nombre to it.numero })
+    }
 }

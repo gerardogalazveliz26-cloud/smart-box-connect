@@ -4,8 +4,19 @@ plugins {
 }
 
 val keystorePath: String? = System.getenv("SBCTV_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
-val listaPredeterminada = (project.findProperty("sbctv.listaPredeterminada") as String?).orEmpty()
-val listaNombre = (project.findProperty("sbctv.listaNombre") as String?).orEmpty()
+// Listas precargadas ("Nombre|URL", una por línea): secreto SBCTV_LISTAS + gradle.properties (sbctv.listas).
+// Se guardan cifradas (XOR + Base64) para que la URL no quede legible dentro del APK.
+val listasPrecargadas = listOf(
+    System.getenv("SBCTV_LISTAS").orEmpty(),
+    (project.findProperty("sbctv.listas") as String?).orEmpty(),
+).joinToString("\n").trim()
+
+fun ofuscar(texto: String): String {
+    val clave = "SBC-TV-2026".toByteArray()
+    val datos = texto.toByteArray(Charsets.UTF_8)
+    for (i in datos.indices) datos[i] = (datos[i].toInt() xor clave[i % clave.size].toInt()).toByte()
+    return java.util.Base64.getEncoder().encodeToString(datos)
+}
 
 android {
     namespace = "com.smartboxconnect.sbctv"
@@ -15,10 +26,9 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
-        buildConfigField("String", "LISTA_PREDETERMINADA", "\"$listaPredeterminada\"")
-        buildConfigField("String", "LISTA_NOMBRE", "\"$listaNombre\"")
+        versionCode = 4
+        versionName = "1.3.0"
+        buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
         buildConfigField(
             "String",
             "CONFIG_URL",
