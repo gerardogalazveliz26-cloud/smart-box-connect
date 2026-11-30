@@ -1,5 +1,9 @@
 package cl.smartboxconnect.antibloqueo;
 import android.Manifest;
+import cl.smartboxconnect.boxilink.BoxiLink;
+import cl.smartboxconnect.boxilink.Core;
+import cl.smartboxconnect.boxilink.Diagnostic;
+import cl.smartboxconnect.boxilink.SessionService;
 import android.app.*;
 import android.content.*;
 import android.content.pm.*;
@@ -154,14 +158,9 @@ public class MainActivity extends Activity {
         show("Actualizando y midiendo servidores de VPN Gate…");
         worker.execute(() -> {
             try {
-                List<GateServer> found = new VpnGateFeed(getCacheDir()).servers(country, true);
-                List<GateServer> ranked = ServerProbe.rank(found,
-                        prefs().getString("lastUdpServer", ""), ServerProbe.NETWORK);
-                int answered = 0;
-                for (GateServer server : ranked) if (server.rtt >= 0) answered++;
-                int count = found.size(), live = answered;
-                String best = live == 0 ? "" : Core.countryName(ranked.get(0).country) + " · UDP · "
-                        + ranked.get(0).rtt + " ms";
+                BoxiLink.Measurement measured = BoxiLink.measure(this, country);
+                int count = measured.servers, live = measured.answering;
+                String best = measured.best;
                 ui(() -> {
                     catalog.setText(count + " servidores · " + live + " responden · VPN Gate");
                     show(count == 0 ? "Sin servidores para esta selección"

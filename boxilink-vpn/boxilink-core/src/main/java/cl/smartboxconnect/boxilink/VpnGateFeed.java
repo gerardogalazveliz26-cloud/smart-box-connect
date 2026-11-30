@@ -1,4 +1,4 @@
-package cl.smartboxconnect.antibloqueo;
+package cl.smartboxconnect.boxilink;
 
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
@@ -8,6 +8,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,13 +40,20 @@ final class VpnGateFeed {
         byte[] decode(String base64);
     }
 
-    private final File directory;
-
-    VpnGateFeed(File directory) {
-        this.directory = directory;
+    /** Opens a connection on a chosen network (the real one, outside the VPN). */
+    interface Opener {
+        URLConnection open(URL url) throws IOException;
     }
 
-    static String download(String path) throws IOException {
+    private final File directory;
+    private final Opener opener;
+
+    VpnGateFeed(File directory, Opener opener) {
+        this.directory = directory;
+        this.opener = opener;
+    }
+
+    String download(String path) throws IOException {
         return get(path, GateProfile.MAX_PROFILE);
     }
 
@@ -189,7 +197,7 @@ final class VpnGateFeed {
         return data;
     }
 
-    private static String getWithRetry(String path) throws IOException {
+    private String getWithRetry(String path) throws IOException {
         try {
             return get(path, MAX_LIST);
         } catch (HttpError error) {
@@ -200,8 +208,8 @@ final class VpnGateFeed {
         return get(path, MAX_LIST);
     }
 
-    private static String get(String path, int maxBytes) throws IOException {
-        HttpsURLConnection connection = (HttpsURLConnection) new URL(ORIGIN + path).openConnection();
+    private String get(String path, int maxBytes) throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection) opener.open(new URL(ORIGIN + path));
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(8000);
         connection.setReadTimeout(12000);

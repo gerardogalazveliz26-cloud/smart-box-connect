@@ -15,9 +15,6 @@
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
         </activity>
-        <service android:name=".SessionService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started VPN session controller, app launcher and visible disconnect timer"/>
-        </service>
         <activity android:name="de.blinkt.openvpn.VPNHelper" tools:node="remove"
             tools:ignore="Instantiatable" />
         <activity android:name="de.blinkt.openvpn.LaunchVPN" android:exported="false" tools:replace="android:exported" />

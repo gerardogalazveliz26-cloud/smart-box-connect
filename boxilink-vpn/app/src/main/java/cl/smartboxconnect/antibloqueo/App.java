@@ -1,4 +1,5 @@
 package cl.smartboxconnect.antibloqueo;
+import cl.smartboxconnect.boxilink.Diagnostic;
 public final class App extends android.app.Application {
     @Override public void onCreate(){
         super.onCreate();Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();

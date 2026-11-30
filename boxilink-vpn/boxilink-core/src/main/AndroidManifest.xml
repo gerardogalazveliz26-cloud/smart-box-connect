@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <application>
+        <service android:name="cl.smartboxconnect.boxilink.SessionService" android:exported="false"
+            android:stopWithTask="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started VPN session controller with a visible disconnect action"/>
+        </service>
+        <!-- The engine's own screens are not used: BoxiLink drives it directly. -->
+        <activity android:name="de.blinkt.openvpn.VPNHelper" tools:node="remove"
+            tools:ignore="Instantiatable" />
+        <activity android:name="de.blinkt.openvpn.LaunchVPN" android:exported="false" tools:replace="android:exported" />
+        <activity android:name="de.blinkt.openvpn.DisconnectVPNActivity" android:exported="false" tools:replace="android:exported" />
+        <service android:name="de.blinkt.openvpn.core.OpenVPNService" android:exported="false"
+            android:foregroundServiceType="specialUse" tools:replace="android:exported">
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false" />
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started OpenVPN connection" />
+        </service>
+    </application>
+</manifest>

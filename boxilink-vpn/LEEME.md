@@ -1,6 +1,14 @@
-# BoxiLink VPN 0.7.1 LAB
+# BoxiLink VPN 0.8.0 LAB
 
 BoxiLink usa **solo OpenVPN UDP** con servidores públicos de VPN Gate. Los servidores que solo ofrecen TCP se descartan. Solo la aplicación elegida pasa por el túnel.
+
+## Estructura
+
+| Carpeta | Qué es |
+|---|---|
+| `boxilink-core/` | El motor sin pantallas (VPN, medición, reconexión). Se puede integrar en cualquier app: ver `boxilink-core/INTEGRAR.md`. |
+| `app/` | La app BoxiLink: elige país, tiempo y app destino, y usa el motor. |
+| `ejemplo-anfitrion/` | App mínima de ejemplo que conecta BoxiLink al arrancar. |
 
 ## Cómo elige el servidor
 
@@ -28,7 +36,7 @@ GitHub Actions lo compila solo: `.github/workflows/boxilink-vpn.yml`, cada vez q
 Para compilar a mano: JDK 17, Android SDK 35 y Build Tools 35.0.0.
 
 ```sh
-./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+./gradlew --no-daemon :boxilink-core:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease
 ```
 
 El APK sin firmar queda en `app/build/outputs/apk/release/app-release-unsigned.apk`. Para instalarlo, fírmalo con `apksigner`. Para actualizar una instalación existente, usa la misma llave y un código de versión mayor. Si distribuyes la compilación, incluye el código correspondiente y las licencias del motor OpenVPN de acuerdo con sus términos. La revisión fijada se indica en NOTICE.

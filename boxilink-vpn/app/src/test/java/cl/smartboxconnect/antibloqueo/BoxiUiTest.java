@@ -1,5 +1,8 @@
 package cl.smartboxconnect.antibloqueo;
 
+import cl.smartboxconnect.boxilink.Core;
+import cl.smartboxconnect.boxilink.SessionService;
+
 import android.app.*;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;

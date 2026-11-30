@@ -1,4 +1,4 @@
-package cl.smartboxconnect.antibloqueo;
+package cl.smartboxconnect.boxilink;
 
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;

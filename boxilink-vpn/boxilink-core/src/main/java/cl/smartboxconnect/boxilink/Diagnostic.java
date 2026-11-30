@@ -1,4 +1,4 @@
-package cl.smartboxconnect.antibloqueo;
+package cl.smartboxconnect.boxilink;
 
 import android.app.*;
 import android.content.*;
@@ -8,15 +8,15 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /** Local diagnostics only: no keys, profile contents, endpoints, tokens or exception messages. */
-final class Diagnostic {
-    static void stage(Context c,String stage){
+public final class Diagnostic {
+    public static void stage(Context c,String stage){
         if(!stage.matches("[A-Z_]{1,40}"))return;
         android.content.SharedPreferences p=c.getSharedPreferences("diagnostic",0);
         String history=p.getString("history","")+System.currentTimeMillis()+" "+stage+"\n";
         String[] lines=history.split("\n");if(lines.length>20){StringBuilder b=new StringBuilder();for(int i=lines.length-20;i<lines.length;i++)b.append(lines[i]).append('\n');history=b.toString();}
         p.edit().putString("stage",stage).putString("history",history).putLong("stageTime",System.currentTimeMillis()).commit();
     }
-    static void failure(Context c,Throwable e){
+    public static void failure(Context c,Throwable e){
         try{
             StringBuilder trace=new StringBuilder();Throwable t=e;
             for(int n=0;t!=null&&n<4;n++,t=t.getCause()){
@@ -38,7 +38,7 @@ final class Diagnostic {
         String line="Intento "+number+": "+safe+", handshake="+handshake+", rx="+Math.max(0,rx)+", tx="+Math.max(0,tx)+(type.isEmpty()?"":", error="+type)+"\n";
         p.edit().putString("attempts",p.getString("attempts","")+line).commit();
     }
-    static String report(Context c){
+    public static String report(Context c){
         StringBuilder b=new StringBuilder("BoxiLink VPN "+Core.VERSION+"\n");
         b.append("Equipo: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append("\nAndroid SDK: ").append(Build.VERSION.SDK_INT).append("\nABI: ").append(Arrays.toString(Build.SUPPORTED_ABIS)).append('\n');
         try{b.append("Paquete: ").append(c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName).append('\n');}catch(Exception ignored){}

@@ -1,4 +1,4 @@
-package cl.smartboxconnect.antibloqueo;
+package cl.smartboxconnect.boxilink;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;

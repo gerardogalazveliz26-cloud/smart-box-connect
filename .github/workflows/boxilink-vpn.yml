@@ -33,7 +33,11 @@ jobs:
       - name: Probar y compilar
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleRelease
+          ./gradlew --no-daemon --stacktrace :boxilink-core:testDebugUnitTest :app:testDebugUnitTest \
+            :app:assembleRelease :boxilink-core:assembleRelease :ejemplo-anfitrion:assembleDebug
+          # Motor para integrar en otras apps (ver boxilink-core/INTEGRAR.md).
+          cp boxilink-core/build/outputs/aar/boxilink-core-release.aar "$RUNNER_TEMP/boxilink-core.aar"
+          cp ejemplo-anfitrion/build/outputs/apk/debug/ejemplo-anfitrion-debug.apk "$RUNNER_TEMP/ejemplo-anfitrion.apk"
 
       # Firma: la clave propia de BoxiLink si está en los secretos BOXILINK_KEYSTORE_*
       # (por ejemplo, la clave con la que se firmó la 0.6.3, para instalar encima).
@@ -73,6 +77,13 @@ jobs:
           name: boxilink-vpn-apk
           path: boxilink-vpn/out/*.apk
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boxilink-core-y-ejemplo
+          path: |
+            ${{ runner.temp }}/boxilink-core.aar
+            ${{ runner.temp }}/ejemplo-anfitrion.apk
+
       # Ramas de trabajo: versión de prueba (prerelease). main: versión normal.
       - name: Publicar en Releases
         env:
@@ -91,4 +102,7 @@ jobs:
               --title "BoxiLink VPN $NAME" \
               --notes "Elige el servidor OpenVPN UDP más rápido desde tu equipo (Canadá, Singapur, Emiratos, Japón, Indonesia, India y Tailandia), cambia solo de servidor si uno falla y reconecta cuando vuelve internet. Si tienes instalada la 0.6.3, desinstálala antes (otra firma)."
           fi
+          # El motor para integrar (con el número de versión en el nombre).
+          cp "$RUNNER_TEMP/boxilink-core.aar" "out/boxilink-core-$NAME.aar"
+          gh release upload "$tag" "out/boxilink-core-$NAME.aar" --clobber
           echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$FILE"

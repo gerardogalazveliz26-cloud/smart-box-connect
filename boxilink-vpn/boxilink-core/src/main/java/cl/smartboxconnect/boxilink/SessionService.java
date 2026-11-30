@@ -1,4 +1,4 @@
-package cl.smartboxconnect.antibloqueo;
+package cl.smartboxconnect.boxilink;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -22,10 +23,17 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/**
+ * Runs one VPN session: finds and measures servers, connects, keeps the tunnel alive and
+ * switches servers when needed. Started by the BoxiLink app (tunnel for a chosen app, which it
+ * then opens) or by {@link BoxiLink#start} inside a host app (tunnel for the host itself).
+ */
 public class SessionService extends Service {
-    static final String START = "START", STOP = "STOP", LAUNCHED = "LAUNCHED";
-    static final String ACTION = "cl.smartboxconnect.antibloqueo.STATUS";
-    static volatile boolean active;
+    public static final String START = "START", STOP = "STOP", LAUNCHED = "LAUNCHED";
+    public static final String ACTION = "cl.smartboxconnect.boxilink.STATUS";
+    /** Extra for START: true when the host app itself is the tunneled app (nothing to open). */
+    public static final String EMBEDDED = "embedded";
+    public static volatile boolean active;
     private static final String CHANNEL = "boxilink_openvpn";
     private static final int ID = 101;
     /** Servers tried from one measured list before the list is downloaded and measured again. */
@@ -79,9 +87,12 @@ public class SessionService extends Service {
                 tick();
             }
         } else if (START.equals(action) && "IDLE".equals(phase) && !closing) {
-            target = intent.getStringExtra("target");
+            boolean embedded = intent.getBooleanExtra(EMBEDDED, false);
+            target = embedded ? getPackageName() : intent.getStringExtra("target");
             country = intent.getStringExtra("country");
             duration = intent.getLongExtra("duration", -1);
+            // Inside a host app there is no other app to open: the session runs as if launched.
+            launched = embedded;
             if (target == null || target.isEmpty() || !Core.validDuration(duration)
                     || (!"AUTO".equals(country) && !Core.isCountry(country))) {
                 end("No se pudo preparar la sesión");
@@ -105,10 +116,11 @@ public class SessionService extends Service {
         // Every second round downloads a fresh list: servers come and go during the day.
         boolean force = round % 2 == 1;
         String lastGood = prefs().getString("lastUdpServer", "");
+        Network underlay = Underlay.find(this);
         worker.execute(() -> {
             try {
                 Diagnostic.stage(this, "FETCH_VPNGATE");
-                List<GateServer> found = new VpnGateFeed(getCacheDir()).servers(country, force);
+                List<GateServer> found = feed(underlay).servers(country, force);
                 main.post(() -> {
                     if (!closing && "CONNECTING".equals(phase)) {
                         update("CONNECTING", "Midiendo " + Math.min(found.size(), ServerProbe.MAX_PROBED)
@@ -116,7 +128,8 @@ public class SessionService extends Service {
                     }
                 });
                 Diagnostic.stage(this, "PROBE_SERVERS");
-                List<GateServer> ranked = ServerProbe.rank(found, lastGood, ServerProbe.NETWORK);
+                List<GateServer> ranked = ServerProbe.rank(found, lastGood,
+                        ServerProbe.network(Underlay.binder(underlay)));
                 int answered = 0;
                 for (GateServer server : ranked) if (server.rtt >= 0) answered++;
                 SharedPreferences.Editor edit = prefs().edit().putInt("publicCount", found.size())
@@ -169,7 +182,8 @@ public class SessionService extends Service {
                 + " · intento " + index + "/" + limit);
         worker.execute(() -> {
             try {
-                VpnProfile profile = OpenVpnProfile.parse(this, server);
+                VpnProfile profile = OpenVpnProfile.parse(this, server,
+                        path -> feed(Underlay.find(this)).download(path));
                 main.post(() -> startTunnel(server, profile));
             } catch (Exception | LinkageError e) {
                 Diagnostic.failure(this, e);
@@ -246,8 +260,14 @@ public class SessionService extends Service {
         } else if (duration == Core.PERMANENT) {
             update("RUNNING", connectedText() + " · permanente");
         } else {
+            // Embedded sessions start counting when the tunnel first comes up.
+            if (deadline == 0) deadline = SystemClock.elapsedRealtime() + duration * 1000;
             tick();
         }
+    }
+
+    private VpnGateFeed feed(Network underlay) {
+        return new VpnGateFeed(getCacheDir(), Underlay.opener(underlay));
     }
 
     /** The tunnel dropped after working. The engine retries by itself; switch if it can't. */
@@ -324,14 +344,9 @@ public class SessionService extends Service {
     // --- Network -------------------------------------------------------------------------
 
     private boolean hasNetwork() {
-        try {
-            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-            Network network = cm.getActiveNetwork();
-            NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
-            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (RuntimeException e) {
-            return true; // If Android can't tell, try anyway.
-        }
+        // The real connection, not the tunnel: inside a host app the tunnel is this app's
+        // default network even while it is down.
+        return Underlay.find(this) != null;
     }
 
     private void waitForNetwork() {
@@ -348,7 +363,10 @@ public class SessionService extends Service {
                     main.postDelayed(SessionService.this::networkBack, 1500);
                 }
             };
-            getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networkCallback);
+            NetworkRequest realInternet = new NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build();
+            getSystemService(ConnectivityManager.class).registerNetworkCallback(realInternet, networkCallback);
         } catch (RuntimeException e) {
             networkCallback = null;
         }
@@ -370,15 +388,25 @@ public class SessionService extends Service {
 
     private Notification notification(String text) {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent open = PendingIntent.getActivity(this, 0,
-                new Intent(this, MainActivity.class), flags);
         PendingIntent stop = PendingIntent.getService(this, 1,
                 new Intent(this, SessionService.class).setAction(STOP), flags);
         Notification.Builder notification = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return notification.setSmallIcon(R.drawable.ic_shield).setContentTitle("BoxiLink VPN")
-                .setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+        // Tapping the notification opens the app that runs this session (BoxiLink or the host).
+        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (launch == null) launch = getPackageManager().getLeanbackLaunchIntentForPackage(getPackageName());
+        if (launch != null) notification.setContentIntent(PendingIntent.getActivity(this, 0, launch, flags));
+        return notification.setSmallIcon(R.drawable.ic_shield).setContentTitle(title())
+                .setContentText(text).setOngoing(true).setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(null, "Desconectar", stop).build()).build();
+    }
+
+    private String title() {
+        try {
+            return getApplicationInfo().loadLabel(getPackageManager()) + " · VPN";
+        } catch (RuntimeException e) {
+            return "BoxiLink VPN";
+        }
     }
 
     private void update(String state, String message) {

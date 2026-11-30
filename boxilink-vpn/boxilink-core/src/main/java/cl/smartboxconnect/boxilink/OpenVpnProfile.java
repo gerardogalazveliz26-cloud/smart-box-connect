@@ -1,4 +1,4 @@
-package cl.smartboxconnect.antibloqueo;
+package cl.smartboxconnect.boxilink;
 
 import android.content.Context;
 import de.blinkt.openvpn.VpnProfile;
@@ -7,9 +7,10 @@ import java.io.IOException;
 import java.io.StringReader;
 
 final class OpenVpnProfile {
-    static VpnProfile parse(Context context, GateServer server) throws Exception {
+    static VpnProfile parse(Context context, GateServer server, GateServer.Downloader downloader)
+            throws Exception {
         ConfigParser parser = new ConfigParser();
-        parser.parseConfig(new StringReader(server.configuration(VpnGateFeed::download)));
+        parser.parseConfig(new StringReader(server.configuration(downloader)));
         VpnProfile profile = parser.convertProfile();
         profile.mName = "VPN Gate · " + Core.countryName(server.country) + " · UDP";
         profile.mProfileCreator = context.getPackageName();

@@ -1,0 +1,32 @@
+// Minimal host app: shows how another app embeds BoxiLink at startup (see INTEGRAR.md).
+plugins { id 'com.android.application' }
+android {
+    namespace 'cl.smartboxconnect.ejemplo'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'cl.smartboxconnect.boxilink.ejemplo'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+    // Required by the OpenVPN engine: its program must be unpacked to run, and only the
+    // OpenVPN 2 libraries are used.
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            excludes += ['**/libovpn3.so', '**/libosslutil.so', '**/libosslspeedtest.so']
+        }
+    }
+}
+dependencies {
+    implementation project(':boxilink-core')
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+}

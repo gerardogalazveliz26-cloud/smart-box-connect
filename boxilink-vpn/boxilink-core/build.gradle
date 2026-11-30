@@ -1,0 +1,22 @@
+// BoxiLink core: the VPN engine without any screen, to embed in another app.
+// See boxilink-core/INTEGRAR.md.
+plugins { id 'com.android.library' }
+android {
+    namespace 'cl.smartboxconnect.boxilink'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        minSdk 24
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    // OpenVPN 2 engine (OpenVPN for Android). Exposed to the host app because its service,
+    // native libraries and manifest entries must be packaged there.
+    api 'com.github.nizwar:openvpn_library:ccd61bc39b'
+    testImplementation 'junit:junit:4.13.2'
+}

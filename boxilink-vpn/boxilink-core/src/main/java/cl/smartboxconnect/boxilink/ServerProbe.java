@@ -1,4 +1,4 @@
-package cl.smartboxconnect.antibloqueo;
+package cl.smartboxconnect.boxilink;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -22,6 +22,11 @@ import java.util.concurrent.TimeUnit;
  * which is why picking them in list order almost always ended on a Japanese server.
  */
 final class ServerProbe {
+    /** Binds a probe socket to a specific network (the real one, outside the VPN). */
+    interface SocketBinder {
+        void bind(DatagramSocket socket) throws IOException;
+    }
+
     interface Prober {
         /** Round-trip time in milliseconds, or -1 when the server did not answer. */
         long measure(GateServer server, int timeoutMs);
@@ -115,16 +120,23 @@ final class ServerProbe {
         return opcode == 8 || opcode == 5;
     }
 
-    static final Prober NETWORK = (server, timeoutMs) -> {
-        try {
-            return udp(server.ip, server.port, timeoutMs);
-        } catch (IOException | RuntimeException e) {
-            return -1;
-        }
-    };
+    static Prober network(SocketBinder binder) {
+        return (server, timeoutMs) -> {
+            try {
+                return udp(server.ip, server.port, timeoutMs, binder);
+            } catch (IOException | RuntimeException e) {
+                return -1;
+            }
+        };
+    }
 
     static long udp(String ip, int port, int timeoutMs) throws IOException {
+        return udp(ip, port, timeoutMs, null);
+    }
+
+    static long udp(String ip, int port, int timeoutMs, SocketBinder binder) throws IOException {
         try (DatagramSocket socket = new DatagramSocket()) {
+            if (binder != null) binder.bind(socket);
             InetAddress address = InetAddress.getByName(ip);
             byte[] probe = hardReset();
             byte[] buffer = new byte[2048];
