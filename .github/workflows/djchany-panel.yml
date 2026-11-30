@@ -44,14 +44,16 @@ jobs:
               echo "::error::El secreto DJCHANY_KEYSTORE_B64 está incompleto o mal copiado (tiene $n caracteres; la clave de DJ Chany tiene 3492). Vuelve a pegarlo desde DJCHANY_KEYSTORE_B64.txt."
               exit 1
             fi
-            pass=$(printf '%s' "$KS_PASS_RAW" | tr -d ' \t\r\n')
+            # La contraseña y el alias de DJ Chany son solo letras y números: se descarta cualquier
+            # otro carácter (espacios invisibles, saltos de línea) que se cuele al pegarlos.
+            pass=$(printf '%s' "$KS_PASS_RAW" | LC_ALL=C tr -cd 'A-Za-z0-9')
             echo "::add-mask::$pass"
             if ! keytool -list -keystore "$ks" -storetype PKCS12 -storepass "$pass" >/dev/null 2>&1; then
               echo "::error::DJCHANY_KEYSTORE_PASSWORD no abre la clave (tiene ${#pass} caracteres; la contraseña correcta tiene 24). Vuelve a pegarla desde djchany-secretos.txt."
               exit 1
             fi
             # Alias: el del secreto si existe en la clave; si no, el único que trae la clave.
-            alias=$(printf '%s' "$KS_ALIAS_RAW" | tr -d ' \t\r\n')
+            alias=$(printf '%s' "$KS_ALIAS_RAW" | LC_ALL=C tr -cd 'A-Za-z0-9_-')
             if ! keytool -list -keystore "$ks" -storetype PKCS12 -storepass "$pass" -alias "$alias" >/dev/null 2>&1; then
               alias=$(keytool -list -keystore "$ks" -storetype PKCS12 -storepass "$pass" 2>/dev/null | grep -i 'PrivateKeyEntry' | head -1 | cut -d, -f1)
               echo "::warning::DJCHANY_KEY_ALIAS no coincide con la clave; se usa el alias que trae la clave ($alias)."
