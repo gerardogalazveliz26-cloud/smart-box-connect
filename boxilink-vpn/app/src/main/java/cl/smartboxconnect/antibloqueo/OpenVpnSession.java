@@ -17,7 +17,11 @@ import java.util.Locale;
 
 final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogListener, ServiceConnection {
     interface Events {
+        /** The tunnel is up (first time, or again after a drop on the same server). */
         void ready();
+        /** The tunnel dropped; the engine keeps reconnecting on its own. */
+        void lost(boolean noNetwork);
+        /** This server cannot be used; try another one. */
         void failed(String message);
     }
 
@@ -29,8 +33,8 @@ final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogList
     private OpenVPNService engine;
     private boolean bound;
     private volatile boolean closed;
-    private boolean connected;
-    private volatile String failureCode = "UDP_TIMEOUT";
+    private boolean connected, down, progressed;
+    private volatile String failureCode = "NO_REPLY";
 
     OpenVpnSession(Context context, Handler main, VpnProfile profile, Events events) {
         this.context = context.getApplicationContext();
@@ -75,14 +79,33 @@ final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogList
         if (!uuid.equals(VpnStatus.getLastConnectedVPNProfile())) return;
         main.post(() -> {
             if (closed) return;
-            if (level == ConnectionStatus.LEVEL_CONNECTED && !connected) {
-                connected = true;
-                events.ready();
+            if (level == ConnectionStatus.LEVEL_CONNECTED) {
+                if (!connected || down) {
+                    connected = true;
+                    down = false;
+                    events.ready();
+                }
             } else if (level == ConnectionStatus.LEVEL_AUTH_FAILED) {
-                if ("UDP_TIMEOUT".equals(failureCode)) failureCode = "AUTH_FAILED";
+                if ("NO_REPLY".equals(failureCode)) failureCode = "AUTH_FAILED";
                 events.failed("OpenVPN rechazó las credenciales");
-            } else if (connected && level != ConnectionStatus.LEVEL_CONNECTED) {
-                events.failed("Se perdió la conexión OpenVPN");
+            } else if (level == ConnectionStatus.LEVEL_NOTCONNECTED) {
+                // The engine process ended (bad profile, server refused, killed by Android).
+                // Before any progress this is just the initial state, so ignore it then.
+                if (connected || progressed) events.failed("El motor OpenVPN se detuvo");
+            } else if (level == ConnectionStatus.LEVEL_NONETWORK) {
+                if (connected) {
+                    down = true;
+                    events.lost(true);
+                }
+            } else if (level != ConnectionStatus.UNKNOWN_LEVEL) {
+                // Only states reported by this engine run count as progress, so a late exit
+                // notice from the previous server cannot fail the new one.
+                if (level == ConnectionStatus.LEVEL_CONNECTING_NO_SERVER_REPLY_YET
+                        || level == ConnectionStatus.LEVEL_CONNECTING_SERVER_REPLIED) progressed = true;
+                if (connected) {
+                    down = true;
+                    events.lost(false);
+                }
             }
         });
     }
@@ -96,7 +119,9 @@ final class OpenVpnSession implements VpnStatus.StateListener, VpnStatus.LogList
 
     @Override public void onServiceDisconnected(ComponentName name) {
         engine = null;
-        if (!closed) events.failed("El servicio OpenVPN se detuvo");
+        if (!closed) main.post(() -> {
+            if (!closed) events.failed("El servicio OpenVPN se detuvo");
+        });
     }
 
     void stop() {

@@ -89,7 +89,7 @@ public class BoxiUiTest {
     @Test @Config(qualifiers="w960dp-h540dp-land-xhdpi") public void rendersWide()throws Exception{MainActivity a=activity();capture(a,"boxilink-wide.png",1920,1080);}
     @Test public void robotAppearsOnlyForVerifiedPhase()throws Exception{
         MainActivity a=activity();Field phase=MainActivity.class.getDeclaredField("displayPhase");phase.setAccessible(true);phase.set(a,"VERIFYING");call(a,"refreshAppearance");assertEquals("● Conectando…",((TextView)field(a,"status")).getText().toString());
-        phase.set(a,"RUNNING");call(a,"refreshAppearance");assertEquals("● Conectado · OpenVPN UDP",((TextView)field(a,"status")).getText().toString());
+        phase.set(a,"RUNNING");call(a,"refreshAppearance");assertEquals("● Conectado · OpenVPN",((TextView)field(a,"status")).getText().toString());
         // Rendered state fixture only: no real network or VPN is created by this test.
         View hero=(View)field(a,"hero");hero.measure(View.MeasureSpec.makeMeasureSpec(720,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(440,View.MeasureSpec.EXACTLY));hero.layout(0,0,720,440);hero.draw(new Canvas(Bitmap.createBitmap(720,440,Bitmap.Config.ARGB_8888)));Field art=BoxiTheme.Hero.class.getDeclaredField("robot");art.setAccessible(true);assertNotNull(art.get(hero));
     }

@@ -39,7 +39,7 @@ final class Diagnostic {
         p.edit().putString("attempts",p.getString("attempts","")+line).commit();
     }
     static String report(Context c){
-        StringBuilder b=new StringBuilder("BoxiLink VPN 0.6.3 LAB\n");
+        StringBuilder b=new StringBuilder("BoxiLink VPN "+Core.VERSION+"\n");
         b.append("Equipo: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append("\nAndroid SDK: ").append(Build.VERSION.SDK_INT).append("\nABI: ").append(Arrays.toString(Build.SUPPORTED_ABIS)).append('\n');
         try{b.append("Paquete: ").append(c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName).append('\n');}catch(Exception ignored){}
         android.content.SharedPreferences p=c.getSharedPreferences("diagnostic",0),settings=c.getSharedPreferences(Core.PREFS,0);
@@ -47,6 +47,8 @@ final class Diagnostic {
         try{b.append("Permiso VPN: ").append(android.net.VpnService.prepare(c)==null?"YA_AUTORIZADO":"PENDIENTE").append('\n');}catch(Exception e){b.append("Permiso VPN: ERROR ").append(e.getClass().getSimpleName()).append('\n');}
         if(Build.VERSION.SDK_INT>=33)b.append("Notificaciones: ").append(c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED?"AUTORIZADAS":"PENDIENTES").append('\n');
         b.append("Públicos guardados (última descarga): ").append(settings.getInt("publicCount",0)).append('\n');
+        b.append("Responden desde este equipo: ").append(settings.getInt("answeredCount",0)).append('\n');
+        b.append("Mejor servidor medido: ").append(settings.getString("bestServer","sin medición")).append('\n');
         b.append("Estado visible: ").append(settings.getString("status","Listo")).append('\n');
         if(Build.VERSION.SDK_INT>=30){
             try{ActivityManager am=c.getSystemService(ActivityManager.class);

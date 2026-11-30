@@ -1,21 +1,43 @@
-# BoxiLink VPN 0.6.3 LAB
+# BoxiLink VPN 0.7.0 LAB
 
-BoxiLink usa OpenVPN UDP con servidores públicos de VPN Gate. Automático busca entre Japón, Canadá, Venezuela, Costa Rica, Singapur e India. Al elegir un país, los intentos se limitan a ese país. La disponibilidad depende de VPN Gate.
+BoxiLink usa OpenVPN con servidores públicos de VPN Gate. Solo la aplicación elegida pasa por el túnel.
 
-El APK LAB incluye el motor OpenVPN 2 para ARM y x86, de 32 y 64 bits.
+## Cómo elige el servidor
 
-Al conectar, la app consulta el listado oficial si la copia local tiene más de 10 minutos. En Ajustes se puede solicitar una actualización manual. Si VPN Gate falla, se puede usar una copia de hasta una hora. La selección admite perfiles UDP publicados en el CSV y perfiles UDP oficiales de servidores identificados en el CSV que publican un puerto UDP en su ficha web.
+- **Automático** usa los servidores de **todos los países** que publica VPN Gate, no solo los de una lista fija.
+- Antes de conectar, BoxiLink **mide desde el propio equipo** hasta 64 servidores en paralelo, en unos 4 segundos. Les envía el saludo de OpenVPN y anota cuánto tardan en responder.
+- Se conecta primero al que responde **más rápido**. VPN Gate ordena su lista con una puntuación medida desde Japón; por eso la versión 0.6.3 casi siempre terminaba en un servidor japonés.
+- Acepta **UDP y TCP**. UDP es mejor para video y tiene preferencia, salvo que TCP responda claramente más rápido. TCP pasa por redes que bloquean UDP (algunos operadores móviles, hoteles, routers de empresa).
+- Al elegir un país, solo se usan servidores de ese país.
 
-El tiempo de 1 a 60 segundos comienza después de abrir la aplicación destino. Permanente deja el túnel activo mientras dure esa sesión y permite desconectarlo desde BoxiLink o la notificación. El túnel cubre la aplicación seleccionada. VPN Gate registra conexiones.
+## Cómo se mantiene conectado
+
+- Si un servidor no conecta en 18 segundos, prueba el siguiente de la lista medida (hasta 10). Si ninguno funciona, descarga la lista de nuevo, vuelve a medir y repite. Antes de rendirse prueba hasta 30 servidores en 3 rondas.
+- Si la conexión **se cae después de conectar**, ya no se cierra la sesión: el motor intenta recuperarla en el mismo servidor durante 15 segundos y, si no lo logra, cambia solo al siguiente servidor más rápido.
+- Si **se corta internet** (cambio entre Wi-Fi y datos, router reiniciado), espera a que vuelva la red y reconecta sola.
+- Mantiene viva la conexión con un ping cada 10 segundos, para que los routers no la cierren. Si no hay respuesta en 40 segundos, se reinicia.
+- Ajusta el tamaño de los paquetes (`mssfix 1360`) para que funcione bien en redes móviles, PPPoE y TV boxes.
+- Si la web de VPN Gate no responde, usa la última lista guardada (hasta 24 horas).
+
+El tiempo de 1 a 60 segundos comienza después de abrir la aplicación destino. Permanente deja el túnel activo hasta desconectarlo desde BoxiLink o la notificación. VPN Gate registra conexiones.
 
 ## Compilar
 
-Usa JDK 17, Android SDK 35, Build Tools 35.0.0 y acceso a los repositorios declarados en Gradle.
+GitHub Actions lo compila solo: `.github/workflows/boxilink-vpn.yml`, cada vez que cambia algo en `boxilink-vpn/`.
+
+Para compilar a mano: JDK 17, Android SDK 35 y Build Tools 35.0.0.
 
 ```sh
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
 ```
 
-El APK optimizado sin firmar se genera en `app/build/outputs/apk/release/app-release-unsigned.apk`. Para instalarlo, fírmalo con `apksigner`. Para actualizar una instalación existente, usa la misma llave y un código de versión superior al instalado. Si distribuyes la compilación, incluye el código correspondiente y las licencias del motor OpenVPN de acuerdo con sus términos. La revisión fijada se indica en NOTICE.
+El APK sin firmar queda en `app/build/outputs/apk/release/app-release-unsigned.apk`. Para instalarlo, fírmalo con `apksigner`. Para actualizar una instalación existente, usa la misma llave y un código de versión mayor. Si distribuyes la compilación, incluye el código correspondiente y las licencias del motor OpenVPN de acuerdo con sus términos. La revisión fijada se indica en NOTICE.
 
-Para la prueba en equipo, selecciona la app destino y prueba 1 segundo, 60 segundos y Permanente. Comprueba que Android solicite permiso la primera vez, que la app destino se abra después de que OpenVPN confirme el túnel y que los modos temporizados lo cierren. Prueba un país con servidores y uno sin servidores y revisa el selector con control remoto.
+## Prueba en equipo
+
+1. Automático, Permanente: debe conectar a un país cercano (no siempre Japón). Diagnóstico → "Mejor servidor medido".
+2. Con la VPN conectada, apaga y prende el Wi-Fi: debe mostrar "Sin internet" y reconectar sola.
+3. Cambia de Wi-Fi a datos móviles: debe recuperarse o cambiar de servidor sin desconectar.
+4. Prueba 1 segundo y 60 segundos: la VPN se cierra al terminar el tiempo.
+5. Elige un país sin servidores: debe avisar "Sin servidores disponibles".
+6. Revisa el selector con el control remoto.

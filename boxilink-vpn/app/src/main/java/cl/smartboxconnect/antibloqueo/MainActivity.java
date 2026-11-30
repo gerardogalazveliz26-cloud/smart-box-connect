@@ -44,21 +44,21 @@ public class MainActivity extends Activity {
         LinearLayout visual=new LinearLayout(this);visual.setOrientation(1);body.addView(visual,wide?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
         hero=new BoxiTheme.Hero(this);int heroHeight=Math.min(260,Math.max(180,(int)((getResources().getConfiguration().screenWidthDp-32)*(wide?.31:.61))));visual.addView(hero,new LinearLayout.LayoutParams(-1,dp(heroHeight)));
         status=new TextView(this);status.setGravity(Gravity.CENTER);status.setTextSize(20);status.setTypeface(Typeface.DEFAULT,Typeface.BOLD);status.setBackground(new BoxiTheme.Glow(this,false));status.setPadding(dp(12),dp(12),dp(12),dp(12));visual.addView(status,new LinearLayout.LayoutParams(-1,dp(58)));status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        TextView subtitle=addText(visual,"Servidores públicos de VPN Gate",13,MUTED,false);subtitle.setGravity(Gravity.CENTER);
+        TextView subtitle=addText(visual,"Servidores públicos de VPN Gate · el más rápido desde tu equipo",13,MUTED,false);subtitle.setGravity(Gravity.CENTER);
         LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);body.addView(controls,wide?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
         LinearLayout mode=card(controls);LinearLayout modeHead=new LinearLayout(this);modeHead.setGravity(Gravity.CENTER_VERTICAL);mode.addView(modeHead);
-        TextView modeTitle=addText(modeHead,"Modo de conexión",14,WHITE,true);modeTitle.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView motorLabel=addText(modeHead,"OpenVPN UDP",11,BoxiTheme.CYAN,true);motorLabel.setPadding(dp(10),dp(8),dp(10),dp(8));
+        TextView modeTitle=addText(modeHead,"Modo de conexión",14,WHITE,true);modeTitle.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView motorLabel=addText(modeHead,"OpenVPN UDP/TCP",11,BoxiTheme.CYAN,true);motorLabel.setPadding(dp(10),dp(8),dp(10),dp(8));
         LinearLayout countryRow=new LinearLayout(this);countryRow.setGravity(Gravity.CENTER_VERTICAL);mode.addView(countryRow);ImageView globe=new ImageView(this);globe.setImageDrawable(new BoxiTheme.Icon("globe",BoxiTheme.CYAN));countryRow.addView(globe,new LinearLayout.LayoutParams(dp(38),dp(38)));
-        String[] countryLabels=Core.COUNTRIES.clone();countryLabels[0]="Mejor servidor disponible";countries=spinner(countryRow,countryLabels);countries.setLayoutParams(new LinearLayout.LayoutParams(0,dp(62),1));countries.setContentDescription("País informado por la fuente pública");countries.setSelection(Core.countryIndex(prefs().getString("udpCountry","AUTO")));
+        String[] countryLabels=Core.COUNTRIES.clone();countryLabels[0]="Automático · el más rápido";countries=spinner(countryRow,countryLabels);countries.setLayoutParams(new LinearLayout.LayoutParams(0,dp(62),1));countries.setContentDescription("País informado por la fuente pública");countries.setSelection(Core.countryIndex(prefs().getString("udpCountry","AUTO")));
         connectButton=button(controls,"CONECTAR",true,v->{if(SessionService.active||!displayPhase.equals("IDLE"))stopSession();else begin();});connectButton.setTextSize(25);connectButton.setTypeface(Typeface.DEFAULT,Typeface.BOLD);connectButton.setPadding(dp(24),dp(15),dp(24),dp(15));BoxiTheme.Icon power=new BoxiTheme.Icon("power",WHITE);power.setBounds(0,0,dp(30),dp(30));connectButton.setCompoundDrawables(power,null,null,null);connectButton.setCompoundDrawablePadding(dp(10));
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(BoxiTheme.CYAN));progress.setVisibility(View.GONE);controls.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));
         LinearLayout choices=new LinearLayout(this);choices.setBaselineAligned(false);controls.addView(choices,new LinearLayout.LayoutParams(-1,-2));
         timeCard=choice(choices,"clock","Tiempo activo\n10 segundos",v->chooseTime());appCard=choice(choices,"apps","Aplicación destino\nSeleccionar",v->chooseApp());
         loadApps();
         updateChoices();
-        statusInline=addText(controls,prefs().getString("status","Listo para buscar servidores UDP"),13,WHITE,false);statusInline.setGravity(Gravity.CENTER);statusInline.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        statusInline=addText(controls,prefs().getString("status","Listo para buscar servidores"),13,WHITE,false);statusInline.setGravity(Gravity.CENTER);statusInline.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         catalog=addText(controls,"VPN Gate · disponibilidad variable",11,MUTED,false);catalog.setGravity(Gravity.CENTER);
-        TextView footer=addText(root,"SMART BOX CONNECT · Tecnología que conecta",12,WHITE,true);footer.setGravity(Gravity.CENTER);TextView lab=addText(root,"0.6.3 LAB · OpenVPN UDP",10,MUTED,false);lab.setGravity(Gravity.CENTER);
+        TextView footer=addText(root,"SMART BOX CONNECT · Tecnología que conecta",12,WHITE,true);footer.setGravity(Gravity.CENTER);TextView lab=addText(root,Core.VERSION+" · OpenVPN UDP/TCP",10,MUTED,false);lab.setGravity(Gravity.CENTER);
         configureRemote(gear);
         refreshAppearance();IntentFilter f=new IntentFilter(SessionService.ACTION);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f);
     }
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
         picker.getListView().setSelection(0);
     }
     private void settings() {
-        String[] options = {"Ver / copiar diagnóstico", "Actualizar lista UDP", "Cómo funciona y privacidad"};
+        String[] options = {"Ver / copiar diagnóstico", "Actualizar y medir servidores", "Cómo funciona y privacidad"};
         new AlertDialog.Builder(this).setTitle("BoxiLink · Ajustes").setItems(options, (dialog, index) -> {
             if (index == 0) diagnostic();
             else if (index == 1) refreshList();
@@ -151,13 +151,22 @@ public class MainActivity extends Activity {
         }
         String country = Core.CODES[countries.getSelectedItemPosition()];
         setBusy(true);
-        show("Actualizando lista UDP de VPN Gate…");
+        show("Actualizando y midiendo servidores de VPN Gate…");
         worker.execute(() -> {
             try {
-                int count = new VpnGateFeed(getCacheDir()).servers(country, true).size();
+                List<GateServer> found = new VpnGateFeed(getCacheDir()).servers(country, true);
+                List<GateServer> ranked = ServerProbe.rank(found,
+                        prefs().getString("lastUdpServer", ""), ServerProbe.NETWORK);
+                int answered = 0;
+                for (GateServer server : ranked) if (server.rtt >= 0) answered++;
+                int count = found.size(), live = answered;
+                String best = live == 0 ? "" : Core.countryName(ranked.get(0).country) + " · "
+                        + ranked.get(0).transport() + " · " + ranked.get(0).rtt + " ms";
                 ui(() -> {
-                    catalog.setText(count + " perfiles UDP encontrados · VPN Gate");
-                    show(count == 0 ? "Sin servidores UDP para esta selección" : "Lista UDP consultada");
+                    catalog.setText(count + " servidores · " + live + " responden · VPN Gate");
+                    show(count == 0 ? "Sin servidores para esta selección"
+                            : live == 0 ? "Ningún servidor respondió desde este equipo"
+                            : "Mejor servidor ahora: " + best);
                     setBusy(false);
                 });
             } catch (IOException | RuntimeException e) {
@@ -173,7 +182,7 @@ public class MainActivity extends Activity {
     private void refreshAppearance(){
         if(hero==null)return;BoxiTheme.State state=BoxiTheme.state(displayPhase,busy);hero.setState(state);
         boolean connected=state==BoxiTheme.State.CONNECTED,searching=state==BoxiTheme.State.CONNECTING;if(progress!=null)progress.setVisibility(searching?View.VISIBLE:View.GONE);
-        status.setText(connected?"● Conectado · OpenVPN UDP":searching?("STOPPING".equals(displayPhase)?"● Desconectando…":"● Conectando…"):"● Desconectado");status.setTextColor(connected?BoxiTheme.CYAN:searching?BoxiTheme.AMBER:BoxiTheme.RED);
+        status.setText(connected?"● Conectado · OpenVPN":searching?("STOPPING".equals(displayPhase)?"● Desconectando…":"● Conectando…"):"● Desconectado");status.setTextColor(connected?BoxiTheme.CYAN:searching?BoxiTheme.AMBER:BoxiTheme.RED);
         boolean session=SessionService.active||!displayPhase.equals("IDLE");connectButton.setEnabled(!busy);connectButton.setText(session?"DESCONECTAR":busy?"BUSCANDO…":"CONECTAR");
         if(timeCard!=null)timeCard.setEnabled(!busy&&!session);if(appCard!=null)appCard.setEnabled(!busy&&!session);if(countries!=null)countries.setEnabled(!busy&&!session);
     }
@@ -193,7 +202,7 @@ public class MainActivity extends Activity {
     private void setBusy(boolean value){busy=value;if(progress!=null)progress.setVisibility(value?View.VISIBLE:View.GONE);refreshAppearance();}
     private void diagnostic(){
         String report=Diagnostic.report(this);
-        new AlertDialog.Builder(this).setTitle("Diagnóstico local · 0.6.3").setMessage(report).setNegativeButton("Cerrar",null).setPositiveButton("Copiar",(d,w)->{
+        new AlertDialog.Builder(this).setTitle("Diagnóstico local · "+Core.VERSION).setMessage(report).setNegativeButton("Cerrar",null).setPositiveButton("Copiar",(d,w)->{
             getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Diagnóstico SBC",report));Toast.makeText(this,"Diagnóstico copiado; puedes pegarlo en el chat",Toast.LENGTH_LONG).show();
         }).show();
     }
@@ -313,7 +322,7 @@ public class MainActivity extends Activity {
             else startService(intent);
             displayPhase = "CONNECTING";
             setBusy(false);
-            show("Buscando servidores OpenVPN UDP…");
+            show("Buscando los servidores más rápidos…");
         } catch (RuntimeException e) {
             Diagnostic.failure(this, e);
             setBusy(false);
@@ -329,8 +338,8 @@ public class MainActivity extends Activity {
     }
     private void stopSession(){startService(new Intent(this,SessionService.class).setAction(SessionService.STOP));setBusy(false);}
     private void about() {
-        new AlertDialog.Builder(this).setTitle("BoxiLink VPN 0.6.3 LAB")
-                .setMessage("VPN Gate publica servidores administrados por voluntarios. Su disponibilidad cambia y el proveedor registra conexiones. Solo la aplicación seleccionada se incluye en el túnel OpenVPN UDP. El tiempo comienza después de abrir la app elegida. En Permanente la VPN sigue activa hasta desconectarla desde BoxiLink o la notificación.")
+        new AlertDialog.Builder(this).setTitle("BoxiLink VPN " + Core.VERSION)
+                .setMessage("VPN Gate publica servidores administrados por voluntarios. Su disponibilidad cambia y el proveedor registra conexiones. En Automático, BoxiLink mide desde tu equipo los servidores de todos los países y se conecta al que responde más rápido (UDP o TCP). Si un servidor falla o se cae, cambia solo al siguiente; si se corta internet, espera y vuelve a conectar. Solo la aplicación seleccionada pasa por el túnel. El tiempo comienza después de abrir la app elegida. En Permanente la VPN sigue activa hasta desconectarla desde BoxiLink o la notificación.")
                 .setPositiveButton("Cerrar", null).show();
     }
 

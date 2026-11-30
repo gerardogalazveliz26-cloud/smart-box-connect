@@ -20,9 +20,9 @@ import javax.net.ssl.HttpsURLConnection;
 final class VpnGateFeed {
     private static final String ORIGIN = "https://www.vpngate.net";
     private static final long FRESH_MS = 10 * 60_000L;
-    private static final long MAX_CACHE_AGE_MS = 60 * 60_000L;
+    // A stale list is still far better than no list: VPN Gate's site is often slow or blocked.
+    private static final long MAX_CACHE_AGE_MS = 24 * 60 * 60_000L;
     private static final int MAX_LIST = 4 * 1024 * 1024;
-    static final int MAX_PROFILE = 128 * 1024;
     private static final Pattern DOWNLOAD_PAGE =
             Pattern.compile("(?i)href\\s*=\\s*['\"](?:/en/|\\./)?do_openvpn\\.aspx\\?([^'\"]+)['\"]");
 
@@ -35,26 +35,8 @@ final class VpnGateFeed {
         }
     }
 
-    static final class Server {
-        final String country, ip, config, download;
-        final int port;
-
-        Server(String country, String ip, int port, String config, String download) {
-            this.country = country;
-            this.ip = ip;
-            this.port = port;
-            this.config = config;
-            this.download = download;
-        }
-
-        String id() {
-            return country + "/" + ip + ":" + port;
-        }
-
-        String configuration() throws IOException {
-            if (config != null) return config;
-            return UdpProfile.normalize(get(download, MAX_PROFILE), ip, port);
-        }
+    interface Decoder {
+        byte[] decode(String base64);
     }
 
     private final File directory;
@@ -63,17 +45,22 @@ final class VpnGateFeed {
         this.directory = directory;
     }
 
-    List<Server> servers(String country, boolean force) throws IOException {
+    static String download(String path) throws IOException {
+        return get(path, GateProfile.MAX_PROFILE);
+    }
+
+    List<GateServer> servers(String country, boolean force) throws IOException {
         if (!"AUTO".equals(country) && !Core.isCountry(country)) {
             throw new IOException("País inválido");
         }
         final String csv = cached("vpngate.csv", "/api/iphone/", force);
         Map<String, String> countries = new LinkedHashMap<>();
-        Map<String, Server> servers = csvServers(csv, countries);
+        Map<String, GateServer> servers = csvServers(csv, countries, VpnGateFeed::base64);
         servers.values().removeIf(server -> !matches(country, server.country));
-        // The CSV may contain only a TCP profile. Use the published UDP port and its
-        // separate official profile rather than changing the TCP profile's transport.
-        if (!countries.isEmpty() && servers.size() < 3) {
+        long udp = servers.values().stream().filter(server -> !server.tcp).count();
+        // UDP is faster for video. When the CSV carries few UDP profiles, add the separate
+        // official UDP profiles that servers publish on the web list.
+        if (!countries.isEmpty() && udp < 6) {
             try {
                 addUdpDownloads(cached("vpngate.html", "/en/", force), countries, country, servers);
             } catch (IOException e) {
@@ -83,13 +70,17 @@ final class VpnGateFeed {
         return new ArrayList<>(servers.values());
     }
 
+    private static byte[] base64(String encoded) {
+        return Base64.decode(encoded, Base64.DEFAULT);
+    }
+
     private static boolean matches(String selected, String country) {
         return "AUTO".equals(selected) || selected.equals(country);
     }
 
-    static Map<String, Server> csvServers(String csv, Map<String, String> countries)
-            throws IOException {
-        Map<String, Server> servers = new LinkedHashMap<>();
+    static Map<String, GateServer> csvServers(String csv, Map<String, String> countries,
+                                              Decoder decoder) throws IOException {
+        Map<String, GateServer> servers = new LinkedHashMap<>();
         try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.StringReader(csv))) {
             if (!"*vpn_servers".equals(reader.readLine())) throw new IOException("CSV inválido");
             String header = reader.readLine();
@@ -99,25 +90,25 @@ final class VpnGateFeed {
             }
             String line;
             while ((line = reader.readLine()) != null && !"*".equals(line)) {
-                // Operator and message are irrelevant. The endpoint and country precede
-                // them, and the Base64 config is always the final field.
+                // HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,... The Base64 config
+                // is always the final field; operator and message in between may hold commas.
                 String[] fields = line.split(",", 8);
                 if (fields.length != 8) continue;
                 String ip = fields[1];
                 String country = fields[6];
-                if (!Core.isCountry(country) || !UdpProfile.publicAddress(ip)) continue;
+                if (!Core.validCode(country) || !GateProfile.publicAddress(ip)) continue;
                 String previous = countries.putIfAbsent(ip, country);
                 if (previous != null && !previous.equals(country)) continue;
                 String encoded = line.substring(line.lastIndexOf(',') + 1).trim();
-                if (encoded.length() > MAX_PROFILE * 2) continue;
+                if (encoded.length() > GateProfile.MAX_PROFILE * 2) continue;
                 try {
-                    String raw = new String(Base64.decode(encoded, Base64.DEFAULT), StandardCharsets.UTF_8);
-                    String config = UdpProfile.normalize(raw, ip, 0);
-                    int port = UdpProfile.port(config);
-                    Server server = new Server(country, ip, port, config, null);
+                    String raw = new String(decoder.decode(encoded), StandardCharsets.UTF_8);
+                    String config = GateProfile.normalize(raw, ip, 0);
+                    GateServer server = new GateServer(country, ip, GateProfile.port(config),
+                            GateProfile.tcp(config), number(fields[2]), config, null);
                     servers.putIfAbsent(server.id(), server);
                 } catch (IllegalArgumentException | IOException ignored) {
-                    // A TCP-only or malformed CSV profile can still have a published UDP download.
+                    // A malformed CSV profile can still have a published UDP download.
                 }
             }
             if (line == null) throw new IOException("CSV de VPN Gate incompleto");
@@ -125,8 +116,16 @@ final class VpnGateFeed {
         return servers;
     }
 
+    private static long number(String value) {
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     static void addUdpDownloads(String html, Map<String, String> countries, String selected,
-                                Map<String, Server> servers) {
+                                Map<String, GateServer> servers) {
         Matcher links = DOWNLOAD_PAGE.matcher(html);
         while (links.find()) {
             Map<String, String> query = new LinkedHashMap<>();
@@ -145,7 +144,7 @@ final class VpnGateFeed {
             if (port < 1 || port > 65535) continue;
             String path = "/common/openvpn_download.aspx?/vpngate_" + ip + "_udp_" + port
                     + ".ovpn&hid=" + hid + "&host=" + ip + "&port=" + port + "&sid=" + sid + "&udp=1";
-            Server server = new Server(country, ip, port, null, path);
+            GateServer server = new GateServer(country, ip, port, false, 0, null, path);
             servers.putIfAbsent(server.id(), server);
         }
     }
@@ -162,8 +161,8 @@ final class VpnGateFeed {
         }
         String data;
         try {
-            data = get(path, MAX_LIST);
-            if (filename.endsWith(".csv")) csvServers(data, new LinkedHashMap<>());
+            data = getWithRetry(path);
+            if (filename.endsWith(".csv")) csvServers(data, new LinkedHashMap<>(), VpnGateFeed::base64);
             if (filename.endsWith(".html") && !DOWNLOAD_PAGE.matcher(data).find()) {
                 throw new IOException("Lista web de VPN Gate inválida");
             }
@@ -191,11 +190,22 @@ final class VpnGateFeed {
         return data;
     }
 
+    private static String getWithRetry(String path) throws IOException {
+        try {
+            return get(path, MAX_LIST);
+        } catch (HttpError error) {
+            if (error.status < 500) throw error;
+        } catch (IOException transientError) {
+            // One more try covers a dropped connection or a slow first DNS lookup.
+        }
+        return get(path, MAX_LIST);
+    }
+
     private static String get(String path, int maxBytes) throws IOException {
         HttpsURLConnection connection = (HttpsURLConnection) new URL(ORIGIN + path).openConnection();
         connection.setInstanceFollowRedirects(false);
-        connection.setConnectTimeout(5500);
-        connection.setReadTimeout(5500);
+        connection.setConnectTimeout(8000);
+        connection.setReadTimeout(12000);
         try {
             int status = connection.getResponseCode();
             if (status != 200) throw new HttpError(status);

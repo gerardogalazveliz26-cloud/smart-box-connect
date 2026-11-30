@@ -7,6 +7,9 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -25,20 +28,31 @@ public class SessionService extends Service {
     static volatile boolean active;
     private static final String CHANNEL = "boxilink_openvpn";
     private static final int ID = 101;
-    private static final int MAX_ATTEMPTS = 3;
+    /** Servers tried from one measured list before the list is downloaded and measured again. */
+    private static final int ATTEMPTS_PER_ROUND = 10;
+    /** Before the first connection, give up after this many rounds (up to 30 servers). */
+    private static final int FIRST_CONNECT_ROUNDS = 3;
     private static final long CONNECT_TIMEOUT_MS = 18_000L;
+    /** After a drop, let the engine recover on the same server this long before switching. */
+    private static final long RECOVER_MS = 15_000L;
+    private static final long[] ROUND_BACKOFF_MS = {0, 3_000L, 8_000L, 15_000L, 30_000L};
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private OpenVpnSession openVpn;
-    private List<VpnGateFeed.Server> servers = new ArrayList<>();
+    private List<GateServer> servers = new ArrayList<>();
+    private GateServer current;
     private String phase = "IDLE", target = "", country = "AUTO";
-    private int attempt;
+    private int index, round;
     private long duration, deadline;
-    private boolean closing;
+    private boolean closing, launched, established, loading, waitingNetwork;
     private String lastFailure = "";
-    private final Runnable connectTimeout = () -> retry("El servidor UDP no respondió a tiempo");
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private final Runnable connectTimeout = () -> retry("El servidor no respondió a tiempo");
+    private final Runnable recoverTimeout = () -> switchServer("El servidor dejó de responder");
+    private final Runnable loadRound = this::loadServers;
+    private final Runnable tick = this::tick;
     private final Runnable launchTimeout = () -> {
-        if ("READY".equals(phase)) end("No se abrió la aplicación · VPN desconectada");
+        if ("READY".equals(phase) && !launched) end("No se abrió la aplicación · VPN desconectada");
     };
 
     @Override public void onCreate() {
@@ -46,18 +60,21 @@ public class SessionService extends Service {
         active = true;
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager.class).createNotificationChannel(
-                    new NotificationChannel(CHANNEL, "BoxiLink OpenVPN UDP", NotificationManager.IMPORTANCE_LOW));
+                    new NotificationChannel(CHANNEL, "BoxiLink VPN", NotificationManager.IMPORTANCE_LOW));
         }
+        watchNetwork();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if ("IDLE".equals(phase) && !closing) startForeground(ID, notification("Preparando BoxiLink…"));
         if (STOP.equals(action)) end("Desconectado");
-        else if (LAUNCHED.equals(action) && "READY".equals(phase)) {
+        else if (LAUNCHED.equals(action) && !launched && established) {
+            launched = true;
             main.removeCallbacks(launchTimeout);
-            if (duration == Core.PERMANENT) update("RUNNING", "OpenVPN UDP · permanente");
-            else {
+            if (duration == Core.PERMANENT) {
+                if (!"CONNECTING".equals(phase)) update("RUNNING", connectedText() + " · permanente");
+            } else {
                 deadline = SystemClock.elapsedRealtime() + duration * 1000;
                 tick();
             }
@@ -70,78 +87,132 @@ public class SessionService extends Service {
                 end("No se pudo preparar la sesión");
             } else {
                 Diagnostic.newAttempts(this);
-                update("CONNECTING", "Buscando servidores OpenVPN UDP en VPN Gate…");
-                worker.execute(this::loadServers);
+                update("CONNECTING", "Buscando los servidores más rápidos…");
+                loadServers();
             }
         } else if (action == null) end("Sesión anterior finalizada");
         return START_NOT_STICKY;
     }
 
+    /** Downloads (or reuses) the list and measures it from this device, then starts trying. */
     private void loadServers() {
-        try {
-            Diagnostic.stage(this, "FETCH_VPNGATE");
-            List<VpnGateFeed.Server> found = new VpnGateFeed(getCacheDir()).servers(country, false);
-            prefs().edit().putInt("publicCount", found.size()).apply();
-            if (found.isEmpty()) {
-                Diagnostic.stage(this, "NO_UDP_CANDIDATES");
-                main.post(() -> end("Sin servidores UDP disponibles · "
-                        + Core.COUNTRIES[Core.countryIndex(country)]));
-                return;
-            }
-            String last = prefs().getString("lastUdpServer", "");
-            found.sort((a, b) -> Boolean.compare(b.id().equals(last), a.id().equals(last)));
-            main.post(() -> {
-                if (closing) return;
-                servers = found;
-                tryNext();
-            });
-        } catch (IOException | RuntimeException e) {
-            Diagnostic.stage(this, "CATALOG_FAILED");
-            Diagnostic.failure(this, e);
-            String detail = e instanceof VpnGateFeed.HttpError
-                    ? " · HTTP " + ((VpnGateFeed.HttpError) e).status : "";
-            main.post(() -> end("No se pudo consultar VPN Gate" + detail));
+        if (closing || loading) return;
+        if (!hasNetwork()) {
+            waitForNetwork();
+            return;
         }
+        loading = true;
+        // Every second round downloads a fresh list: servers come and go during the day.
+        boolean force = round % 2 == 1;
+        String lastGood = prefs().getString("lastUdpServer", "");
+        worker.execute(() -> {
+            try {
+                Diagnostic.stage(this, "FETCH_VPNGATE");
+                List<GateServer> found = new VpnGateFeed(getCacheDir()).servers(country, force);
+                main.post(() -> {
+                    if (!closing && "CONNECTING".equals(phase)) {
+                        update("CONNECTING", "Midiendo " + Math.min(found.size(), ServerProbe.MAX_PROBED)
+                                + " servidores desde este equipo…");
+                    }
+                });
+                Diagnostic.stage(this, "PROBE_SERVERS");
+                List<GateServer> ranked = ServerProbe.rank(found, lastGood, ServerProbe.NETWORK);
+                int answered = 0;
+                for (GateServer server : ranked) if (server.rtt >= 0) answered++;
+                SharedPreferences.Editor edit = prefs().edit().putInt("publicCount", found.size())
+                        .putInt("answeredCount", answered);
+                if (answered > 0) {
+                    GateServer best = ranked.get(0);
+                    edit.putString("bestServer", Core.countryName(best.country) + " · "
+                            + best.transport() + " · " + best.rtt + " ms");
+                }
+                edit.apply();
+                main.post(() -> {
+                    loading = false;
+                    if (closing) return;
+                    if (ranked.isEmpty()) {
+                        Diagnostic.stage(this, "NO_CANDIDATES");
+                        roundFailed("Sin servidores disponibles · " + Core.countryName(country));
+                        return;
+                    }
+                    servers = ranked;
+                    index = 0;
+                    tryNext();
+                });
+            } catch (IOException | RuntimeException e) {
+                Diagnostic.stage(this, "CATALOG_FAILED");
+                Diagnostic.failure(this, e);
+                String detail = e instanceof VpnGateFeed.HttpError
+                        ? " · HTTP " + ((VpnGateFeed.HttpError) e).status : "";
+                main.post(() -> {
+                    loading = false;
+                    roundFailed("No se pudo consultar VPN Gate" + detail);
+                });
+            }
+        });
     }
 
     private void tryNext() {
-        if (closing) return;
-        int limit = Math.min(MAX_ATTEMPTS, servers.size());
-        if (attempt >= limit) {
-            end("VPN UDP sin conexión · " + lastFailure);
+        if (closing || loading) return;
+        int limit = Math.min(ATTEMPTS_PER_ROUND, servers.size());
+        if (index >= limit) {
+            roundFailed(lastFailure.isEmpty() ? "Ningún servidor respondió" : lastFailure);
             return;
         }
-        VpnGateFeed.Server server = servers.get(attempt++);
-        String label = Core.COUNTRIES[Core.countryIndex(server.country)];
-        update("CONNECTING", "OpenVPN UDP · " + label + " · intento " + attempt + "/" + limit);
+        if (!hasNetwork()) {
+            waitForNetwork();
+            return;
+        }
+        GateServer server = servers.get(index++);
+        current = server;
+        update("CONNECTING", (established ? "Reconectando · " : "Conectando · ") + describe(server)
+                + " · intento " + index + "/" + limit);
         worker.execute(() -> {
             try {
                 VpnProfile profile = OpenVpnProfile.parse(this, server);
                 main.post(() -> startTunnel(server, profile));
             } catch (Exception | LinkageError e) {
                 Diagnostic.failure(this, e);
-                main.post(() -> retry("No se pudo preparar el perfil UDP"));
+                main.post(() -> retry("No se pudo preparar el perfil"));
             }
         });
     }
 
-    private void startTunnel(VpnGateFeed.Server server, VpnProfile profile) {
+    /** All servers of the current list failed: measure again (after a pause) or give up. */
+    private void roundFailed(String message) {
+        if (closing) return;
+        lastFailure = message;
+        if (!hasNetwork()) {
+            waitForNetwork();
+            return;
+        }
+        round++;
+        if (!established && round >= FIRST_CONNECT_ROUNDS) {
+            end("Sin conexión VPN · " + message);
+            return;
+        }
+        long wait = ROUND_BACKOFF_MS[Math.min(round, ROUND_BACKOFF_MS.length - 1)];
+        update("CONNECTING", message + " · nueva búsqueda en " + Math.max(1, wait / 1000) + " s");
+        servers = new ArrayList<>();
+        main.removeCallbacks(loadRound);
+        main.postDelayed(loadRound, wait);
+    }
+
+    private void startTunnel(GateServer server, VpnProfile profile) {
         if (closing) return;
         try {
             openVpn = new OpenVpnSession(this, main, profile, new OpenVpnSession.Events() {
                 @Override public void ready() {
-                    if (closing || !"CONNECTING".equals(phase)) return;
-                    main.removeCallbacks(connectTimeout);
-                    prefs().edit().putString("lastUdpServer", server.id()).apply();
-                    Diagnostic.stage(SessionService.this, "OPENVPN_CONNECTED");
-                    Diagnostic.attempt(SessionService.this, attempt, "CONNECTED", true, 0, 0, null);
-                    update("READY", "OpenVPN UDP conectado · abriendo aplicación");
-                    main.postDelayed(launchTimeout, 120_000L);
+                    connected(server);
+                }
+
+                @Override public void lost(boolean noNetwork) {
+                    dropped(noNetwork);
                 }
 
                 @Override public void failed(String message) {
                     if ("CONNECTING".equals(phase)) retry(message);
-                    else end(message);
+                    else switchServer(message);
                 }
             });
             Diagnostic.stage(this, "OPENVPN_START");
@@ -151,6 +222,60 @@ public class SessionService extends Service {
             Diagnostic.failure(this, e);
             retry("No se pudo iniciar el motor OpenVPN");
         }
+    }
+
+    private void connected(GateServer server) {
+        if (closing) return;
+        main.removeCallbacks(connectTimeout);
+        main.removeCallbacks(recoverTimeout);
+        boolean again = established;
+        established = true;
+        round = 0;
+        lastFailure = "";
+        prefs().edit().putString("lastUdpServer", server.id()).apply();
+        if ("CONNECTING".equals(phase)) {
+            Diagnostic.stage(this, again ? "OPENVPN_RECONNECTED" : "OPENVPN_CONNECTED");
+            Diagnostic.attempt(this, index, server.tcp ? "CONNECTED_TCP" : "CONNECTED_UDP", true, 0, 0, null);
+        }
+        if (!launched) {
+            if (!"READY".equals(phase)) {
+                update("READY", connectedText() + " · abriendo aplicación");
+                main.removeCallbacks(launchTimeout);
+                main.postDelayed(launchTimeout, 120_000L);
+            }
+        } else if (duration == Core.PERMANENT) {
+            update("RUNNING", connectedText() + " · permanente");
+        } else {
+            tick();
+        }
+    }
+
+    /** The tunnel dropped after working. The engine retries by itself; switch if it can't. */
+    private void dropped(boolean noNetwork) {
+        if (closing || !established || "CONNECTING".equals(phase)) return;
+        main.removeCallbacks(recoverTimeout);
+        if (noNetwork) {
+            // Nothing to gain from switching servers without internet. The engine resumes when
+            // the network returns and then reports progress, which arms the timer below.
+            update(phase, "Sin internet · la VPN se reanudará sola");
+            return;
+        }
+        update(phase, "Conexión inestable · recuperando…");
+        main.postDelayed(recoverTimeout, RECOVER_MS);
+    }
+
+    private void switchServer(String message) {
+        if (closing) return;
+        main.removeCallbacks(recoverTimeout);
+        main.removeCallbacks(connectTimeout);
+        lastFailure = message;
+        Diagnostic.attempt(this, index, "DROPPED", true, 0, 0, null);
+        if (!closeTunnel()) {
+            end("Revisa el estado de la VPN en Android");
+            return;
+        }
+        update("CONNECTING", message + " · cambiando de servidor");
+        main.postDelayed(this::tryNext, 750);
     }
 
     private void retry(String message) {
@@ -164,24 +289,80 @@ public class SessionService extends Service {
             default: break;
         }
         lastFailure = message;
-        Diagnostic.attempt(this, attempt, code, false, 0, 0, null);
+        Diagnostic.attempt(this, index, code, false, 0, 0, null);
         if (!closeTunnel()) {
             end("Revisa el estado de la VPN en Android");
             return;
         }
-        update("CONNECTING", message);
+        update("CONNECTING", message + " · probando el siguiente");
         main.postDelayed(this::tryNext, 750);
     }
 
     private void tick() {
+        main.removeCallbacks(tick);
         long remaining = deadline - SystemClock.elapsedRealtime();
         if (remaining <= 0) {
-            end("Tiempo cumplido · OpenVPN desconectado");
+            end("Tiempo cumplido · VPN desconectada");
             return;
         }
-        update("RUNNING", "OpenVPN UDP · quedan " + (remaining + 999) / 1000 + " s");
-        main.postDelayed(this::tick, Math.min(1000L, remaining));
+        if ("READY".equals(phase) || "RUNNING".equals(phase)) {
+            update("RUNNING", connectedText() + " · quedan " + (remaining + 999) / 1000 + " s");
+        }
+        main.postDelayed(tick, Math.min(1000L, remaining));
     }
+
+    private String connectedText() {
+        return current == null ? "Conectado" : "Conectado · " + Core.countryName(current.country)
+                + " · " + current.transport();
+    }
+
+    private static String describe(GateServer server) {
+        return Core.countryName(server.country) + " · " + server.transport()
+                + (server.rtt >= 0 ? " · " + server.rtt + " ms" : "");
+    }
+
+    // --- Network -------------------------------------------------------------------------
+
+    private boolean hasNetwork() {
+        try {
+            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+            Network network = cm.getActiveNetwork();
+            NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (RuntimeException e) {
+            return true; // If Android can't tell, try anyway.
+        }
+    }
+
+    private void waitForNetwork() {
+        waitingNetwork = true;
+        Diagnostic.stage(this, "WAITING_NETWORK");
+        update("CONNECTING", "Sin internet · se conectará apenas vuelva la red");
+    }
+
+    private void watchNetwork() {
+        try {
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network network) {
+                    // Give the new network a moment to finish DHCP/DNS before using it.
+                    main.postDelayed(SessionService.this::networkBack, 1500);
+                }
+            };
+            getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networkCallback);
+        } catch (RuntimeException e) {
+            networkCallback = null;
+        }
+    }
+
+    private void networkBack() {
+        if (closing || !waitingNetwork || loading || openVpn != null) return;
+        if (!hasNetwork()) return;
+        waitingNetwork = false;
+        if (servers.isEmpty() || index >= Math.min(ATTEMPTS_PER_ROUND, servers.size())) loadServers();
+        else tryNext();
+    }
+
+    // --- Plumbing ------------------------------------------------------------------------
 
     private SharedPreferences prefs() {
         return getSharedPreferences(Core.PREFS, MODE_PRIVATE);
@@ -195,7 +376,7 @@ public class SessionService extends Service {
                 new Intent(this, SessionService.class).setAction(STOP), flags);
         Notification.Builder notification = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return notification.setSmallIcon(R.drawable.ic_shield).setContentTitle("BoxiLink VPN LAB")
+        return notification.setSmallIcon(R.drawable.ic_shield).setContentTitle("BoxiLink VPN")
                 .setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(null, "Desconectar", stop).build()).build();
     }
@@ -226,6 +407,14 @@ public class SessionService extends Service {
         if (closing) return;
         closing = true;
         main.removeCallbacksAndMessages(null);
+        if (networkCallback != null) {
+            try {
+                getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networkCallback);
+            } catch (RuntimeException ignored) {
+                // Already unregistered.
+            }
+            networkCallback = null;
+        }
         if (!closeTunnel()) message = "Revisa el estado de la VPN en Android";
         active = false;
         update("IDLE", message);
