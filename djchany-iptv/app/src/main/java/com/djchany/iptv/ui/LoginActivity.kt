@@ -57,6 +57,7 @@ class LoginActivity : AppCompatActivity() {
             return
         }
         setContentView(R.layout.activity_login)
+        if (Device.isMobile) findViewById<TextView>(R.id.tvSaved).text = "Listas guardadas (mantén presionado para borrar)"
         etName = findViewById(R.id.etName)
         etServer = findViewById(R.id.etServer)
         etUser = findViewById(R.id.etUser)

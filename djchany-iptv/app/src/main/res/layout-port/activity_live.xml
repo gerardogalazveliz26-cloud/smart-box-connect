@@ -23,7 +23,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:gravity="center"
-                android:text="Toca un canal para verlo\nTócalo otra vez para pantalla completa"
+                android:text="@string/live_hint_touch"
                 android:textColor="@color/text_dim"
                 android:textSize="13sp" />
         </com.djchany.iptv.ui.RatioFrameLayout>

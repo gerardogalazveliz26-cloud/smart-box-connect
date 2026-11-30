@@ -15,7 +15,7 @@ Reproductor Xtream Codes para Android TV, TV Box y celulares (Android 5.0 o supe
 - Actualizaciones automáticas desde `updates/djchany-iptv.json`.
 - **Activación remota**: cada equipo muestra un código `DJ-XXXXX-XXXXX`; desde el [panel](../djchany-panel/) cargas, cambias o das de baja sus listas sin tocar el equipo. Las activaciones se leen del repositorio `djchany-activaciones`.
 - Video de presentación al abrir (se puede desactivar en Ajustes).
-- Modo **celular** o **Android TV**, elegido al primer inicio.
+- Modo **celular** (vertical y táctil), **tablet** (horizontal y táctil) o **Android TV** (control remoto), elegido al primer inicio y modificable en Ajustes.
 
 ## Compilar
 
@@ -25,16 +25,11 @@ Para publicar una versión nueva, sube `versionCode` y `versionName` en `app/bui
 
 ### Firma (importante para poder actualizar)
 
-Agrega estos secretos en *Settings → Secrets and variables → Actions*:
+Carga estos secretos en *Settings → Secrets and variables → Actions*: `DJCHANY_KEYSTORE_B64`, `DJCHANY_KEYSTORE_PASSWORD`, `DJCHANY_KEY_ALIAS` y `DJCHANY_KEY_PASSWORD`. Con ellos, cada versión se instala encima de la anterior.
 
-| Secreto | Valor |
-|---|---|
-| `DJCHANY_KEYSTORE_B64` | el archivo `.jks` en base64 |
-| `DJCHANY_KEYSTORE_PASSWORD` | contraseña del keystore |
-| `DJCHANY_KEY_ALIAS` | alias de la clave |
-| `DJCHANY_KEY_PASSWORD` | contraseña de la clave |
-
-Sin ellos, el APK se firma con una clave temporal y no se puede instalar encima de una versión anterior.
+- En `main`, si faltan los secretos, el workflow **no publica** (falla con un aviso), para no sacar una versión que no se pueda actualizar. Cárgalos y vuelve a ejecutar el workflow (*Actions → Run workflow*).
+- En las ramas de trabajo se firma con una clave temporal (solo para probar).
+- Las versiones 1.3.0 o anteriores salieron con claves temporales: esos equipos deben desinstalar e instalar la 1.4.0 una sola vez.
 
 ### Servidor precargado (opcional)
 

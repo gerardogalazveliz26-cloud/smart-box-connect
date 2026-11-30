@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DJ Chany IPTV</string>
+    <string name="live_hint_touch">Toca un canal para verlo\nTócalo otra vez para pantalla completa</string>
+    <string name="live_keys_touch">Toca: ver · Toca otra vez: pantalla completa · Mantén presionado: favorito</string>
 </resources>

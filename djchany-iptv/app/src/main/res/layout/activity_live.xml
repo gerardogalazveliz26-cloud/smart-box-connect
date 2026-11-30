@@ -139,6 +139,7 @@
                 android:layout_weight="1" />
 
             <TextView
+                android:id="@+id/tvKeysHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="OK: ver · OK otra vez: pantalla completa · MENÚ o mantener OK: favorito · Números: ir al canal"

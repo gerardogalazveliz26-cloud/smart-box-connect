@@ -5,12 +5,11 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
-import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import com.djchany.iptv.R
 import com.djchany.iptv.data.Prefs
 
-/** Pregunta, la primera vez, si la app se usará en celular o en Android TV. */
+/** Pregunta, la primera vez, si la app se usará en celular, tablet o Android TV. */
 class ModeActivity : AppCompatActivity() {
 
     companion object {
@@ -18,25 +17,39 @@ class ModeActivity : AppCompatActivity() {
         fun change(ctx: Context) = ctx.startActivity(Intent(ctx, ModeActivity::class.java).putExtra(EXTRA_CHANGE, true))
     }
 
+    private data class Option(val mode: String, val tile: Int, val rec: Int)
+
+    private val options = listOf(
+        Option(Device.PHONE, R.id.optMobile, R.id.tvRecMobile),
+        Option(Device.TABLET, R.id.optTablet, R.id.tvRecTablet),
+        Option(Device.TV, R.id.optTv, R.id.tvRecTv),
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_mode)
-        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        findViewById<LinearLayout>(R.id.options).orientation =
-            if (portrait) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        layoutFor(resources.configuration)
 
-        val tv = Device.looksLikeTv(this)
-        val optTv = findViewById<View>(R.id.optTv)
-        val optMobile = findViewById<View>(R.id.optMobile)
-        findViewById<View>(R.id.tvRecTv).visibility = if (tv) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.tvRecMobile).visibility = if (tv) View.GONE else View.VISIBLE
-        optTv.focusZoom(1.06f)
-        optMobile.focusZoom(1.06f)
-        optTv.setOnClickListener { pick("tv") }
-        optMobile.setOnClickListener { pick("mobile") }
-        val current = Prefs.deviceMode
-        val preferTv = if (current != null) current == "tv" else tv
-        (if (preferTv) optTv else optMobile).requestFocus()
+        val suggested = Device.suggested(this)
+        options.forEach { o ->
+            val tile = findViewById<View>(o.tile)
+            findViewById<View>(o.rec).visibility = if (o.mode == suggested) View.VISIBLE else View.GONE
+            tile.focusZoom(1.06f)
+            tile.setOnClickListener { pick(o.mode) }
+        }
+        val current = Prefs.deviceMode?.takeIf { m -> options.any { it.mode == m } } ?: suggested
+        findViewById<View>(options.first { it.mode == current }.tile).requestFocus()
+    }
+
+    /** En horizontal, las tres tarjetas se achican si la pantalla es angosta (celular acostado). */
+    private fun layoutFor(config: Configuration) {
+        if (config.orientation == Configuration.ORIENTATION_PORTRAIT) return
+        val d = resources.displayMetrics.density
+        val w = minOf(210, (config.screenWidthDp - 40) / 3 - 16)
+        options.forEach { o ->
+            val tile = findViewById<View>(o.tile)
+            tile.layoutParams = tile.layoutParams.apply { width = (w * d).toInt() }
+        }
     }
 
     private fun pick(mode: String) {

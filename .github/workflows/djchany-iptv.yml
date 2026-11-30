@@ -37,8 +37,11 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/djchany.jks"
             echo "DJCHANY_KEYSTORE_PATH=$RUNNER_TEMP/djchany.jks" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF_NAME" = "main" ]; then
+            echo "::error::Faltan los secretos DJCHANY_KEYSTORE_B64, DJCHANY_KEYSTORE_PASSWORD, DJCHANY_KEY_ALIAS y DJCHANY_KEY_PASSWORD. Sin ellos la versión oficial no se podría actualizar encima de la anterior, así que no se publica."
+            exit 1
           else
-            echo "::warning::Falta el secreto DJCHANY_KEYSTORE_B64: el APK se firma con una clave temporal y no se podrá actualizar encima de versiones anteriores."
+            echo "::warning::Falta el secreto DJCHANY_KEYSTORE_B64: esta versión de prueba se firma con una clave temporal."
           fi
 
       - name: Compilar
@@ -49,6 +52,27 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Capturas del diseño (solo ramas de trabajo)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        run: ./gradlew --no-daemon -Ppreviews :app:recordPaparazziDebug
+
+      - name: Publicar capturas del diseño
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          imgs=(app/src/test/snapshots/images/*.png)
+          [ ${#imgs[@]} -gt 0 ] || { echo "Sin capturas"; exit 0; }
+          mkdir -p previews
+          for f in "${imgs[@]}"; do cp "$f" "previews/$(basename "$f" | sed 's/.*DesignPreviewTest_//')"; done
+          tag="djchany-iptv-previews"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "DJ Chany: capturas de diseño" --notes "Capturas automáticas del diseño (no instalar)."
+          gh release upload "$tag" previews/*.png --clobber
+          ls previews
 
       - name: Preparar el APK
         id: apk

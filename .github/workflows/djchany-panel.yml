@@ -38,8 +38,11 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/djchany.jks"
             echo "DJCHANY_KEYSTORE_PATH=$RUNNER_TEMP/djchany.jks" >> "$GITHUB_ENV"
             echo "Firma: clave definitiva de DJ Chany"
+          elif [ "$GITHUB_REF_NAME" = "main" ]; then
+            echo "::error::Faltan los secretos DJCHANY_KEYSTORE_B64, DJCHANY_KEYSTORE_PASSWORD, DJCHANY_KEY_ALIAS y DJCHANY_KEY_PASSWORD. Sin ellos la versión oficial no se podría actualizar encima de la anterior, así que no se publica."
+            exit 1
           else
-            echo "::warning::Falta el secreto DJCHANY_KEYSTORE_B64: el APK se firma con una clave temporal."
+            echo "::warning::Falta el secreto DJCHANY_KEYSTORE_B64: esta versión de prueba se firma con una clave temporal."
           fi
 
       - name: Compilar

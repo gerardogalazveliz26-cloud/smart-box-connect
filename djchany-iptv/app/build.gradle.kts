@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Capturas del diseño (Paparazzi): solo cuando se pide con -Ppreviews, para no afectar la compilación del APK.
+if (project.hasProperty("previews")) {
+    apply(plugin = "app.cash.paparazzi")
+}
+
 val keystorePath: String? = System.getenv("DJCHANY_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 val defaultServer = (project.findProperty("djchany.defaultServer") as String?).orEmpty()
 
@@ -14,8 +19,8 @@ android {
         applicationId = "com.djchany.iptv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.4.0"
         buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
         buildConfigField(
             "String",
@@ -74,4 +79,5 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil:2.7.0")
+    testImplementation("junit:junit:4.13.2")
 }
