@@ -15,6 +15,7 @@ class App : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        Errores.instalar(this)
         // Índice de logos por nombre de canal (≈ 0,7 MB): se lee en segundo plano.
         Thread { Logos.cargarIndice(this); Paises.cargarIndice(this) }.start()
     }

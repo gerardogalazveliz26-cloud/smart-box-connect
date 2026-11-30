@@ -139,4 +139,8 @@
     <string name="act_al_dia">Ya tienes la última versión (%1$s).</string>
     <string name="act_sin_conexion">No se pudo revisar si hay actualizaciones.</string>
     <string name="act_reintentar">Reintentar</string>
+    <string name="error_titulo">SBC TV se cerró la última vez</string>
+    <string name="error_mensaje">Envía este detalle a Smart Box Connect para arreglarlo (una foto o «Compartir»).</string>
+    <string name="error_compartir">Compartir</string>
+    <string name="cerrar_aviso">Cerrar</string>
 </resources>

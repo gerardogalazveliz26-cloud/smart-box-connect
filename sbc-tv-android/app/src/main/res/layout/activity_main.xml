@@ -435,12 +435,12 @@
                         android:layout_marginEnd="8dp">
 
                         <ImageView
+                            android:id="@+id/infoMascota"
                             android:layout_width="40dp"
                             android:layout_height="58dp"
                             android:layout_gravity="start|center_vertical"
                             android:importantForAccessibility="no"
-                            android:scaleType="fitCenter"
-                            android:src="@drawable/mascota" />
+                            android:scaleType="fitCenter" />
 
                         <ImageView
                             android:id="@+id/infoBandera"

@@ -214,8 +214,13 @@ class MainActivity : AppCompatActivity() {
     private val revisarActualizacionAuto = Runnable {
         // No interrumpe mientras se elige el modo o se ve un canal en pantalla completa.
         if (prefs.modo == null || completa) programarRevisionActualizacion(60_000)
-        else if (System.currentTimeMillis() - prefs.ultimaRevisionActualizacion >= REVISAR_ACTUALIZACION_MS) revisarActualizacion(manual = false)
+        else if (trasError || System.currentTimeMillis() - prefs.ultimaRevisionActualizacion >= REVISAR_ACTUALIZACION_MS) {
+            trasError = false
+            revisarActualizacion(manual = false)
+        }
     }
+    /** La app se cerró la última vez: se busca actualización de inmediato (puede traer el arreglo). */
+    private var trasError = false
     private var apkPendiente: File? = null
     private var dialogoActualizacion: AlertDialog? = null
     private var dialogoInicial: AlertDialog? = null
@@ -354,6 +359,11 @@ class MainActivity : AppCompatActivity() {
 
         favoritos = prefs.favoritos
         favUrls = favoritos.map { it.url }.toSet()
+
+        Errores.pendiente(this)?.let { error ->
+            trasError = true
+            handler.postDelayed({ mostrarError(error) }, 1_500)
+        }
 
         estado(getString(R.string.cargando_lista))
         lifecycleScope.launch {
@@ -788,8 +798,9 @@ class MainActivity : AppCompatActivity() {
                     origen.fuentes.map { f -> async { leerCache(f.url) } }.awaitAll()
                 }
                 if (guardadas.all { it != null }) {
-                    val listas = guardadas.filterNotNull().map { Categorias.asignar(depurar(origen, it)) }
-                    mostrarListas(origen, listas, emptyList())
+                    // Clasificar y ordenar miles de canales va fuera del hilo de la pantalla (gama baja: evita «no responde»).
+                    val (listas, todos) = withContext(Dispatchers.Default) { preparar(origen, guardadas.filterNotNull()) }
+                    mostrarListas(origen, listas, todos, emptyList())
                     actualizandoDesdeCache = true
                     cargarLista(silencioso = true)
                     actualizandoDesdeCache = false
@@ -802,22 +813,28 @@ class MainActivity : AppCompatActivity() {
                 Paises.cargarIndice(this@MainActivity) // país de cada canal (Boxi con su bandera)
                 origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
-            val listas = resultados.mapNotNull { it.first }.map { Categorias.asignar(depurar(origen, it)) }
+            val (listas, todos) = withContext(Dispatchers.Default) { preparar(origen, resultados.mapNotNull { it.first }) }
             if (silencioso) {
-                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(Lista.ordenar(Lista.unir(listas).distinctBy { it.url }))
+                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(todos)
                 return@launch
             }
-            mostrarListas(origen, listas, resultados.map { it.second })
+            mostrarListas(origen, listas, todos, resultados.map { it.second })
         }
     }
 
     /** Muestra los canales cargados (desde la red o desde las copias guardadas). */
-    private fun mostrarListas(origen: Origen, listas: List<List<Canal>>, errores: List<Int>) {
+    /** Depura, clasifica y ordena (en segundo plano): las listas por separado y todos los canales juntos. */
+    private fun preparar(origen: Origen, crudas: List<List<Canal>>): Pair<List<List<Canal>>, List<Canal>> {
+        val listas = crudas.map { Categorias.asignar(depurar(origen, it)) }
+        return listas to Lista.ordenar(Lista.unir(listas).distinctBy { it.url })
+    }
+
+    private fun mostrarListas(origen: Origen, listas: List<List<Canal>>, todos: List<Canal>, errores: List<Int>) {
         run {
             migrarFavoritos(origen, listas.flatten())
             // Los favoritos guardados también pasan a su categoría real.
             Categorias.asignar(favoritos).let { if (it != favoritos) { favoritos = it; prefs.favoritos = it } }
-            canales = Lista.ordenar(Lista.unir(listas).distinctBy { it.url })
+            canales = todos
             categorias = categoriasDe(canales)
             catActual = categorias.indexOf(prefs.ultimaCategoria).coerceAtLeast(0)
             pintarChips()
@@ -876,8 +893,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Minúsculas y sin tildes, para que «cancion» encuentre «Canción». */
+    private val MARCAS = Regex("\\p{Mn}+")
+
     private fun normalizar(t: String): String =
-        Normalizer.normalize(t, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+        Normalizer.normalize(t, Normalizer.Form.NFD).replace(MARCAS, "").lowercase().trim()
 
     private fun mostrarCategoria(enfocar: Boolean) {
         val cat = categorias.getOrNull(catActual) ?: TODAS
@@ -1280,6 +1299,7 @@ class MainActivity : AppCompatActivity() {
         // Las imágenes se decodifican al tamaño de la vista (poca memoria en equipos de gama baja).
         findViewById<ImageView>(R.id.vacioMascota).load(R.drawable.mascota) { crossfade(false) }
         findViewById<ImageView>(R.id.bienvenidaMascota).load(R.drawable.mascota) { crossfade(false) }
+        findViewById<ImageView>(R.id.infoMascota).load(R.drawable.mascota) { crossfade(false); size(80, 120) }
         val arte = findViewById<ImageView>(R.id.splashArte)
         if (esVertical()) {
             // Celular vertical: el arte completo (16:9) centrado sobre el fondo de luces.
@@ -1675,6 +1695,36 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- Ciclo de vida ---------------- */
 
+    /** «SBC TV se cerró la última vez»: muestra el detalle y permite enviarlo para arreglarlo. */
+    private fun mostrarError(error: String) {
+        if (isFinishing) return
+        val dp = resources.displayMetrics.density
+        val texto = TextView(this).apply {
+            text = error
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(0xFFCFE3F7.toInt())
+            setTextIsSelectable(true)
+            val p = (16 * dp).toInt(); setPadding(p, p / 2, p, p / 2)
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(texto)
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (220 * dp).toInt())
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.error_titulo)
+            .setMessage(R.string.error_mensaje)
+            .setView(scroll)
+            .setPositiveButton(R.string.error_compartir) { _, _ ->
+                val i = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "SBC TV: error")
+                    .putExtra(Intent.EXTRA_TEXT, error)
+                try { startActivity(Intent.createChooser(i, getString(R.string.error_compartir))) } catch (_: Exception) { }
+            }
+            .setNegativeButton(R.string.cerrar_aviso, null)
+            .show()
+    }
+
     private fun programarRevisionActualizacion(espera: Long) {
         handler.removeCallbacks(revisarActualizacionAuto)
         handler.postDelayed(revisarActualizacionAuto, espera)
@@ -1714,11 +1764,14 @@ class MainActivity : AppCompatActivity() {
         vista.findViewById<TextView>(R.id.actNotas).text = v.notas.ifBlank { getString(R.string.act_notas_defecto) }
         val dp = resources.displayMetrics.density
         cartel.layoutParams.height = ((if (esVertical()) 170 else 210) * dp).toInt()
+        // Cartel liviano: se decodifica chico (en gama baja, aún más) y sin imágenes de respaldo pesadas.
         if (v.cartel.startsWith("https://")) {
             cartel.load(v.cartel) {
-                placeholder(R.drawable.splash_arte); error(R.drawable.splash_arte)
-                if (gamaBaja) size(640, 360)
+                crossfade(false)
+                if (gamaBaja) size(480, 270) else size(960, 540)
             }
+        } else {
+            cartel.visibility = View.GONE
         }
         val d = AlertDialog.Builder(this).setView(vista).create()
         dialogoActualizacion = d
@@ -1786,7 +1839,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        programarRevisionActualizacion(8_000)
+        programarRevisionActualizacion(if (trasError) 2_500 else 8_000)
         if (sonando != null) { player.prepare(); player.play() }
         // Al volver a la app se revisa el panel; luego cada 15 minutos.
         handler.removeCallbacks(revisarPanel)

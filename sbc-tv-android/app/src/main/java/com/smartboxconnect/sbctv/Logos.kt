@@ -9,7 +9,6 @@ import android.view.View
 import android.widget.ImageView
 import coil.dispose
 import coil.load
-import org.json.JSONObject
 import java.net.URLEncoder
 import java.text.Normalizer
 
@@ -32,11 +31,15 @@ object Logos {
     @Synchronized
     fun cargarIndice(ctx: Context) {
         if (indice.isNotEmpty()) return
+        // En flujo (JsonReader): no se arma una copia completa del archivo en memoria (equipos de gama baja).
         indice = runCatching {
-            val o = JSONObject(ctx.assets.open("logos.json").bufferedReader().use { it.readText() })
-            val m = HashMap<String, String>(o.length() * 4 / 3 + 1)
-            o.keys().forEach { k -> m[k] = o.getString(k) }
-            m
+            val m = HashMap<String, String>(24_000)
+            android.util.JsonReader(ctx.assets.open("logos.json").bufferedReader()).use { r ->
+                r.beginObject()
+                while (r.hasNext()) m[r.nextName()] = r.nextString()
+                r.endObject()
+            }
+            m as Map<String, String>
         }.getOrDefault(emptyMap())
     }
 
