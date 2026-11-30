@@ -117,4 +117,26 @@
     <string name="aviso_adultos">La disponibilidad de todos los canales está sujeta a la disponibilidad del servidor, por lo que puede que muchos canales estén sin señal. Sin embargo, hay varios que sí funcionan.\n\nRecuerda que SBC TV es una app gratis y el costo de desarrollo lo asume su creador. ¡Gracias por tu apoyo!</string>
     <string name="entendido">Entendido</string>
     <string name="apoyar_donacion">Apoyar con una donación</string>
+    <string name="pais_categoria">%1$s · %2$s</string>
+    <string name="modo_titulo">¿Dónde vas a usar SBC TV?</string>
+    <string name="modo_subtitulo">Elige y la app se ajusta a tu equipo. Puedes cambiarlo cuando quieras en Listas.</string>
+    <string name="modo_tv">TV / TV Box</string>
+    <string name="modo_tv_detalle">Pantalla horizontal y manejo con el control remoto</string>
+    <string name="modo_celular">Celular / Tablet</string>
+    <string name="modo_celular_detalle">Pantalla táctil: gira para ver en grande y desliza para cambiar de canal</string>
+    <string name="modo_sugerido">Recomendado para este equipo: %1$s</string>
+    <string name="modo_actual">Modo de uso: %1$s</string>
+    <string name="modo_cambiado">Modo %1$s activado</string>
+    <string name="act_titulo">¡Nueva actualización! SBC TV %1$s</string>
+    <string name="act_notas_defecto">Boxi trae mejoras y arreglos desde el universo digital. Se instala encima: tus listas y favoritos se mantienen.</string>
+    <string name="act_ahora">Actualizar ahora</string>
+    <string name="act_luego">Más tarde</string>
+    <string name="act_descargando">Descargando… %1$d%%</string>
+    <string name="act_instalando">Listo. Confirma la instalación.</string>
+    <string name="act_error">No se pudo actualizar: %1$s</string>
+    <string name="act_permiso">Para instalar la actualización, permite «Instalar apps desconocidas» para SBC TV y vuelve.</string>
+    <string name="act_buscar">Buscar actualización (versión %1$s)</string>
+    <string name="act_al_dia">Ya tienes la última versión (%1$s).</string>
+    <string name="act_sin_conexion">No se pudo revisar si hay actualizaciones.</string>
+    <string name="act_reintentar">Reintentar</string>
 </resources>

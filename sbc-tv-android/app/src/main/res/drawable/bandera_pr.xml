@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bandera simplificada (PR): generada por herramientas, se muestra junto a Boxi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="20dp"
+    android:viewportWidth="30"
+    android:viewportHeight="20">
+    <group>
+        <clip-path android:pathData="M2,0h26a2,2 0 0,1 2,2v16a2,2 0 0,1 -2,2h-26a2,2 0 0,1 -2,-2v-16a2,2 0 0,1 2,-2z" />
+        <path android:fillColor="#ED0000" android:pathData="M0,0h30v4.01h-30z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M0,4h30v4.01h-30z" />
+        <path android:fillColor="#ED0000" android:pathData="M0,8h30v4.01h-30z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M0,12h30v4.01h-30z" />
+        <path android:fillColor="#ED0000" android:pathData="M0,16h30v4.01h-30z" />
+        <path android:fillColor="#0050F0" android:pathData="M0.00,0.00L13.00,10.00L0.00,20.00Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M4.50,7.40L5.11,9.16L6.97,9.20L5.49,10.32L6.03,12.10L4.50,11.04L2.97,12.10L3.51,10.32L2.03,9.20L3.89,9.16Z" />
+        <!-- brillo metálico -->
+        <path android:fillColor="#33FFFFFF" android:pathData="M0,0h30v6c-10,2 -20,2 -30,0z" />
+    </group>
+</vector>

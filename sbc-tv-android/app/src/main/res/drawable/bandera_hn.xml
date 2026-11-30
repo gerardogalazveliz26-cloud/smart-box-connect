@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bandera simplificada (HN): generada por herramientas, se muestra junto a Boxi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="20dp"
+    android:viewportWidth="30"
+    android:viewportHeight="20">
+    <group>
+        <clip-path android:pathData="M2,0h26a2,2 0 0,1 2,2v16a2,2 0 0,1 -2,2h-26a2,2 0 0,1 -2,-2v-16a2,2 0 0,1 2,-2z" />
+        <path android:fillColor="#0073CF" android:pathData="M0,0h30v6.67667h-30z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M0,6.66667h30v6.67667h-30z" />
+        <path android:fillColor="#0073CF" android:pathData="M0,13.3333h30v6.67667h-30z" />
+        <path android:fillColor="#0073CF" android:pathData="M15.00,8.80L15.28,9.61L16.14,9.63L15.46,10.15L15.71,10.97L15.00,10.48L14.29,10.97L14.54,10.15L13.86,9.63L14.72,9.61Z" />
+        <path android:fillColor="#0073CF" android:pathData="M10.00,6.80L10.28,7.61L11.14,7.63L10.46,8.15L10.71,8.97L10.00,8.48L9.29,8.97L9.54,8.15L8.86,7.63L9.72,7.61Z" />
+        <path android:fillColor="#0073CF" android:pathData="M20.00,6.80L20.28,7.61L21.14,7.63L20.46,8.15L20.71,8.97L20.00,8.48L19.29,8.97L19.54,8.15L18.86,7.63L19.72,7.61Z" />
+        <path android:fillColor="#0073CF" android:pathData="M10.00,10.80L10.28,11.61L11.14,11.63L10.46,12.15L10.71,12.97L10.00,12.48L9.29,12.97L9.54,12.15L8.86,11.63L9.72,11.61Z" />
+        <path android:fillColor="#0073CF" android:pathData="M20.00,10.80L20.28,11.61L21.14,11.63L20.46,12.15L20.71,12.97L20.00,12.48L19.29,12.97L19.54,12.15L18.86,11.63L19.72,11.61Z" />
+        <!-- brillo metálico -->
+        <path android:fillColor="#33FFFFFF" android:pathData="M0,0h30v6c-10,2 -20,2 -30,0z" />
+    </group>
+</vector>
