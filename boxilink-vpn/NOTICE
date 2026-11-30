@@ -1,0 +1,15 @@
+BoxiLink VPN LAB 0.6.3
+Custom controller source: Copyright 2026 Smartboxconnect contributors. Apache License 2.0.
+
+OpenVPN for Android engine via nizwar/openvpn_library at ccd61bc39b.
+Corresponding source and license:
+https://github.com/nizwar/openvpn_library/tree/ccd61bc39b
+
+Gradle wrapper 8.9: Apache License 2.0.
+Dependency notices and license metadata are retained in their artifacts.
+
+VPN Gate server data is fetched at runtime from https://www.vpngate.net.
+BoxiLink is an independent client and does not operate the public relays.
+
+BoxiLink reference artwork supplied by the user, retained as original image assets.
+The Apache 2.0 license for source code does not grant rights to the supplied brand artwork.
