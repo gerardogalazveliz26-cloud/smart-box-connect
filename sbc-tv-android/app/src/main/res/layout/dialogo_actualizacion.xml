@@ -24,8 +24,8 @@
                 android:layout_height="180dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
-                android:scaleType="centerCrop"
-                android:src="@drawable/splash_arte" />
+                android:background="#0A1730"
+                android:scaleType="centerCrop" />
         </FrameLayout>
 
         <TextView

@@ -1,7 +1,6 @@
 package com.smartboxconnect.sbctv
 
 import android.content.Context
-import org.json.JSONObject
 import java.text.Normalizer
 
 /**
@@ -79,15 +78,24 @@ object Paises {
 
     @Volatile private var indice: Map<String, String> = emptyMap()
 
+    @Volatile private var cargado = false
+
+    /** Se lee en flujo (JsonReader) para no duplicar el archivo en memoria. Si falla, solo no hay banderas. */
     @Synchronized
     fun cargarIndice(ctx: Context) {
-        if (indice.isNotEmpty()) return
-        indice = runCatching {
-            val o = JSONObject(ctx.assets.open("paises.json").bufferedReader().use { it.readText() })
-            val m = HashMap<String, String>(o.length() * 4 / 3 + 1)
-            o.keys().forEach { k -> m[k] = o.getString(k) }
-            m
-        }.getOrDefault(emptyMap())
+        if (cargado) return
+        cargado = true
+        try {
+            val m = HashMap<String, String>(16_000)
+            android.util.JsonReader(ctx.assets.open("paises.json").bufferedReader()).use { r ->
+                r.beginObject()
+                while (r.hasNext()) m[r.nextName()] = r.nextString().intern()
+                r.endObject()
+            }
+            indice = m
+        } catch (_: Throwable) {
+            indice = emptyMap()
+        }
     }
 
     private fun sinTildes(t: String) =
