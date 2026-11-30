@@ -89,6 +89,6 @@ jobs:
             [ "$GITHUB_REF_NAME" = "main" ] || pre="--prerelease"
             gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false \
               --title "BoxiLink VPN $NAME" \
-              --notes "Elige el servidor OpenVPN UDP más rápido desde tu equipo (todos los países), cambia solo de servidor si uno falla y reconecta cuando vuelve internet. Si tienes instalada la 0.6.3, desinstálala antes (otra firma)."
+              --notes "Elige el servidor OpenVPN UDP más rápido desde tu equipo (Canadá, Singapur, Emiratos, Japón, Indonesia, India y Tailandia), cambia solo de servidor si uno falla y reconecta cuando vuelve internet. Si tienes instalada la 0.6.3, desinstálala antes (otra firma)."
           fi
           echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$FILE"

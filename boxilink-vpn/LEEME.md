@@ -1,10 +1,11 @@
-# BoxiLink VPN 0.7.0 LAB
+# BoxiLink VPN 0.7.1 LAB
 
 BoxiLink usa **solo OpenVPN UDP** con servidores públicos de VPN Gate. Los servidores que solo ofrecen TCP se descartan. Solo la aplicación elegida pasa por el túnel.
 
 ## Cómo elige el servidor
 
-- **Automático** usa los servidores de **todos los países** que publica VPN Gate, no solo los de una lista fija.
+- Solo usa servidores de **Canadá, Singapur, Emiratos Árabes Unidos, Japón, Indonesia, India y Tailandia**. Los servidores de otros países se ignoran.
+- **Automático** elige entre esos 7 países.
 - Antes de conectar, BoxiLink **mide desde el propio equipo** hasta 64 servidores UDP en paralelo, en unos 4 segundos. Les envía el saludo de OpenVPN por UDP y anota cuánto tardan en responder.
 - Se conecta primero al que responde **más rápido**. VPN Gate ordena su lista con una puntuación medida desde Japón; por eso la versión 0.6.3 casi siempre terminaba en un servidor japonés.
 - Al elegir un país, solo se usan servidores de ese país.

@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
     private void stopSession(){startService(new Intent(this,SessionService.class).setAction(SessionService.STOP));setBusy(false);}
     private void about() {
         new AlertDialog.Builder(this).setTitle("BoxiLink VPN " + Core.VERSION)
-                .setMessage("VPN Gate publica servidores administrados por voluntarios. Su disponibilidad cambia y el proveedor registra conexiones. En Automático, BoxiLink mide desde tu equipo los servidores de todos los países y se conecta al que responde más rápido. Solo usa OpenVPN UDP. Si un servidor falla o se cae, cambia solo al siguiente; si se corta internet, espera y vuelve a conectar. Solo la aplicación seleccionada pasa por el túnel. El tiempo comienza después de abrir la app elegida. En Permanente la VPN sigue activa hasta desconectarla desde BoxiLink o la notificación.")
+                .setMessage("VPN Gate publica servidores administrados por voluntarios. Su disponibilidad cambia y el proveedor registra conexiones. En Automático, BoxiLink mide desde tu equipo los servidores de Canadá, Singapur, Emiratos Árabes Unidos, Japón, Indonesia, India y Tailandia, y se conecta al que responde más rápido. Solo usa OpenVPN UDP. Si un servidor falla o se cae, cambia solo al siguiente; si se corta internet, espera y vuelve a conectar. Solo la aplicación seleccionada pasa por el túnel. El tiempo comienza después de abrir la app elegida. En Permanente la VPN sigue activa hasta desconectarla desde BoxiLink o la notificación.")
                 .setPositiveButton("Cerrar", null).show();
     }
 

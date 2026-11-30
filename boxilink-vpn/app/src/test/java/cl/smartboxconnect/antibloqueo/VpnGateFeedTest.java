@@ -22,19 +22,23 @@ public class VpnGateFeedTest {
                 + ",5,1000,10,100,2weeks,Operator, with comma,Message," + encoded + "\n";
     }
 
-    @Test public void readsUdpFromEveryCountryAndSkipsTcp() throws Exception {
+    @Test public void readsUdpFromAllowedCountriesOnly() throws Exception {
         String csv = "*vpn_servers\n"
                 + "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,"
                 + "TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n"
                 + row("a", "1.2.3.4", 900, "JP", profile("1.2.3.4", "udp", 1194))
                 + row("b", "5.6.7.8", 500, "US", profile("5.6.7.8", "tcp", 443))
                 + row("c", "9.9.9.9", 400, "TH", profile("9.9.9.9", "udp", 1195))
-                + row("d", "10.0.0.1", 300, "KR", profile("10.0.0.1", "udp", 1194))
+                + row("d", "10.0.0.1", 300, "IN", profile("10.0.0.1", "udp", 1194))
+                + row("e", "11.0.0.1", 300, "KR", profile("11.0.0.1", "udp", 1194))
+                + row("f", "12.0.0.1", 300, "AE", profile("12.0.0.1", "udp", 1194))
                 + "*\n";
         Map<String, GateServer> servers = VpnGateFeed.csvServers(csv, new LinkedHashMap<>(),
                 text -> Base64.getMimeDecoder().decode(text));
-        assertEquals(2, servers.size());
+        assertEquals(3, servers.size());
         assertFalse(servers.containsKey("US/5.6.7.8:443"));
+        assertFalse(servers.containsKey("KR/11.0.0.1:1194"));
+        assertTrue(servers.containsKey("AE/12.0.0.1:1194"));
         assertEquals(900, servers.get("JP/1.2.3.4:1194").score);
         assertEquals(400, servers.get("TH/9.9.9.9:1195").score);
     }
@@ -42,9 +46,12 @@ public class VpnGateFeedTest {
     @Test public void selectorStillOffersAutomaticFirst() {
         assertEquals("AUTO", Core.CODES[0]);
         assertEquals(Core.CODES.length, Core.COUNTRIES.length);
-        assertTrue(Core.isCountry("US"));
-        assertTrue(Core.validCode("PL"));
-        assertEquals("PL", Core.countryName("PL"));
-        assertEquals("Japón", Core.countryName("JP"));
+        assertEquals(8, Core.CODES.length);
+        for (String code : new String[]{"CA", "SG", "AE", "JP", "ID", "IN", "TH"}) {
+            assertTrue(code, Core.isCountry(code));
+        }
+        assertFalse(Core.isCountry("US"));
+        assertFalse(Core.isCountry("KR"));
+        assertEquals("Emiratos Árabes Unidos", Core.countryName("AE"));
     }
 }

@@ -95,7 +95,7 @@ final class VpnGateFeed {
                 if (fields.length != 8) continue;
                 String ip = fields[1];
                 String country = fields[6];
-                if (!Core.validCode(country) || !GateProfile.publicAddress(ip)) continue;
+                if (!Core.isCountry(country) || !GateProfile.publicAddress(ip)) continue;
                 String previous = countries.putIfAbsent(ip, country);
                 if (previous != null && !previous.equals(country)) continue;
                 String encoded = line.substring(line.lastIndexOf(',') + 1).trim();

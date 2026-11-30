@@ -7,8 +7,8 @@ android {
         applicationId 'cl.smartboxconnect.antibloqueo.lite'
         minSdk 24
         targetSdk 35
-        versionCode 17
-        versionName '0.7.0-LAB'
+        versionCode 18
+        versionName '0.7.1-LAB'
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64' }
     }
     compileOptions {

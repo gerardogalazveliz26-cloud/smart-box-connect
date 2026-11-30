@@ -5,15 +5,12 @@ import java.util.Arrays;
 final class Core {
     // Keep the preference filename so existing app and duration choices survive the update.
     static final String PREFS = "sbc_wireguard";
-    static final String VERSION = "0.7.0 LAB";
-    // Countries offered in the selector. "Automático" is not limited to this list: it uses every
-    // country in the VPN Gate catalog and picks whichever servers answer fastest from this device.
-    static final String[] CODES = {"AUTO", "US", "CA", "MX", "BR", "AR", "CL", "VE", "CR",
-            "JP", "KR", "TW", "SG", "TH", "VN", "ID", "IN", "RU", "GB", "DE", "FR", "ES"};
-    static final String[] COUNTRIES = {"Automático", "Estados Unidos", "Canadá", "México",
-            "Brasil", "Argentina", "Chile", "Venezuela", "Costa Rica", "Japón", "Corea del Sur",
-            "Taiwán", "Singapur", "Tailandia", "Vietnam", "Indonesia", "India", "Rusia",
-            "Reino Unido", "Alemania", "Francia", "España"};
+    static final String VERSION = "0.7.1 LAB";
+    // The only countries BoxiLink uses. "Automático" picks, among these, whichever servers
+    // answer fastest from this device; servers from any other country are ignored.
+    static final String[] CODES = {"AUTO", "CA", "SG", "AE", "JP", "ID", "IN", "TH"};
+    static final String[] COUNTRIES = {"Automático", "Canadá", "Singapur",
+            "Emiratos Árabes Unidos", "Japón", "Indonesia", "India", "Tailandia"};
     static final int PERMANENT = 0;
     static final int MAX_SECONDS = 60;
 
@@ -21,14 +18,9 @@ final class Core {
         return Math.max(0, Arrays.asList(CODES).indexOf(code));
     }
 
-    /** A country that can be chosen in the selector. */
+    /** One of the allowed countries. */
     static boolean isCountry(String code) {
         return countryIndex(code) > 0;
-    }
-
-    /** Any ISO country code published by VPN Gate. */
-    static boolean validCode(String code) {
-        return code != null && code.matches("[A-Z]{2}");
     }
 
     static String countryName(String code) {
