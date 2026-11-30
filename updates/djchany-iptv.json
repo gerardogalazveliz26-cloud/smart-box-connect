@@ -1,8 +1,8 @@
 {
   "enabled": true,
-  "versionCode": 5,
-  "versionName": "1.3.0",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/djchany-iptv-v1.3.0/djchany-iptv-1.3.0.apk",
-  "sha256": "73c5bf06d1d9f2fdf4fb2f0a9c0ab912d3207ecc9abd58e7d504b8d0540b9507",
-  "notes": "DJ Chany IPTV 1.3.0"
+  "versionCode": 6,
+  "versionName": "1.4.0",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/djchany-iptv-v1.4.0/djchany-iptv-1.4.0.apk",
+  "sha256": "33d5669890c82d3d544efaf1bf49662b297c104cc64b7b25c17ac73892c78029",
+  "notes": "DJ Chany IPTV 1.4.0"
 }
