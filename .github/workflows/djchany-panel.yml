@@ -33,11 +33,21 @@ jobs:
       - name: Preparar la firma
         env:
           KEYSTORE_B64: ${{ secrets.DJCHANY_KEYSTORE_B64 }}
+          DJCHANY_KEYSTORE_PASSWORD: ${{ secrets.DJCHANY_KEYSTORE_PASSWORD }}
+          DJCHANY_KEY_ALIAS: ${{ secrets.DJCHANY_KEY_ALIAS }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/djchany.jks"
+            # Tolera espacios o saltos de línea que se cuelan al copiar el secreto desde el celular.
+            if ! printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/djchany.jks" 2>/dev/null; then
+              echo "::error::El secreto DJCHANY_KEYSTORE_B64 está incompleto o mal copiado. Vuelve a pegar la línea larga completa de djchany-secretos.txt."
+              exit 1
+            fi
+            if ! keytool -list -keystore "$RUNNER_TEMP/djchany.jks" -storetype PKCS12 -storepass "$DJCHANY_KEYSTORE_PASSWORD" -alias "$DJCHANY_KEY_ALIAS" >/dev/null 2>&1; then
+              echo "::error::La clave no abre con DJCHANY_KEYSTORE_PASSWORD y DJCHANY_KEY_ALIAS. Revisa que esos secretos sean exactamente los de djchany-secretos.txt."
+              exit 1
+            fi
+            echo "Firma: clave fija de DJ Chany (secretos de GitHub)"
             echo "DJCHANY_KEYSTORE_PATH=$RUNNER_TEMP/djchany.jks" >> "$GITHUB_ENV"
-            echo "Firma: clave definitiva de DJ Chany"
           elif [ "$GITHUB_REF_NAME" = "main" ]; then
             echo "::error::Faltan los secretos DJCHANY_KEYSTORE_B64, DJCHANY_KEYSTORE_PASSWORD, DJCHANY_KEY_ALIAS y DJCHANY_KEY_PASSWORD. Sin ellos la versión oficial no se podría actualizar encima de la anterior, así que no se publica."
             exit 1
