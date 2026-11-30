@@ -3,9 +3,12 @@ package com.djchany.iptv.ui
 import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.BatteryManager
 import android.view.View
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -40,8 +43,21 @@ object Device {
     /** Modo sugerido para este equipo. */
     fun suggested(ctx: Context): String = when {
         looksLikeTv(ctx) -> TV
-        ctx.resources.configuration.smallestScreenWidthDp >= 600 -> TABLET
+        ctx.resources.configuration.smallestScreenWidthDp >= 600 -> if (looksLikeBox(ctx)) TV else TABLET
         else -> PHONE
+    }
+
+    /**
+     * TV Box genéricos que se presentan como tablet: pantalla grande pero sin batería
+     * ni acelerómetro (una tablet siempre tiene ambos).
+     */
+    private fun looksLikeBox(ctx: Context): Boolean = try {
+        val pm = ctx.packageManager
+        val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true) ?: true
+        !battery || !pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER)
+    } catch (e: Exception) {
+        false
     }
 
     /** Detecta si el equipo parece un televisor o TV Box. */
@@ -51,6 +67,7 @@ object Device {
         return ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
             pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
             pm.hasSystemFeature("android.software.leanback_only") ||
+            pm.hasSystemFeature("amazon.hardware.fire_tv") ||
             !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
     }
 

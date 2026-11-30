@@ -13,6 +13,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        Net.init(this)
         Repo.restore()
     }
 
