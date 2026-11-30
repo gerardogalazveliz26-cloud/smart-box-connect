@@ -704,5 +704,19 @@
     ],
     "fecha": "2026-11-26T18:59:38Z",
     "codigo_downloader": ""
+  },
+  "xuper-lite-vpn": {
+    "nombre": "xuper lite",
+    "version": "4.99.3",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-lite-vpn-v4.99.3\/xuper-lite-vpn-4.99.3.apk",
+    "url_downloader": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-publisher-production-current\/xuper-lite-vpn.apk",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-lite-vpn.png",
+    "sha256": "00ff64969c62766cca1f0f07bcf38795f63a75a4154a9758e5bd573cac42284e",
+    "size_bytes": 47050791,
+    "objetivos": [
+      "tv"
+    ],
+    "fecha": "2026-11-30T13:36:42Z",
+    "codigo_downloader": ""
   }
 }
