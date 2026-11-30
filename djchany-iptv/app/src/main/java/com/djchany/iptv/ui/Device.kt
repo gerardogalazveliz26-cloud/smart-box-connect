@@ -34,6 +34,12 @@ object Device {
     val isMobile: Boolean get() = isPhone || isTablet
     val isTv: Boolean get() = !isMobile
 
+    /** Texto de la acción "mantener presionado" según cómo se maneja el equipo. */
+    val hold: String get() = if (isMobile) "Mantén presionado" else "Mantén OK"
+
+    /** Texto de la acción "aceptar" según cómo se maneja el equipo. */
+    val press: String get() = if (isMobile) "Toca" else "Pulsa OK"
+
     fun label(mode: String? = Prefs.deviceMode) = when (mode) {
         PHONE -> "Celular"
         TABLET -> "Tablet"

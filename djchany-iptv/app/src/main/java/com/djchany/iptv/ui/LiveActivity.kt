@@ -110,6 +110,11 @@ class LiveActivity : AppCompatActivity() {
             startActivity(Intent(this, LoginActivity::class.java)); finish(); return
         }
         setContentView(R.layout.activity_live)
+        if (Device.isTablet) {
+            // Tablet: diseño horizontal, pero se maneja con el dedo.
+            findViewById<TextView>(R.id.tvPreviewHint).setText(R.string.live_hint_touch)
+            findViewById<TextView?>(R.id.tvKeysHint)?.setText(R.string.live_keys_touch)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         root = findViewById(R.id.root)
@@ -220,7 +225,7 @@ class LiveActivity : AppCompatActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                tvMsg.text = "No se pudieron cargar los canales\n${e.message ?: ""}\n\nPulsa OK para reintentar"
+                tvMsg.text = "No se pudieron cargar los canales\n${e.message ?: ""}\n\n${Device.press} para reintentar"
                 tvMsg.requestFocus()
             }
         }

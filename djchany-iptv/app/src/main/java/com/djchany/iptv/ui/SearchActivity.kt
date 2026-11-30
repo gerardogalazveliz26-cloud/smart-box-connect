@@ -181,8 +181,9 @@ class SearchActivity : AppCompatActivity() {
             val s = series.orEmpty().map { it.second }.filter { it.id.toString() in fs }
             show(l, v, s)
             tvStatus.text = if (l.isEmpty() && v.isEmpty() && s.isEmpty())
-                "Aún no tienes favoritos. Mantén OK (o pulsa MENÚ) sobre un canal, película o serie para agregarlo."
-            else "Mantén OK sobre un elemento para quitarlo"
+                if (Device.isMobile) "Aún no tienes favoritos. Mantén presionado un canal, película o serie para agregarlo."
+                else "Aún no tienes favoritos. Mantén OK (o pulsa MENÚ) sobre un canal, película o serie para agregarlo."
+            else "${Device.hold} sobre un elemento para quitarlo"
             if (currentFocus == null) {
                 listOf(R.id.rvLive, R.id.rvVod, R.id.rvSeries).map { findViewById<RecyclerView>(it) }
                     .firstOrNull { (it.adapter?.itemCount ?: 0) > 0 }?.focusPosition(0)

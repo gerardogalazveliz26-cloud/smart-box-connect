@@ -179,7 +179,7 @@ class BrowseActivity : AppCompatActivity() {
         gridAdapter.items = list
         rvGrid.scrollToPosition(0)
         tvCat.text = "${cats.firstOrNull { it.id == catId }?.name ?: ""}  ·  ${list.size}"
-        tvEmpty.text = if (catId == CAT_FAV) "Aún no tienes favoritos.\nMantén OK sobre un póster para agregarlo." else "No hay contenido en esta categoría"
+        tvEmpty.text = if (catId == CAT_FAV) "Aún no tienes favoritos.\n${Device.hold} sobre un póster para agregarlo." else "No hay contenido en esta categoría"
         tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         catAdapter.refresh(old)
         catAdapter.refresh(cats.indexOfFirst { it.id == catId })
