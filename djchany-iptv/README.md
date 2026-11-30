@@ -15,7 +15,7 @@ Reproductor Xtream Codes para Android TV, TV Box y celulares (Android 5.0 o supe
 - Actualizaciones automáticas desde `updates/djchany-iptv.json`.
 - **Activación remota**: cada equipo muestra un código `DJ-XXXXX-XXXXX`; desde el [panel](../djchany-panel/) cargas, cambias o das de baja sus listas sin tocar el equipo. Las activaciones se leen del repositorio `djchany-activaciones`.
 - Video de presentación al abrir (se puede desactivar en Ajustes).
-- Modo **celular** o **Android TV**, elegido al primer inicio.
+- Modo **celular** (vertical y táctil), **tablet** (horizontal y táctil) o **Android TV** (control remoto), elegido al primer inicio y modificable en Ajustes.
 
 ## Compilar
 

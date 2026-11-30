@@ -13,10 +13,36 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.djchany.iptv.R
 import com.djchany.iptv.data.Prefs
 
-/** Modo de uso elegido al inicio: Android TV (control remoto) o celular (táctil). */
+/**
+ * Modo de uso elegido al inicio:
+ * - "mobile": celular, pantalla vertical y táctil.
+ * - "tablet": tablet, pantalla horizontal y táctil.
+ * - "tv": Android TV / TV Box, pantalla horizontal y control remoto.
+ */
 object Device {
-    val isMobile: Boolean get() = Prefs.deviceMode == "mobile"
+    const val PHONE = "mobile"
+    const val TABLET = "tablet"
+    const val TV = "tv"
+
+    val isPhone: Boolean get() = Prefs.deviceMode == PHONE
+    val isTablet: Boolean get() = Prefs.deviceMode == TABLET
+
+    /** Táctil (celular o tablet). */
+    val isMobile: Boolean get() = isPhone || isTablet
     val isTv: Boolean get() = !isMobile
+
+    fun label(mode: String? = Prefs.deviceMode) = when (mode) {
+        PHONE -> "Celular"
+        TABLET -> "Tablet"
+        else -> "Android TV / TV Box"
+    }
+
+    /** Modo sugerido para este equipo. */
+    fun suggested(ctx: Context): String = when {
+        looksLikeTv(ctx) -> TV
+        ctx.resources.configuration.smallestScreenWidthDp >= 600 -> TABLET
+        else -> PHONE
+    }
 
     /** Detecta si el equipo parece un televisor o TV Box. */
     fun looksLikeTv(ctx: Context): Boolean {
@@ -28,9 +54,9 @@ object Device {
             !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
     }
 
-    /** Las pantallas de navegación usan vertical en celular y horizontal en TV. */
+    /** Las pantallas de navegación usan vertical en celular y horizontal en tablet y TV. */
     fun applyOrientation(a: Activity) {
-        a.requestedOrientation = if (isMobile) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        a.requestedOrientation = if (isPhone) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 

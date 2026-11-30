@@ -50,6 +50,27 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace assembleRelease
 
+      - name: Capturas del diseño (solo ramas de trabajo)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        run: ./gradlew --no-daemon -Ppreviews :app:recordPaparazziDebug
+
+      - name: Publicar capturas del diseño
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          imgs=(app/src/test/snapshots/images/*.png)
+          [ ${#imgs[@]} -gt 0 ] || { echo "Sin capturas"; exit 0; }
+          mkdir -p previews
+          for f in "${imgs[@]}"; do cp "$f" "previews/$(basename "$f" | sed 's/.*DesignPreviewTest_//')"; done
+          tag="djchany-iptv-previews"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "DJ Chany: capturas de diseño" --notes "Capturas automáticas del diseño (no instalar)."
+          gh release upload "$tag" previews/*.png --clobber
+          ls previews
+
       - name: Preparar el APK
         id: apk
         run: |
