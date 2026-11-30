@@ -57,10 +57,9 @@ final class VpnGateFeed {
         Map<String, String> countries = new LinkedHashMap<>();
         Map<String, GateServer> servers = csvServers(csv, countries, VpnGateFeed::base64);
         servers.values().removeIf(server -> !matches(country, server.country));
-        long udp = servers.values().stream().filter(server -> !server.tcp).count();
-        // UDP is faster for video. When the CSV carries few UDP profiles, add the separate
-        // official UDP profiles that servers publish on the web list.
-        if (!countries.isEmpty() && udp < 6) {
+        // The CSV often carries a TCP-only profile for a server. When few UDP profiles remain,
+        // add the separate official UDP profiles that servers publish on the web list.
+        if (!countries.isEmpty() && servers.size() < 6) {
             try {
                 addUdpDownloads(cached("vpngate.html", "/en/", force), countries, country, servers);
             } catch (IOException e) {
@@ -105,10 +104,10 @@ final class VpnGateFeed {
                     String raw = new String(decoder.decode(encoded), StandardCharsets.UTF_8);
                     String config = GateProfile.normalize(raw, ip, 0);
                     GateServer server = new GateServer(country, ip, GateProfile.port(config),
-                            GateProfile.tcp(config), number(fields[2]), config, null);
+                            number(fields[2]), config, null);
                     servers.putIfAbsent(server.id(), server);
                 } catch (IllegalArgumentException | IOException ignored) {
-                    // A malformed CSV profile can still have a published UDP download.
+                    // A TCP-only or malformed CSV profile can still have a published UDP download.
                 }
             }
             if (line == null) throw new IOException("CSV de VPN Gate incompleto");
@@ -144,7 +143,7 @@ final class VpnGateFeed {
             if (port < 1 || port > 65535) continue;
             String path = "/common/openvpn_download.aspx?/vpngate_" + ip + "_udp_" + port
                     + ".ovpn&hid=" + hid + "&host=" + ip + "&port=" + port + "&sid=" + sid + "&udp=1";
-            GateServer server = new GateServer(country, ip, port, false, 0, null, path);
+            GateServer server = new GateServer(country, ip, port, 0, null, path);
             servers.putIfAbsent(server.id(), server);
         }
     }

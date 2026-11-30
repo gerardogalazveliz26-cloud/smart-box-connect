@@ -25,7 +25,7 @@ public class GateProfileTest {
         String result = GateProfile.normalize(PROFILE, IP, 1195);
         assertTrue(result.contains("data-ciphers AES-128-CBC\n"));
         assertTrue(result.contains("data-ciphers-fallback AES-128-CBC\n"));
-        assertFalse(GateProfile.tcp(result));
+        assertTrue(result.contains("\nproto udp\n"));
     }
 
     @Test public void addsKeepaliveFastFailAndMssClamp() throws IOException {
@@ -40,17 +40,20 @@ public class GateProfileTest {
         GateProfile.normalize(PROFILE + "data-ciphers AES-128-CBC:none\n", IP, 1195);
     }
 
-    @Test public void acceptsTcpForNetworksThatBlockUdp() throws IOException {
-        String tcp = PROFILE.replace("proto udp", "proto tcp").replace(" 1195", " 443");
-        String result = GateProfile.normalize(tcp, IP, 0);
-        assertTrue(result.contains("\nproto tcp-client\n"));
-        assertTrue(GateProfile.tcp(result));
-        assertEquals(443, GateProfile.port(result));
+    @Test(expected = IOException.class)
+    public void rejectsTcp() throws IOException {
+        GateProfile.normalize(PROFILE.replace("proto udp", "proto tcp"), IP, 0);
     }
 
-    @Test public void transportOnRemoteLineWins() throws IOException {
-        String tcp = PROFILE.replace("remote " + IP + " 1195", "remote " + IP + " 995 tcp");
-        assertTrue(GateProfile.tcp(GateProfile.normalize(tcp, IP, 0)));
+    @Test(expected = IOException.class)
+    public void rejectsTcpOnTheRemoteLine() throws IOException {
+        GateProfile.normalize(PROFILE.replace("remote " + IP + " 1195", "remote " + IP + " 995 tcp"), IP, 0);
+    }
+
+    @Test public void acceptsUdp4AndReportsThePort() throws IOException {
+        String result = GateProfile.normalize(PROFILE.replace("proto udp", "proto udp4"), IP, 0);
+        assertTrue(result.contains("\nproto udp\n"));
+        assertEquals(1195, GateProfile.port(result));
     }
 
     @Test public void dropsUnknownDirectivesInsteadOfRejectingTheServer() throws IOException {

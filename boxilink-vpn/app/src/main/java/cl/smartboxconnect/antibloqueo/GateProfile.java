@@ -39,10 +39,6 @@ final class GateProfile {
                 && !(a == 203 && b == 0 && c == 113);
     }
 
-    static boolean isTcp(String proto) {
-        return proto != null && proto.matches("tcp4?(?:-client)?");
-    }
-
     private static boolean isUdp(String proto) {
         return "udp".equals(proto) || "udp4".equals(proto);
     }
@@ -100,11 +96,10 @@ final class GateProfile {
             proto = endpoint[2];
             endpoint = new String[]{endpoint[0], endpoint[1]};
         }
-        boolean tcp = isTcp(proto);
         if (activeBlock != null || pem.size() != 3 || !pem.containsKey("ca")
                 || !pem.containsKey("cert") || !pem.containsKey("key")
                 || !"tun".equals(directives.getOrDefault("dev", "tun"))
-                || !(tcp || isUdp(proto))
+                || !isUdp(proto)
                 || endpoint.length != 2 || !ip.equals(endpoint[0]) || !endpoint[1].matches("[0-9]{1,5}")
                 || !cipher.matches(AES_CIPHER) || !CIPHER_LIST.matcher(ciphers).matches()
                 || !fallbackCipher.matches(AES_CIPHER)
@@ -112,8 +107,7 @@ final class GateProfile {
         int port = Integer.parseInt(endpoint[1]);
         if (port == 0 || port > 65535 || (expectedPort != 0 && port != expectedPort)) throw invalid();
 
-        StringBuilder profile = new StringBuilder("client\ndev tun\nproto ")
-                .append(tcp ? "tcp-client" : "udp").append("\nremote ")
+        StringBuilder profile = new StringBuilder("client\ndev tun\nproto udp\nremote ")
                 .append(ip).append(' ').append(port)
                 .append("\nnobind\npersist-key\npersist-tun\nremote-cert-tls server")
                 // Fail fast on a dead server so the next candidate is tried quickly.
@@ -141,11 +135,7 @@ final class GateProfile {
         return Integer.parseInt(matcher.group(1));
     }
 
-    static boolean tcp(String profile) {
-        return profile.contains("\nproto tcp-client\n");
-    }
-
     private static IOException invalid() {
-        return new IOException("Perfil OpenVPN de VPN Gate incompatible");
+        return new IOException("Perfil UDP de VPN Gate incompatible");
     }
 }

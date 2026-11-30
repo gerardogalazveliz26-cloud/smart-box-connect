@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
         TextView subtitle=addText(visual,"Servidores públicos de VPN Gate · el más rápido desde tu equipo",13,MUTED,false);subtitle.setGravity(Gravity.CENTER);
         LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);body.addView(controls,wide?new LinearLayout.LayoutParams(0,-2,1):new LinearLayout.LayoutParams(-1,-2));
         LinearLayout mode=card(controls);LinearLayout modeHead=new LinearLayout(this);modeHead.setGravity(Gravity.CENTER_VERTICAL);mode.addView(modeHead);
-        TextView modeTitle=addText(modeHead,"Modo de conexión",14,WHITE,true);modeTitle.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView motorLabel=addText(modeHead,"OpenVPN UDP/TCP",11,BoxiTheme.CYAN,true);motorLabel.setPadding(dp(10),dp(8),dp(10),dp(8));
+        TextView modeTitle=addText(modeHead,"Modo de conexión",14,WHITE,true);modeTitle.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView motorLabel=addText(modeHead,"OpenVPN UDP",11,BoxiTheme.CYAN,true);motorLabel.setPadding(dp(10),dp(8),dp(10),dp(8));
         LinearLayout countryRow=new LinearLayout(this);countryRow.setGravity(Gravity.CENTER_VERTICAL);mode.addView(countryRow);ImageView globe=new ImageView(this);globe.setImageDrawable(new BoxiTheme.Icon("globe",BoxiTheme.CYAN));countryRow.addView(globe,new LinearLayout.LayoutParams(dp(38),dp(38)));
         String[] countryLabels=Core.COUNTRIES.clone();countryLabels[0]="Automático · el más rápido";countries=spinner(countryRow,countryLabels);countries.setLayoutParams(new LinearLayout.LayoutParams(0,dp(62),1));countries.setContentDescription("País informado por la fuente pública");countries.setSelection(Core.countryIndex(prefs().getString("udpCountry","AUTO")));
         connectButton=button(controls,"CONECTAR",true,v->{if(SessionService.active||!displayPhase.equals("IDLE"))stopSession();else begin();});connectButton.setTextSize(25);connectButton.setTypeface(Typeface.DEFAULT,Typeface.BOLD);connectButton.setPadding(dp(24),dp(15),dp(24),dp(15));BoxiTheme.Icon power=new BoxiTheme.Icon("power",WHITE);power.setBounds(0,0,dp(30),dp(30));connectButton.setCompoundDrawables(power,null,null,null);connectButton.setCompoundDrawablePadding(dp(10));
@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         updateChoices();
         statusInline=addText(controls,prefs().getString("status","Listo para buscar servidores"),13,WHITE,false);statusInline.setGravity(Gravity.CENTER);statusInline.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         catalog=addText(controls,"VPN Gate · disponibilidad variable",11,MUTED,false);catalog.setGravity(Gravity.CENTER);
-        TextView footer=addText(root,"SMART BOX CONNECT · Tecnología que conecta",12,WHITE,true);footer.setGravity(Gravity.CENTER);TextView lab=addText(root,Core.VERSION+" · OpenVPN UDP/TCP",10,MUTED,false);lab.setGravity(Gravity.CENTER);
+        TextView footer=addText(root,"SMART BOX CONNECT · Tecnología que conecta",12,WHITE,true);footer.setGravity(Gravity.CENTER);TextView lab=addText(root,Core.VERSION+" · OpenVPN UDP",10,MUTED,false);lab.setGravity(Gravity.CENTER);
         configureRemote(gear);
         refreshAppearance();IntentFilter f=new IntentFilter(SessionService.ACTION);if(Build.VERSION.SDK_INT>=33)registerReceiver(updates,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(updates,f);
     }
@@ -160,8 +160,8 @@ public class MainActivity extends Activity {
                 int answered = 0;
                 for (GateServer server : ranked) if (server.rtt >= 0) answered++;
                 int count = found.size(), live = answered;
-                String best = live == 0 ? "" : Core.countryName(ranked.get(0).country) + " · "
-                        + ranked.get(0).transport() + " · " + ranked.get(0).rtt + " ms";
+                String best = live == 0 ? "" : Core.countryName(ranked.get(0).country) + " · UDP · "
+                        + ranked.get(0).rtt + " ms";
                 ui(() -> {
                     catalog.setText(count + " servidores · " + live + " responden · VPN Gate");
                     show(count == 0 ? "Sin servidores para esta selección"
@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
     private void refreshAppearance(){
         if(hero==null)return;BoxiTheme.State state=BoxiTheme.state(displayPhase,busy);hero.setState(state);
         boolean connected=state==BoxiTheme.State.CONNECTED,searching=state==BoxiTheme.State.CONNECTING;if(progress!=null)progress.setVisibility(searching?View.VISIBLE:View.GONE);
-        status.setText(connected?"● Conectado · OpenVPN":searching?("STOPPING".equals(displayPhase)?"● Desconectando…":"● Conectando…"):"● Desconectado");status.setTextColor(connected?BoxiTheme.CYAN:searching?BoxiTheme.AMBER:BoxiTheme.RED);
+        status.setText(connected?"● Conectado · OpenVPN UDP":searching?("STOPPING".equals(displayPhase)?"● Desconectando…":"● Conectando…"):"● Desconectado");status.setTextColor(connected?BoxiTheme.CYAN:searching?BoxiTheme.AMBER:BoxiTheme.RED);
         boolean session=SessionService.active||!displayPhase.equals("IDLE");connectButton.setEnabled(!busy);connectButton.setText(session?"DESCONECTAR":busy?"BUSCANDO…":"CONECTAR");
         if(timeCard!=null)timeCard.setEnabled(!busy&&!session);if(appCard!=null)appCard.setEnabled(!busy&&!session);if(countries!=null)countries.setEnabled(!busy&&!session);
     }
@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
     private void stopSession(){startService(new Intent(this,SessionService.class).setAction(SessionService.STOP));setBusy(false);}
     private void about() {
         new AlertDialog.Builder(this).setTitle("BoxiLink VPN " + Core.VERSION)
-                .setMessage("VPN Gate publica servidores administrados por voluntarios. Su disponibilidad cambia y el proveedor registra conexiones. En Automático, BoxiLink mide desde tu equipo los servidores de todos los países y se conecta al que responde más rápido (UDP o TCP). Si un servidor falla o se cae, cambia solo al siguiente; si se corta internet, espera y vuelve a conectar. Solo la aplicación seleccionada pasa por el túnel. El tiempo comienza después de abrir la app elegida. En Permanente la VPN sigue activa hasta desconectarla desde BoxiLink o la notificación.")
+                .setMessage("VPN Gate publica servidores administrados por voluntarios. Su disponibilidad cambia y el proveedor registra conexiones. En Automático, BoxiLink mide desde tu equipo los servidores de todos los países y se conecta al que responde más rápido. Solo usa OpenVPN UDP. Si un servidor falla o se cae, cambia solo al siguiente; si se corta internet, espera y vuelve a conectar. Solo la aplicación seleccionada pasa por el túnel. El tiempo comienza después de abrir la app elegida. En Permanente la VPN sigue activa hasta desconectarla desde BoxiLink o la notificación.")
                 .setPositiveButton("Cerrar", null).show();
     }
 

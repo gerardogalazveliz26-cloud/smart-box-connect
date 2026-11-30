@@ -1,13 +1,9 @@
 package cl.smartboxconnect.antibloqueo;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -35,8 +31,6 @@ final class ServerProbe {
     static final int MAX_PROBED = 64;
     private static final int THREADS = 24;
     private static final long BUDGET_MS = 4500;
-    // UDP carries video better; prefer it unless TCP is clearly faster.
-    private static final long TCP_PENALTY_MS = 60;
     private static final long LAST_GOOD_BONUS_MS = 40;
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -79,7 +73,6 @@ final class ServerProbe {
 
     static long cost(GateServer server, String lastGood) {
         long cost = server.rtt;
-        if (server.tcp) cost += TCP_PENALTY_MS;
         if (server.id().equals(lastGood)) cost -= LAST_GOOD_BONUS_MS;
         return cost;
     }
@@ -124,7 +117,7 @@ final class ServerProbe {
 
     static final Prober NETWORK = (server, timeoutMs) -> {
         try {
-            return server.tcp ? tcp(server.ip, server.port, timeoutMs) : udp(server.ip, server.port, timeoutMs);
+            return udp(server.ip, server.port, timeoutMs);
         } catch (IOException | RuntimeException e) {
             return -1;
         }
@@ -158,38 +151,6 @@ final class ServerProbe {
                 }
             }
             return -1;
-        }
-    }
-
-    static long tcp(String ip, int port, int timeoutMs) throws IOException {
-        try (Socket socket = new Socket()) {
-            socket.setTcpNoDelay(true);
-            long start = System.nanoTime();
-            socket.connect(new InetSocketAddress(InetAddress.getByName(ip), port), timeoutMs);
-            long connected = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-            byte[] probe = hardReset();
-            byte[] framed = new byte[probe.length + 2];
-            framed[1] = (byte) probe.length;
-            System.arraycopy(probe, 0, framed, 2, probe.length);
-            OutputStream out = socket.getOutputStream();
-            out.write(framed);
-            out.flush();
-            int left = (int) Math.max(200, timeoutMs - connected);
-            socket.setSoTimeout(left);
-            InputStream in = socket.getInputStream();
-            byte[] reply = new byte[64];
-            int read = 0;
-            try {
-                while (read < 11) {
-                    int count = in.read(reply, read, reply.length - read);
-                    if (count < 0) break;
-                    read += count;
-                }
-            } catch (SocketTimeoutException timeout) {
-                // Fall through: judged by what arrived.
-            }
-            // A port that accepts the connection but never speaks OpenVPN is not useful.
-            return read >= 11 && openVpnReply(reply, 2, read - 2) ? connected : -1;
         }
     }
 }

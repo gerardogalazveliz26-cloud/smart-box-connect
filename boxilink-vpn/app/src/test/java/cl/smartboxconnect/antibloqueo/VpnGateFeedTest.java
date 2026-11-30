@@ -22,7 +22,7 @@ public class VpnGateFeedTest {
                 + ",5,1000,10,100,2weeks,Operator, with comma,Message," + encoded + "\n";
     }
 
-    @Test public void readsUdpAndTcpFromEveryCountry() throws Exception {
+    @Test public void readsUdpFromEveryCountryAndSkipsTcp() throws Exception {
         String csv = "*vpn_servers\n"
                 + "#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,"
                 + "TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n"
@@ -33,11 +33,10 @@ public class VpnGateFeedTest {
                 + "*\n";
         Map<String, GateServer> servers = VpnGateFeed.csvServers(csv, new LinkedHashMap<>(),
                 text -> Base64.getMimeDecoder().decode(text));
-        assertEquals(3, servers.size());
-        GateServer us = servers.get("US/5.6.7.8:443/tcp");
-        assertTrue(us.tcp);
-        assertEquals(500, us.score);
-        assertFalse(servers.get("TH/9.9.9.9:1195/udp").tcp);
+        assertEquals(2, servers.size());
+        assertFalse(servers.containsKey("US/5.6.7.8:443"));
+        assertEquals(900, servers.get("JP/1.2.3.4:1194").score);
+        assertEquals(400, servers.get("TH/9.9.9.9:1195").score);
     }
 
     @Test public void selectorStillOffersAutomaticFirst() {

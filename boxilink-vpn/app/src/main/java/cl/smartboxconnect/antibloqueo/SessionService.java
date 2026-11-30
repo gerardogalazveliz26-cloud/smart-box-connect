@@ -123,8 +123,8 @@ public class SessionService extends Service {
                         .putInt("answeredCount", answered);
                 if (answered > 0) {
                     GateServer best = ranked.get(0);
-                    edit.putString("bestServer", Core.countryName(best.country) + " · "
-                            + best.transport() + " · " + best.rtt + " ms");
+                    edit.putString("bestServer", Core.countryName(best.country) + " · UDP · "
+                            + best.rtt + " ms");
                 }
                 edit.apply();
                 main.post(() -> {
@@ -235,7 +235,7 @@ public class SessionService extends Service {
         prefs().edit().putString("lastUdpServer", server.id()).apply();
         if ("CONNECTING".equals(phase)) {
             Diagnostic.stage(this, again ? "OPENVPN_RECONNECTED" : "OPENVPN_CONNECTED");
-            Diagnostic.attempt(this, index, server.tcp ? "CONNECTED_TCP" : "CONNECTED_UDP", true, 0, 0, null);
+            Diagnostic.attempt(this, index, "CONNECTED_UDP", true, 0, 0, null);
         }
         if (!launched) {
             if (!"READY".equals(phase)) {
@@ -313,11 +313,11 @@ public class SessionService extends Service {
 
     private String connectedText() {
         return current == null ? "Conectado" : "Conectado · " + Core.countryName(current.country)
-                + " · " + current.transport();
+                + " · UDP";
     }
 
     private static String describe(GateServer server) {
-        return Core.countryName(server.country) + " · " + server.transport()
+        return Core.countryName(server.country) + " · UDP"
                 + (server.rtt >= 0 ? " · " + server.rtt + " ms" : "");
     }
 
