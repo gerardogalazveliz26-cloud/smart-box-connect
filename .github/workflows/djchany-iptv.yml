@@ -39,7 +39,8 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             # Tolera espacios o saltos de línea que se cuelan al copiar el secreto desde el celular.
             if ! printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/djchany.jks" 2>/dev/null; then
-              echo "::error::El secreto DJCHANY_KEYSTORE_B64 está incompleto o mal copiado. Vuelve a pegar la línea larga completa de djchany-secretos.txt."
+              n=$(printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | wc -c)
+              echo "::error::El secreto DJCHANY_KEYSTORE_B64 está incompleto o mal copiado (tiene $n caracteres; la clave de DJ Chany tiene 3492). Vuelve a pegarlo desde DJCHANY_KEYSTORE_B64.txt."
               exit 1
             fi
             if ! keytool -list -keystore "$RUNNER_TEMP/djchany.jks" -storetype PKCS12 -storepass "$DJCHANY_KEYSTORE_PASSWORD" -alias "$DJCHANY_KEY_ALIAS" >/dev/null 2>&1; then
