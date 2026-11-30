@@ -718,5 +718,19 @@
     ],
     "fecha": "2026-11-30T13:36:42Z",
     "codigo_downloader": ""
+  },
+  "tv-latino": {
+    "nombre": "mod TV latino",
+    "version": "4.99.81",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-tv-latino-v4.99.81\/tv-latino-4.99.81.apk",
+    "url_downloader": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-publisher-production-current\/tv-latino.apk",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/tv-latino.png",
+    "sha256": "58d18d9b79ca03a34faa0d1dfc2a234e2e77b4349038940abde09a53abeafb83",
+    "size_bytes": 45466856,
+    "objetivos": [
+      "tv"
+    ],
+    "fecha": "2026-11-30T19:53:14Z",
+    "codigo_downloader": ""
   }
 }

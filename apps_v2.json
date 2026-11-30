@@ -1,5 +1,12 @@
 [
   {
+    "nombre": "mod TV latino",
+    "descripcion": "aplicación modificada por Smartboxconnect",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/tv-latino.png",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-tv-latino-v4.99.81\/tv-latino-4.99.81.apk",
+    "categoria": "Streaming"
+  },
+  {
     "nombre": "xuper lite",
     "descripcion": "aplicación modificada por Smartboxconnect",
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-lite-vpn.png",
