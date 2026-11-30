@@ -102,7 +102,10 @@ jobs:
               --title "BoxiLink VPN $NAME" \
               --notes "Elige el servidor OpenVPN UDP más rápido desde tu equipo (Canadá, Singapur, Emiratos, Japón, Indonesia, India y Tailandia), cambia solo de servidor si uno falla y reconecta cuando vuelve internet. Si tienes instalada la 0.6.3, desinstálala antes (otra firma)."
           fi
-          # El motor para integrar (con el número de versión en el nombre).
+          # El motor para integrar en otra app: la carpeta boxilink-core (código + INTEGRAR.md),
+          # que es lo que se copia al proyecto. El .aar queda como alternativa.
+          git -C "$GITHUB_WORKSPACE" archive --format=zip --prefix=boxilink-core/ \
+            -o "$PWD/out/boxilink-core-$NAME.zip" "HEAD:boxilink-vpn/boxilink-core"
           cp "$RUNNER_TEMP/boxilink-core.aar" "out/boxilink-core-$NAME.aar"
-          gh release upload "$tag" "out/boxilink-core-$NAME.aar" --clobber
+          gh release upload "$tag" "out/boxilink-core-$NAME.zip" "out/boxilink-core-$NAME.aar" --clobber
           echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$FILE"

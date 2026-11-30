@@ -11,9 +11,19 @@ Integrado en otra app (la "app anfitriona"), la VPN se conecta **al abrir esa ap
 1. **La primera vez**, Android pregunta si se permite la VPN. Es obligatorio y no se puede saltar. Después ya no vuelve a preguntar.
 2. **Mientras la VPN está activa**, Android exige una notificación. La de BoxiLink lleva el nombre de la app y un botón "Desconectar".
 
-## 1. Copiar el módulo
+## 1. Descargar y copiar el módulo
 
-Copia la carpeta `boxilink-core/` dentro del proyecto de la app anfitriona y agrégala en `settings.gradle`:
+Descarga `boxilink-core-<versión>.zip` de la Release de BoxiLink en GitHub (etiqueta `boxilink-vpn-v<versión>`). Descomprímelo en la carpeta raíz del proyecto de la app anfitriona, junto a la carpeta `app/`. Queda así:
+
+```
+MiApp/
+├── app/
+├── boxilink-core/      ← lo que trae el zip
+├── build.gradle
+└── settings.gradle
+```
+
+Agrégalo en `settings.gradle`:
 
 ```groovy
 include ':app', ':boxilink-core'
