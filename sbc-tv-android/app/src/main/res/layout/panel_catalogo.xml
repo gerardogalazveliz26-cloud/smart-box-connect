@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Catálogo de películas o series: destacados, «Seguir viendo», «Mi lista» y filas por género. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panelCatalogo"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fondo_panel_social"
+    android:clickable="true"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/catCabecera"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="28dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="6dp">
+
+            <ImageView
+                android:id="@+id/catIcono"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/fondo_icono_metal"
+                android:importantForAccessibility="no"
+                android:padding="9dp"
+                android:src="@drawable/ic_cat_peliculas" />
+
+            <TextView
+                android:id="@+id/catTitulo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:fontFamily="sans-serif-black"
+                android:textColor="@color/texto"
+                android:textSize="24sp" />
+
+            <EditText
+                android:id="@+id/catBuscar"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="18dp"
+                android:layout_marginEnd="12dp"
+                android:layout_weight="1"
+                android:background="@drawable/fondo_buscador"
+                android:drawableStart="@drawable/ic_buscar"
+                android:drawablePadding="10dp"
+                android:hint="@string/cat_buscar"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:singleLine="true"
+                android:textColor="@color/texto"
+                android:textColorHint="@color/tenue"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/btnCerrarCatalogo"
+                style="@style/BotonBarra"
+                android:layout_marginEnd="0dp"
+                android:contentDescription="@string/cerrar"
+                android:drawableStart="@drawable/ic_cerrar"
+                android:drawablePadding="0dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="" />
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/catFilas"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingStart="22dp"
+            android:paddingBottom="28dp" />
+
+        <TextView
+            android:id="@+id/catVacio"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="30dp"
+            android:textColor="@color/tenue"
+            android:textSize="16sp"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

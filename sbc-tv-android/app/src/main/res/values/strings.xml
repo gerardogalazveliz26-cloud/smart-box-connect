@@ -143,4 +143,25 @@
     <string name="error_mensaje">Envía este detalle a Smart Box Connect para arreglarlo (una foto o «Compartir»).</string>
     <string name="error_compartir">Compartir</string>
     <string name="cerrar_aviso">Cerrar</string>
+    <string name="vod_siguiente">Siguiente ▶</string>
+    <string name="vod_error">No se pudo reproducir este video. Prueba de nuevo o elige otro.</string>
+    <string name="vod_continuando">Continuando desde %1$s</string>
+    <string name="peliculas">Películas</string>
+    <string name="series">Series</string>
+    <string name="cat_buscar">Buscar por nombre…</string>
+    <string name="cat_novedad">● NOVEDAD</string>
+    <string name="cat_ver_ahora">▶ Ver ahora</string>
+    <string name="cat_continuar">▶ Continuar %1$s</string>
+    <string name="cat_mi_lista">＋ Mi lista</string>
+    <string name="cat_en_mi_lista">✓ En mi lista</string>
+    <string name="cat_seguir_viendo">Seguir viendo</string>
+    <string name="cat_fila_mi_lista">Mi lista</string>
+    <string name="cat_recientes">Agregadas recientemente</string>
+    <string name="cat_resultados">%1$d resultados</string>
+    <string name="cat_sin_resultados">No hay resultados para «%1$s».</string>
+    <string name="cat_temporada">Temporada %1$d</string>
+    <string name="cat_capitulo">%1$d. %2$s</string>
+    <string name="cat_capitulos">%1$d capítulos</string>
+    <string name="cat_sin_capitulos">No se pudieron cargar los capítulos. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="cat_continuar_cap">▶ Continuar T%1$d·E%2$d</string>
 </resources>

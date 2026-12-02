@@ -108,6 +108,21 @@
                     android:drawableStart="@drawable/ic_todos"
                     android:text="@string/todos_los_canales" />
 
+                <!-- Solo aparecen si las listas traen películas o series. -->
+                <TextView
+                    android:id="@+id/btnPeliculas"
+                    style="@style/BotonBarra"
+                    android:drawableStart="@drawable/ic_peliculas"
+                    android:text="@string/peliculas"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/btnSeries"
+                    style="@style/BotonBarra"
+                    android:drawableStart="@drawable/ic_series"
+                    android:text="@string/series"
+                    android:visibility="gone" />
+
                 <TextView
                     android:id="@+id/btnCategorias"
                     style="@style/BotonBarra"
@@ -171,6 +186,37 @@
             </LinearLayout>
 
             <!-- En celular vertical las categorías bajan a esta segunda fila. -->
+            <!-- Celular vertical: Películas y Series en una fila propia (la barra de arriba no tiene espacio). -->
+            <LinearLayout
+                android:id="@+id/filaSecciones"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/fondo_barra"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/secPeliculas"
+                    style="@style/BotonBarra"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:drawableStart="@drawable/ic_peliculas"
+                    android:gravity="center"
+                    android:text="@string/peliculas" />
+
+                <TextView
+                    android:id="@+id/secSeries"
+                    style="@style/BotonBarra"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:drawableStart="@drawable/ic_series"
+                    android:gravity="center"
+                    android:text="@string/series" />
+            </LinearLayout>
+
             <FrameLayout
                 android:id="@+id/filaCategorias"
                 android:layout_width="match_parent"
@@ -583,6 +629,11 @@
 
     <!-- ===== Comunidad: Telegram, Instagram y donaciones ===== -->
     <include layout="@layout/panel_social" />
+
+    <!-- ===== Películas y Series (solo si las listas las traen) ===== -->
+    <include layout="@layout/panel_catalogo" />
+
+    <include layout="@layout/panel_detalle" />
 
     <!-- ===== Pantalla de inicio: arte de la mascota con el logo ===== -->
     <FrameLayout

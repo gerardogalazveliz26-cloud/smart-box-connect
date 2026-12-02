@@ -1,4 +1,3 @@
-• Lista principal renovada: ahora muestra solo los canales seleccionados por Smart Box Connect.
-• Más liviana y estable en equipos de gama baja.
-• Elige dónde usarás SBC TV: TV / TV Box o Celular / Tablet, cada uno optimizado.
-• Boxi viaja por el mundo con la bandera de cada canal.
+• Nuevo: Películas y Series. Si tu lista las trae, aparecen con portadas, géneros, «Seguir viendo» y «Mi lista».
+• Reproductor de películas: adelanta, retrocede, recuerda dónde quedaste y pasa solo al siguiente capítulo.
+• En vivo sigue igual de rápido, con Boxi y la bandera de cada canal.

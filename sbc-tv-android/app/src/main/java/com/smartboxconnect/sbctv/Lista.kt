@@ -23,7 +23,36 @@ data class Canal(
     val referer: String = "",
     /** Grupo original de la lista (group-title): se usa para saber el país del canal. */
     val grupo: String = "",
+    /** 'v' en vivo, 'p' película, 'e' capítulo de serie, 's' serie de una cuenta Xtream (capítulos bajo pedido). */
+    val tipo: Char = 'v',
+    val anio: String = "",
+    val rating: String = "",
+    /** Fecha en que se agregó al servidor (segundos), para «Agregadas recientemente». */
+    val agregado: Long = 0,
 )
+
+/** Películas y series (todo lo que no es un canal en vivo). */
+fun Canal.esVod() = tipo != 'v'
+
+/** Archivos de video (no transmisiones en vivo): .mp4, .mkv… */
+private val VIDEO = Regex("\\.(mp4|mkv|avi|mov|m4v|webm|wmv|flv|mpe?g)(\\?|$)", RegexOption.IGNORE_CASE)
+
+/** «Serie S01E02», «Serie 1x02», «Serie T1 E2», «Serie Temporada 1 Capítulo 2». */
+val EPISODIO = Regex(
+    "(?i)(?:\\bS(\\d{1,2})\\s*[ ._-]?\\s*E(\\d{1,4})\\b|\\b(\\d{1,2})x(\\d{1,3})\\b|\\bT(\\d{1,2})\\s*[ ._-]?\\s*(?:E|Ep|Cap)\\.?\\s*(\\d{1,4})\\b|Temporada\\s*(\\d{1,2})\\D{1,12}?(?:Cap[ií]tulo|Episodio|Ep)\\.?\\s*(\\d{1,4}))"
+)
+
+/** Tipo de una entrada sin marca propia: por la dirección (Xtream /movie/ y /series/, archivos de video). */
+fun tipoPorDireccion(url: String, nombre: String): Char {
+    val u = url.lowercase()
+    val vod = when {
+        "/series/" in u -> 'e'
+        "/movie/" in u -> 'p'
+        VIDEO.containsMatchIn(u) -> 'p'
+        else -> return 'v'
+    }
+    return if (vod == 'p' && EPISODIO.containsMatchIn(nombre)) 'e' else vod
+}
 
 /** Lee listas M3U (#EXTM3U) o JSON ({"canales":[...]}, el mismo formato de la versión web). */
 object Lista {
@@ -71,7 +100,11 @@ object Lista {
                         userAgent = ua.ifBlank { info["user-agent"].orEmpty() },
                         referer = ref,
                         grupo = info["group-title"].orEmpty().trim(),
-                    )
+                        tipo = info["sbc-tipo"]?.firstOrNull() ?: 'v',
+                        anio = info["sbc-anio"].orEmpty(),
+                        rating = info["sbc-rating"].orEmpty(),
+                        agregado = info["sbc-agregado"]?.toLongOrNull() ?: 0,
+                    ).let { c -> if (info["sbc-tipo"] == null) c.copy(tipo = tipoPorDireccion(c.url, c.nombre)) else c }
                     info = emptyMap(); nombre = null; ua = ""; ref = ""
                 }
             }
@@ -96,6 +129,7 @@ object Lista {
                 userAgent = o.optString("userAgent"),
                 referer = o.optString("referer"),
                 grupo = o.optString("grupo").ifBlank { o.optString("categoria") },
+                tipo = o.optString("tipo").firstOrNull() ?: tipoPorDireccion(url, o.optString("nombre")),
             )
         }
         return numerar(crudos)

@@ -222,6 +222,8 @@ class MainActivity : AppCompatActivity() {
     /** La app se cerró la última vez: se busca actualización de inmediato (puede traer el arreglo). */
     private var trasError = false
     private var apkPendiente: File? = null
+    /** Películas y Series (solo si las listas las traen). */
+    private lateinit var pantallaCatalogo: PantallaCatalogo
     private var dialogoActualizacion: AlertDialog? = null
     private var dialogoInicial: AlertDialog? = null
     private var iniciado = false
@@ -319,6 +321,11 @@ class MainActivity : AppCompatActivity() {
             itemAnimator = null
         }
         findViewById<View>(R.id.btnCerrarRedes).setOnClickListener { cerrarComunidad() }
+        pantallaCatalogo = PantallaCatalogo(this, cliente, gamaBaja)
+        findViewById<View>(R.id.btnPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
+        findViewById<View>(R.id.btnSeries).setOnClickListener { pantallaCatalogo.abrir(series = true) }
+        findViewById<View>(R.id.secPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
+        findViewById<View>(R.id.secSeries).setOnClickListener { pantallaCatalogo.abrir(series = true) }
         findViewById<View>(R.id.btnBuscar).setOnClickListener {
             if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
         }
@@ -344,6 +351,7 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this) {
             when {
+                pantallaCatalogo.atras() -> Unit
                 panelSocial.visibility == View.VISIBLE -> cerrarComunidad()
                 panelCategorias.visibility == View.VISIBLE -> cerrarCategorias()
                 panelAyuda.visibility == View.VISIBLE -> cerrarAyuda()
@@ -724,9 +732,13 @@ class MainActivity : AppCompatActivity() {
                 ?: ""
             return Xtream.soloCanal(m3u, id, url.trim(), conAdultos = true, incluir = incluir.map { Xtream.Incluir(it) })
         }
-        // Cuenta Xtream completa (get.php): solo los canales en vivo, sin películas ni series.
+        // Cuenta Xtream completa (get.php): canales en vivo + películas y series (si la cuenta las tiene).
         Xtream.cuenta(url)?.let { c ->
-            runCatching { return m3uDeCuenta(c) }
+            runCatching {
+                val vivo = m3uDeCuenta(c)
+                val vod = runCatching { Xtream.m3uVod(cliente, c, UA, if (gamaBaja) 2_500 else 12_000) }.getOrDefault("")
+                return vivo + vod
+            }
         }
         return Descargas.texto(cliente, url, UA)
     }
@@ -749,9 +761,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Descarga una lista; si falla, usa la última copia buena. Devuelve los canales o el motivo del error. */
-    /** Canales de una lista, sin películas ni series de Xtream ni entradas que no sean direcciones. */
+    /** Entradas de una lista (canales, películas y series), sin las que no son direcciones. */
     private fun parsearLista(t: String): List<Canal> =
-        Lista.parsear(t).filter { !Xtream.esVod(it.url) && (it.url.contains("://")) }
+        Lista.parsear(t).filter { it.url.contains("://") || it.url.startsWith("xtserie:") }
 
     /** Última copia guardada de una lista (para mostrar los canales al instante al abrir la app). */
     private fun leerCache(url: String): List<Canal>? =
@@ -797,8 +809,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (guardadas.all { it != null }) {
                     // Clasificar y ordenar miles de canales va fuera del hilo de la pantalla (gama baja: evita «no responde»).
-                    val (listas, todos) = withContext(Dispatchers.Default) { preparar(origen, guardadas.filterNotNull()) }
-                    mostrarListas(origen, listas, todos, emptyList())
+                    val p = withContext(Dispatchers.Default) { preparar(origen, guardadas.filterNotNull()) }
+                    aplicarCatalogo(p.catalogo)
+                    mostrarListas(origen, p.listas, p.todos, emptyList())
                     actualizandoDesdeCache = true
                     cargarLista(silencioso = true)
                     actualizandoDesdeCache = false
@@ -811,20 +824,51 @@ class MainActivity : AppCompatActivity() {
                 Paises.cargarIndice(this@MainActivity) // país de cada canal (Boxi con su bandera)
                 origen.fuentes.map { f -> async { descargarLista(f.url) } }.awaitAll()
             }
-            val (listas, todos) = withContext(Dispatchers.Default) { preparar(origen, resultados.mapNotNull { it.first }) }
+            val p = withContext(Dispatchers.Default) { preparar(origen, resultados.mapNotNull { it.first }) }
+            val listas = p.listas
+            val todos = p.todos
             if (silencioso) {
-                if (listas.isNotEmpty() && seleccionActual()?.clave == origen.clave) aplicarEnSilencio(todos)
+                if (resultados.any { it.first != null } && seleccionActual()?.clave == origen.clave) {
+                    aplicarCatalogo(p.catalogo)
+                    if (listas.isNotEmpty()) aplicarEnSilencio(todos)
+                }
                 return@launch
             }
+            aplicarCatalogo(p.catalogo)
             mostrarListas(origen, listas, todos, resultados.map { it.second })
         }
     }
 
     /** Muestra los canales cargados (desde la red o desde las copias guardadas). */
     /** Depura, clasifica y ordena (en segundo plano): las listas por separado y todos los canales juntos. */
-    private fun preparar(origen: Origen, crudas: List<List<Canal>>): Pair<List<List<Canal>>, List<Canal>> {
-        val listas = crudas.map { Categorias.asignar(depurar(origen, it)) }
-        return listas to Lista.ordenar(Lista.unir(listas).distinctBy { it.url })
+    private class Preparado(val listas: List<List<Canal>>, val todos: List<Canal>, val catalogo: Catalogo)
+
+    /** Separa películas/series (catálogo) de los canales en vivo, que se depuran, clasifican y ordenan. */
+    private fun preparar(origen: Origen, crudas: List<List<Canal>>): Preparado {
+        val vod = ArrayList<Canal>()
+        val vivos = crudas.map { l -> l.filter { c -> if (c.esVod()) { vod += c; false } else true } }
+        val listas = vivos.map { Categorias.asignar(depurar(origen, it)) }
+        val catalogo = runCatching { Catalogo.armar(vod.distinctBy { it.url }) }.getOrDefault(Catalogo.VACIO)
+        return Preparado(listas, Lista.ordenar(Lista.unir(listas).distinctBy { it.url }), catalogo)
+    }
+
+    /** Muestra u oculta los botones Películas y Series según lo que traigan las listas. */
+    private fun aplicarCatalogo(c: Catalogo) {
+        pantallaCatalogo.catalogo = c
+        acomodarBarra(esVertical())
+    }
+
+    /** TV/horizontal: Películas y Series en la barra. Celular vertical: en su propia fila. */
+    private fun botonesCatalogo(vertical: Boolean) {
+        val c = if (::pantallaCatalogo.isInitialized) pantallaCatalogo.catalogo else Catalogo.VACIO
+        val pel = c.peliculas.isNotEmpty()
+        val ser = c.series.isNotEmpty()
+        fun vis(si: Boolean) = if (si) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.btnPeliculas).visibility = vis(pel && !vertical)
+        findViewById<View>(R.id.btnSeries).visibility = vis(ser && !vertical)
+        findViewById<View>(R.id.secPeliculas).visibility = vis(pel)
+        findViewById<View>(R.id.secSeries).visibility = vis(ser)
+        findViewById<View>(R.id.filaSecciones).visibility = vis(vertical && (pel || ser) && !completa)
     }
 
     private fun mostrarListas(origen: Origen, listas: List<List<Canal>>, todos: List<Canal>, errores: List<Int>) {
@@ -1510,6 +1554,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Celular vertical: logo + botones arriba y categorías en una segunda fila. TV: todo en una fila. */
     private fun acomodarBarra(vertical: Boolean) {
+        botonesCatalogo(vertical)
         val fila = findViewById<LinearLayout>(R.id.filaBarra)
         val segunda = findViewById<FrameLayout>(R.id.filaCategorias)
         val logo = findViewById<ImageView>(R.id.logoBarra)
@@ -1530,6 +1575,8 @@ class MainActivity : AppCompatActivity() {
         // Celular vertical: botones solo con ícono para que quepa el logo.
         listOf(
             R.id.btnTodos to R.string.todos_los_canales,
+            R.id.btnPeliculas to R.string.peliculas,
+            R.id.btnSeries to R.string.series,
             R.id.btnCategorias to R.string.categorias,
             R.id.btnFavoritos to R.string.favoritos_boton,
             R.id.btnAdultos to R.string.adultos_boton,
@@ -1538,9 +1585,12 @@ class MainActivity : AppCompatActivity() {
             R.id.btnComunidad to R.string.comunidad,
             R.id.btnListas to R.string.listas,
         ).forEach { (id, texto) ->
-            // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones.
+            // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones (y, si hay
+            // Películas/Series, también Categorías y Favoritos).
+            val hayCatalogo = ::pantallaCatalogo.isInitialized && !pantallaCatalogo.catalogo.vacio
             val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda ||
-                id == R.id.btnComunidad || id == R.id.btnAdultos
+                id == R.id.btnComunidad || id == R.id.btnAdultos ||
+                (hayCatalogo && (id == R.id.btnCategorias || id == R.id.btnFavoritos))
             findViewById<TextView>(id).apply {
                 text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)
@@ -1650,7 +1700,7 @@ class MainActivity : AppCompatActivity() {
         val k = e.keyCode
         // En el panel de Comunidad el control remoto solo navega entre sus botones.
         if (panelSocial.visibility == View.VISIBLE || panelCategorias.visibility == View.VISIBLE ||
-            panelAyuda.visibility == View.VISIBLE
+            panelAyuda.visibility == View.VISIBLE || pantallaCatalogo.visible
         ) return super.dispatchKeyEvent(e)
         // Escribiendo en el buscador: las teclas van al texto; ▼ baja a los resultados.
         if (etBuscar.hasFocus()) {
@@ -1831,6 +1881,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::pantallaCatalogo.isInitialized) pantallaCatalogo.refrescar()
         // Volvió de la pantalla de permisos: si ya se puede, se instala la actualización descargada.
         apkPendiente?.let { apk -> if (Actualizador.puedeInstalar(this) && apk.exists()) instalar(apk) }
     }
@@ -1851,7 +1902,8 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(vigilarVideo)
         handler.removeCallbacks(revisarPanel)
         handler.removeCallbacks(revisarActualizacionAuto)
-        player.pause()
+        // stop (no solo pausa): libera el búfer del canal en vivo mientras se ve una película.
+        player.stop()
     }
 
     override fun onDestroy() {
