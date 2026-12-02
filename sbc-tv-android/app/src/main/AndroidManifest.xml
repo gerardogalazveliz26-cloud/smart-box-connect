@@ -34,6 +34,13 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ReproductorActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Tema" />
+
         <!-- Entrega el APK descargado al instalador del sistema (Android 7+). -->
         <provider
             android:name="androidx.core.content.FileProvider"

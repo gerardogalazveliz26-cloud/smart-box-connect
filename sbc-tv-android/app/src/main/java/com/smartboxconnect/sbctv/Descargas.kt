@@ -5,6 +5,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okio.Buffer
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -215,4 +216,113 @@ object Xtream {
 
     /** En listas M3U de Xtream, las películas y series van en /movie/ y /series/: no son canales en vivo. */
     fun esVod(url: String): Boolean = "/movie/" in url || "/series/" in url
+
+    private fun limpio(t: String) = t.replace('\n', ' ').replace("\"", "").replace(",", " ").trim()
+
+    private fun categoriasDe(cliente: OkHttpClient, api: String, accion: String, ua: String): Map<String, String> =
+        runCatching {
+            val arr = JSONArray(Descargas.texto(cliente, "$api&action=$accion", ua))
+            (0 until arr.length()).associate { i -> arr.getJSONObject(i).let { it.optString("category_id") to it.optString("category_name") } }
+        }.getOrDefault(emptyMap())
+
+    /**
+     * Películas y series de la cuenta, como M3U marcado para la app (sbc-tipo="p" película, "s" serie).
+     * Las más recientes primero y hasta [max] de cada una (menos en equipos de gama baja). Los capítulos
+     * de cada serie se piden recién al abrirla (Xtream.capitulos).
+     */
+    fun m3uVod(cliente: OkHttpClient, c: Cuenta, ua: String, max: Int): String {
+        val api = "${c.base}/player_api.php?username=${Uri.encode(c.usuario)}&password=${Uri.encode(c.clave)}"
+        val sb = StringBuilder()
+        runCatching {
+            val cats = categoriasDe(cliente, api, "get_vod_categories", ua)
+            val arr = JSONArray(Descargas.texto(cliente, "$api&action=get_vod_streams", ua))
+            val items = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .sortedByDescending { it.optString("added").toLongOrNull() ?: 0 }.take(max)
+            for (o in items) {
+                val id = o.optString("stream_id")
+                if (id.isBlank()) continue
+                val ext = o.optString("container_extension").ifBlank { "mp4" }
+                sb.append("#EXTINF:-1 sbc-tipo=\"p\" tvg-logo=\"").append(o.optString("stream_icon").replace("\"", ""))
+                    .append("\" group-title=\"").append(limpio(cats[o.optString("category_id")] ?: "Películas"))
+                    .append("\" sbc-anio=\"").append(limpio(o.optString("year")))
+                    .append("\" sbc-rating=\"").append(limpio(o.optString("rating")))
+                    .append("\" sbc-agregado=\"").append(o.optString("added").filter { it.isDigit() })
+                    .append("\",").append(limpio(o.optString("name"))).append('\n')
+                    .append("${c.base}/movie/${c.usuario}/${c.clave}/$id.$ext").append('\n')
+            }
+        }
+        runCatching {
+            val cats = categoriasDe(cliente, api, "get_series_categories", ua)
+            val arr = JSONArray(Descargas.texto(cliente, "$api&action=get_series", ua))
+            val items = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .sortedByDescending { it.optString("last_modified").toLongOrNull() ?: 0 }.take(max / 2)
+            for (o in items) {
+                val id = o.optString("series_id")
+                if (id.isBlank()) continue
+                sb.append("#EXTINF:-1 sbc-tipo=\"s\" tvg-logo=\"").append(o.optString("cover").replace("\"", ""))
+                    .append("\" group-title=\"").append(limpio(cats[o.optString("category_id")] ?: "Series"))
+                    .append("\" sbc-anio=\"").append(limpio(o.optString("releaseDate").take(4)))
+                    .append("\" sbc-rating=\"").append(limpio(o.optString("rating")))
+                    .append("\" sbc-agregado=\"").append(o.optString("last_modified").filter { it.isDigit() })
+                    .append("\",").append(limpio(o.optString("name"))).append('\n')
+                    .append(urlSerie(c, id)).append('\n')
+            }
+        }
+        return sb.toString()
+    }
+
+    /** Serie de una cuenta: «xtserie:» + cuenta codificada + «#» + id (los capítulos se piden al abrirla). */
+    fun urlSerie(c: Cuenta, id: String): String =
+        "xtserie:" + android.util.Base64.encodeToString(
+            listOf(c.base, c.usuario, c.clave).joinToString("\u0001").toByteArray(), android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE,
+        ) + "#" + id
+
+    private fun deSerie(url: String): Pair<Cuenta, String>? = runCatching {
+        val (cod, id) = url.removePrefix("xtserie:").split("#", limit = 2)
+        val p = String(android.util.Base64.decode(cod, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)).split("\u0001")
+        Cuenta(p[0], p[1], p[2], "") to id
+    }.getOrNull()
+
+    /** Ficha de una película o serie de Xtream: argumento, fondo, género, reparto. */
+    class Ficha(val argumento: String, val fondo: String, val genero: String, val reparto: String, val duracion: String)
+
+    fun fichaPelicula(cliente: OkHttpClient, url: String, ua: String): Ficha? = runCatching {
+        val m = Regex("^(https?://[^/]+)/movie/([^/]+)/([^/]+)/(\\d+)").find(url) ?: return null
+        val (base, u, p, id) = m.destructured
+        val o = JSONObject(Descargas.texto(cliente, "$base/player_api.php?username=${Uri.encode(u)}&password=${Uri.encode(p)}&action=get_vod_info&vod_id=$id", ua))
+            .optJSONObject("info") ?: return null
+        Ficha(o.optString("plot").ifBlank { o.optString("description") }, primerFondo(o), o.optString("genre"),
+            o.optString("cast").ifBlank { o.optString("actors") }, o.optString("duration"))
+    }.getOrNull()
+
+    private fun primerFondo(o: JSONObject): String =
+        o.optJSONArray("backdrop_path")?.optString(0).orEmpty().ifBlank { o.optString("backdrop_path") }
+            .ifBlank { o.optString("cover_big").ifBlank { o.optString("movie_image") } }
+
+    /** Capítulos de una serie Xtream (con su ficha), ordenados por temporada y número. */
+    fun capitulos(cliente: OkHttpClient, url: String, ua: String): Pair<Ficha?, List<Capitulo>> {
+        val (c, id) = deSerie(url) ?: return null to emptyList()
+        val o = JSONObject(Descargas.texto(cliente, "${c.base}/player_api.php?username=${Uri.encode(c.usuario)}&password=${Uri.encode(c.clave)}&action=get_series_info&series_id=$id", ua))
+        val info = o.optJSONObject("info")
+        val ficha = info?.let { Ficha(it.optString("plot"), primerFondo(it), it.optString("genre"), it.optString("cast"), "") }
+        val salida = ArrayList<Capitulo>()
+        val eps = o.optJSONObject("episodes")
+        eps?.keys()?.forEach { temp ->
+            val arr = eps.optJSONArray(temp) ?: return@forEach
+            for (i in 0 until arr.length()) {
+                val e = arr.optJSONObject(i) ?: continue
+                val ext = e.optString("container_extension").ifBlank { "mp4" }
+                val inf = e.optJSONObject("info")
+                salida += Capitulo(
+                    temporada = e.optInt("season", temp.toIntOrNull() ?: 1),
+                    numero = e.optInt("episode_num", i + 1),
+                    nombre = e.optString("title"),
+                    url = "${c.base}/series/${c.usuario}/${c.clave}/${e.optString("id")}.$ext",
+                    imagen = inf?.optString("movie_image").orEmpty(),
+                    argumento = inf?.optString("plot").orEmpty(),
+                )
+            }
+        }
+        return ficha to salida.sortedWith(compareBy({ it.temporada }, { it.numero }))
+    }
 }

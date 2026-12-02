@@ -315,4 +315,84 @@ class CapturasTest {
             d.findViewById<TextView>(R.id.actEstado).apply { visibility = View.VISIBLE; text = d.resources.getString(R.string.act_descargando, 64) }
         }
     }
+
+    private fun titulos(serie: Boolean): List<Titulo> = listOf(
+        "Batman Inicia", "El vacío", "Duna", "Interestelar", "Coco", "Oppenheimer", "Intensamente 2", "Gladiador",
+    ).mapIndexed { i, n ->
+        Titulo("x$i", serie, n, "", if (i % 2 == 0) "Acción" else "Familia", "http://x/$i.mp4", "20${10 + i}", "${6 + i % 4}.${i}", 100L - i, "", "")
+    }
+
+    private fun catalogo(root: View, vertical: Boolean) {
+        root.findViewById<View>(R.id.splash).visibility = View.GONE
+        root.findViewById<View>(R.id.panelCatalogo).visibility = View.VISIBLE
+        root.findViewById<TextView>(R.id.catTitulo).setText(R.string.peliculas)
+        val dp = root.resources.displayMetrics.density
+        val ancho = root.resources.displayMetrics.widthPixels
+        val tarjeta = if (vertical) ((ancho - 60 * dp) / 3.3f).toInt() else (128 * dp).toInt()
+        val hero = if (vertical) (ancho * 0.62f).toInt() else (230 * dp).toInt()
+        val rv = root.findViewById<RecyclerView>(R.id.catFilas)
+        rv.layoutManager = LinearLayoutManager(root.context)
+        val t = titulos(false)
+        rv.adapter = FilasAdapter(tarjeta, hero, hero * 3 / 2, false, { if (it.id == "x1") 40 else -1 }, {}).apply {
+            filas = listOf(
+                FilasAdapter.Fila("", t, destacados = true),
+                FilasAdapter.Fila("Seguir viendo", t.drop(1).take(3)),
+                FilasAdapter.Fila("Acción", t.filter { it.categoria == "Acción" }),
+                FilasAdapter.Fila("Familia", t.filter { it.categoria == "Familia" }),
+            )
+        }
+    }
+
+    @Test
+    fun catalogo_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        catalogo(root, vertical = false)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun catalogo_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        catalogo(root, vertical = true)
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun ficha_serie_tv() {
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        root.findViewById<View>(R.id.splash).visibility = View.GONE
+        root.findViewById<View>(R.id.panelDetalle).visibility = View.VISIBLE
+        root.findViewById<TextView>(R.id.detNombre).text = "El vacío"
+        root.findViewById<TextView>(R.id.detMeta).text = "2025  ·  ★ 7.8  ·  Misterio"
+        root.findViewById<TextView>(R.id.detVer).text = root.resources.getString(R.string.cat_continuar_cap, 1, 3)
+        root.findViewById<TextView>(R.id.detMiLista).setText(R.string.cat_en_mi_lista)
+        root.findViewById<TextView>(R.id.detArgumento).text = "Un grupo de amigos encuentra una señal extraña que viene del bosque. Cada noche, la señal se hace más fuerte."
+        root.findViewById<View>(R.id.detTemporadasScroll).visibility = View.VISIBLE
+        val temps = root.findViewById<LinearLayout>(R.id.detTemporadas)
+        (1..3).forEach { n ->
+            val chip = LayoutInflater.from(root.context).inflate(R.layout.item_categoria, temps, false) as TextView
+            chip.text = root.resources.getString(R.string.cat_temporada, n); chip.isActivated = n == 1
+            temps.addView(chip)
+        }
+        val caps = root.findViewById<LinearLayout>(R.id.detCapitulos)
+        (1..4).forEach { n ->
+            val f = LayoutInflater.from(root.context).inflate(R.layout.item_capitulo, caps, false)
+            f.findViewById<TextView>(R.id.capNumeroGrande).text = n.toString()
+            f.findViewById<TextView>(R.id.capNombre).text = root.resources.getString(R.string.cat_capitulo, n, "Capítulo $n")
+            f.findViewById<TextView>(R.id.capArgumento).text = "La señal vuelve a aparecer."
+            if (n == 3) f.findViewById<android.widget.ProgressBar>(R.id.capProgreso).apply { visibility = View.VISIBLE; progress = 45 }
+            caps.addView(f)
+        }
+        paparazzi.snapshot(root)
+    }
+
+    @Test
+    fun barra_con_catalogo_celular() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = celular)
+        val root = paparazzi.inflate<View>(R.layout.activity_main)
+        llenar(root, foco = -1)
+        root.findViewById<View>(R.id.filaSecciones).visibility = View.VISIBLE
+        paparazzi.snapshot(root)
+    }
 }
