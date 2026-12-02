@@ -1,5 +1,12 @@
 [
   {
+    "nombre": "sbc tv nueva",
+    "descripcion": "aplicación creada por Smartboxconnect",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/sbc-tv-nueva.png",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-sbc-tv-nueva-v2.9.2\/sbc-tv-nueva-2.9.2.apk",
+    "categoria": "Streaming"
+  },
+  {
     "nombre": "BoxiLink vpn",
     "descripcion": "aplicación creada por Smartboxconnect",
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/boxi-vpn.png",
