@@ -41,6 +41,11 @@
             android:screenOrientation="sensorLandscape"
             android:theme="@style/Tema" />
 
+        <!-- Google Cast (Chromecast / Google TV) -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.smartboxconnect.sbctv.OpcionesCast" />
+
         <!-- Entrega el APK descargado al instalador del sistema (Android 7+). -->
         <provider
             android:name="androidx.core.content.FileProvider"

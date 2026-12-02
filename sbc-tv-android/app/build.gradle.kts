@@ -31,7 +31,7 @@ android {
         // Cada compilación de GitHub Actions sube el número (1000 + n.º de ejecución): así cada cambio
         // publicado en main llega como actualización a los equipos (updates/sbc-tv.json).
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1000 + it } ?: 33
-        versionName = "2.8.0"
+        versionName = "2.9.0"
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
         // Canales que se suman de las cuentas Xtream por nombre («TVN|chile;Otro|pais»).
@@ -122,5 +122,8 @@ dependencies {
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
     implementation("com.google.zxing:core:3.5.3")
+    // Transmitir a Chromecast / Google TV (solo se usa si el equipo tiene Google Play Services).
+    implementation("com.google.android.gms:play-services-cast-framework:21.5.0")
+    implementation("androidx.mediarouter:mediarouter:1.7.0")
     testImplementation("junit:junit:4.13.2")
 }

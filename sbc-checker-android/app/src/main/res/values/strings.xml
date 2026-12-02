@@ -30,4 +30,6 @@
     <string name="notif_revisando">Revisando canales…</string>
     <string name="notif_pausado">Revisión en pausa</string>
     <string name="notif_terminado">Revisión terminada: %1$d funcionan</string>
+    <string name="abrir_archivo">Abrir archivo .m3u del equipo</string>
+    <string name="sin_selector">Este equipo no tiene un selector de archivos. Abre la lista desde el administrador de archivos con «Abrir con SBC Checker».</string>
 </resources>

@@ -62,6 +62,7 @@ class ReproductorActivity : AppCompatActivity() {
     private var nombres: List<String> = emptyList()
     private var urls: List<String> = emptyList()
     private var actual = 0
+    private lateinit var transmision: Transmision
 
     private val guardarCada = object : Runnable {
         override fun run() {
@@ -87,6 +88,20 @@ class ReproductorActivity : AppCompatActivity() {
         val arriba = findViewById<View>(R.id.vodArriba)
         vista.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> arriba.visibility = v })
         btnSiguiente.setOnClickListener { siguiente() }
+        transmision = Transmision(
+            this, findViewById(R.id.vodBotonCast),
+            actual = { urls.getOrNull(actual)?.let { Transmision.Medio(listOf(titulo, nombres.getOrNull(actual).orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(" · "), it, "", enVivo = false, posicion = player.currentPosition) } },
+            alConectar = {
+                guardar(); player.pause()
+                tvEstado.text = getString(R.string.cast_en_tv); tvEstado.visibility = View.VISIBLE
+            },
+            alDesconectar = { tvEstado.visibility = View.GONE },
+        )
+        findViewById<View>(R.id.vodTransmitir).apply {
+            // En TV no hace falta transmitir.
+            visibility = if (Equipo.pareceTv(this@ReproductorActivity)) View.GONE else View.VISIBLE
+            setOnClickListener { transmision.elegir() }
+        }
 
         val gamaBaja = Equipo.gamaBaja(this)
         val cliente = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
@@ -188,7 +203,17 @@ class ReproductorActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (::player.isInitialized) player.play()
+        if (::player.isInitialized && !(::transmision.isInitialized && transmision.transmitiendo)) player.play()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::transmision.isInitialized) transmision.alReanudar()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::transmision.isInitialized) transmision.alPausar()
     }
 
     override fun onStop() {

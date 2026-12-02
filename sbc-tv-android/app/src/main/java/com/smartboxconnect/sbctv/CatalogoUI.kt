@@ -180,6 +180,8 @@ class PantallaCatalogo(
     private val act: AppCompatActivity,
     private val cliente: OkHttpClient,
     private val gamaBaja: Boolean,
+    /** Se llama al cerrar el catálogo; el parámetro dice si era el de +18. */
+    private val alCerrar: (Boolean) -> Unit = {},
 ) {
     private val panel: View = act.findViewById(R.id.panelCatalogo)
     private val detalle: View = act.findViewById(R.id.panelDetalle)
@@ -190,7 +192,12 @@ class PantallaCatalogo(
     private val dp = act.resources.displayMetrics.density
 
     var catalogo: Catalogo = Catalogo.VACIO
-        set(v) { field = v; if (panel.visibility == View.VISIBLE) pintar() }
+        set(v) { field = v; if (panel.visibility == View.VISIBLE && !modoAdultos) pintar() }
+    /** Películas y videos +18: solo se ven desde el apartado +18, con clave. */
+    var adultos: Catalogo = Catalogo.VACIO
+        set(v) { field = v; if (panel.visibility == View.VISIBLE && modoAdultos) pintar() }
+    private var modoAdultos = false
+    private val fuente get() = if (modoAdultos) adultos else catalogo
     private var series = false
     private var abierto: Titulo? = null
     private var tarjetaOrigen: View? = null
@@ -233,18 +240,19 @@ class PantallaCatalogo(
         return if (v.duracion > 0) (v.posicion * 100 / v.duracion).toInt().coerceIn(1, 99) else -1
     }
 
-    fun abrir(series: Boolean) {
+    fun abrir(series: Boolean, adultos: Boolean = false) {
         this.series = series
+        modoAdultos = adultos
         val (tarjeta, heroAncho, heroAlto) = medidas()
         adFilas = FilasAdapter(tarjeta, heroAncho, heroAlto, !gamaBaja, ::avanceDe, ::abrirDetalle)
         adResultados = TarjetasAdapter(tarjeta, !gamaBaja, ::avanceDe, ::abrirDetalle)
         val vertical = act.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
         act.findViewById<TextView>(R.id.catTitulo).apply {
-            setText(if (series) R.string.series else R.string.peliculas)
+            if (adultos) setText(R.string.adultos_catalogo_titulo) else setText(if (series) R.string.series else R.string.peliculas)
             textSize = if (vertical) 19f else 24f
         }
         act.findViewById<ImageView>(R.id.catIcono).apply {
-            setImageResource(if (series) R.drawable.ic_cat_series else R.drawable.ic_cat_peliculas)
+            setImageResource(if (adultos) R.drawable.ic_candado else if (series) R.drawable.ic_cat_series else R.drawable.ic_cat_peliculas)
             // Celular vertical: sin el ícono, para que el buscador tenga espacio.
             visibility = if (vertical) View.GONE else View.VISIBLE
         }
@@ -258,9 +266,11 @@ class PantallaCatalogo(
     }
 
     fun cerrar() {
+        val eraAdultos = modoAdultos && panel.visibility == View.VISIBLE
         detalle.visibility = View.GONE
         panel.visibility = View.GONE
         abierto = null
+        if (eraAdultos) { modoAdultos = false; alCerrar(true) }
     }
 
     /** Atrás: primero cierra la ficha, luego el catálogo. Devuelve false si no había nada abierto. */
@@ -280,7 +290,11 @@ class PantallaCatalogo(
 
     private fun pintar() {
         vistos = progreso.vistos()
-        val todos = if (series) catalogo.series else catalogo.peliculas
+        val todos = when {
+            modoAdultos -> fuente.peliculas + fuente.series
+            series -> catalogo.series
+            else -> catalogo.peliculas
+        }
         val q = normal(buscar.text?.toString().orEmpty())
         if (q.isNotEmpty()) {
             val res = todos.filter { normal(it.nombre).contains(q) }.take(300)
@@ -298,9 +312,9 @@ class PantallaCatalogo(
         val recientes = todos.filter { it.agregado > 0 }.sortedByDescending { it.agregado }
         val destacados = (recientes.ifEmpty { todos }).filter { it.poster.isNotBlank() }.take(10)
         if (destacados.size >= 3) salida += FilasAdapter.Fila("", destacados, destacados = true)
-        val enCurso = vistos.mapNotNull { v -> catalogo.titulo(v.tituloId)?.takeIf { it.esSerie == series } }.distinctBy { it.id }
+        val enCurso = vistos.mapNotNull { v -> fuente.titulo(v.tituloId)?.takeIf { modoAdultos || it.esSerie == series } }.distinctBy { it.id }
         if (enCurso.isNotEmpty()) salida += FilasAdapter.Fila(act.getString(R.string.cat_seguir_viendo), enCurso)
-        val mios = progreso.miLista.mapNotNull { catalogo.titulo(it)?.takeIf { t -> t.esSerie == series } }
+        val mios = progreso.miLista.mapNotNull { fuente.titulo(it)?.takeIf { t -> modoAdultos || t.esSerie == series } }
         if (mios.isNotEmpty()) salida += FilasAdapter.Fila(act.getString(R.string.cat_fila_mi_lista), mios)
         if (recientes.size >= 6) salida += FilasAdapter.Fila(act.getString(R.string.cat_recientes), recientes.take(40))
         // Una fila por género (los más grandes primero), con lo más nuevo adelante.
