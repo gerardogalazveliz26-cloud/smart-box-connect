@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1056,
-  "versionName": "2.8.0",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.8.0/sbc-tv-2.8.0.apk",
-  "sha256": "4ffd0e6ac1cd206831589fe8000105de4b57647be111d079de8f16e2455db7df",
-  "notes": "• Nuevo: Películas y Series. Si tu lista las trae, aparecen con portadas, géneros, «Seguir viendo» y «Mi lista».\n• Reproductor de películas: adelanta, retrocede, recuerda dónde quedaste y pasa solo al siguiente capítulo.\n• En vivo sigue igual de rápido, con Boxi y la bandera de cada canal.",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1056"
+  "versionCode": 1060,
+  "versionName": "2.9.0",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.0/sbc-tv-2.9.0.apk",
+  "sha256": "0bff2a649bc7bd38caa796522ff688fff882fdf10727aa1eea81b71c3360fadd",
+  "notes": "• Nuevo: transmite a tu TV desde el celular. Chromecast / Google TV o duplicar pantalla (Smart View, Miracast).\n• +18 con canales y catálogo de películas y videos (con clave).\n• Películas y Series con «Seguir viendo» y «Mi lista».",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1060"
 }
