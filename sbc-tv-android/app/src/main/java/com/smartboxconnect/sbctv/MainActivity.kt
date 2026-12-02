@@ -384,8 +384,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Listas del APK + las del panel (cifradas) + las públicas de updates/sbc-tv-config.json. */
-    private fun obtenerPrincipal(): List<Fuente> =
-        (Ofuscado.listas() + leerPanel() + leerConfig()).distinctBy { it.url }
+    /**
+     * Lista principal = SOLO lo que se carga desde el panel (panel/sbc-tv.html). La config remota
+     * (updates/sbc-tv-config.json) ya no agrega listas: solo ajusta canales excluidos y categorías.
+     */
+    private fun obtenerPrincipal(): List<Fuente> {
+        leerConfig()
+        val panel = leerPanel().distinctBy { it.url }
+        limpiarCopias(panel)
+        return panel
+    }
+
+    /** Borra las copias guardadas de listas que ya no se usan (las precargadas de antes): libera espacio. */
+    private fun limpiarCopias(panel: List<Fuente>) {
+        val usadas = (panel + prefs.fuentes).map { archivoCache(it.url).name }.toSet()
+        filesDir.listFiles { f -> f.name.startsWith("lista_v3_") && f.name !in usadas }?.forEach { it.delete() }
+    }
 
     /** Cambió algo de la lista principal (listas, canales excluidos o categorías). */
     private fun firmaPrincipal() = principal.joinToString("|") { it.url } + "#" + excluir.sorted() + "#" + conCategorias + "#" + incluir
@@ -443,11 +457,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Lee updates/sbc-tv-config.json: {"enabled": true, "listas": [{"nombre": "...", "url": "..."}]}
-     * (también acepta {"nombre": "...", "url": "..."}). Si no hay internet, usa la última copia.
-     */
-    private fun leerConfig(): List<Fuente> {
+    /** Ajustes de updates/sbc-tv-config.json: canales excluidos, canales sumados por nombre y categorías. */
+    private fun leerConfig() {
         val texto = runCatching {
             val req = Request.Builder().url(BuildConfig.CONFIG_URL).header("Cache-Control", "no-cache").build()
             clienteRapido.newCall(req).execute().use { r ->
@@ -458,8 +469,8 @@ class MainActivity : AppCompatActivity() {
         excluir = BuildConfig.EXCLUIR.split("|").map { Lista.clave(it) }.filter { it.isNotEmpty() }.toSet()
         incluir = BuildConfig.INCLUIR.split(";").map { it.trim() }.filter { it.isNotEmpty() }
         conCategorias = BuildConfig.CATEGORIAS
-        if (texto == null) return emptyList()
-        return runCatching {
+        if (texto == null) return
+        runCatching {
             val o = org.json.JSONObject(texto)
             o.optJSONArray("excluir")?.let { arr ->
                 excluir = (0 until arr.length()).map { Lista.clave(arr.optString(it)) }.filter { it.isNotEmpty() }.toSet()
@@ -468,20 +479,7 @@ class MainActivity : AppCompatActivity() {
             o.optJSONArray("incluir")?.let { arr ->
                 incluir = (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() }
             }
-            if (!o.optBoolean("enabled", true)) return emptyList()
-            val salida = ArrayList<Fuente>()
-            o.optJSONArray("listas")?.let { arr ->
-                for (i in 0 until arr.length()) {
-                    val l = arr.optJSONObject(i) ?: continue
-                    val url = l.optString("url").trim()
-                    if (esFuenteValida(url)) salida += Fuente(l.optString("nombre").ifBlank { "Lista" }, url)
-                }
-            }
-            o.optString("url").trim().takeIf { esFuenteValida(it) }?.let {
-                salida += Fuente(o.optString("nombre").ifBlank { "Lista" }, it)
-            }
-            salida
-        }.getOrDefault(emptyList())
+        }
     }
 
     /** Versión 1.x: la lista precargada se guardaba como lista del usuario y la selección era un índice. */

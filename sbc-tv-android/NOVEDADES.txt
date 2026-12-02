@@ -1,5 +1,4 @@
-• Más liviana y estable en equipos de gama baja: las listas grandes ya no congelan la app.
+• Lista principal renovada: ahora muestra solo los canales seleccionados por Smart Box Connect.
+• Más liviana y estable en equipos de gama baja.
 • Elige dónde usarás SBC TV: TV / TV Box o Celular / Tablet, cada uno optimizado.
-• Boxi viaja por el mundo: en la barra del canal aparece con la bandera de su país.
-• Nuevo diseño con contrastes modernos y acabados metalizados.
-• Las actualizaciones llegan solas: te avisamos y se instalan encima.
+• Boxi viaja por el mundo con la bandera de cada canal.
