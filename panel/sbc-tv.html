@@ -104,6 +104,15 @@
     </div>
     <div class="btns"><button id="agregarArchivo">Agregar archivo .m3u</button></div>
 
+    <label style="margin-top:16px">…o agrega un plugin de Kino: enlace de GitHub o archivo .kinoplugin</label>
+    <div class="row-add">
+      <div><input id="pUrl" placeholder="https://github.com/usuario/kino-plugin-…"></div>
+      <div><input id="pArchivo" type="file" accept=".kinoplugin,.zip,application/zip"></div>
+    </div>
+    <div class="btns"><button id="agregarPlugin">Agregar plugin</button></div>
+    <div class="nota">El panel ejecuta el plugin aislado en este navegador, toma sus listas de canales y las suma a la
+      lista principal. Los equipos solo reciben listas: no instalan ni ejecutan el plugin.</div>
+
     <div id="listas"><div class="vacio">Conéctate para ver las listas.</div></div>
     <div class="pendiente" id="pendiente">Hay cambios sin guardar.</div>
     <div class="btns"><button class="primary" id="guardar" disabled>Guardar cambios</button></div>
@@ -225,14 +234,15 @@ function pintar() {
     fila.querySelector(".nombre").textContent = l.nombre;
     const url = fila.querySelector(".url");
     const esArchivo = l.url.startsWith("archivo:");
-    url.textContent = esArchivo ? `Archivo .m3u${l.canales ? " · " + l.canales + " canales" : ""}` : ocultarUrl(l.url);
+    const base = esArchivo ? `Archivo .m3u${l.canales ? " · " + l.canales + " canales" : ""}` : ocultarUrl(l.url);
+    url.textContent = l.plugin ? `Plugin ${l.plugin} · ${base}` : base;
     if (esArchivo) fila.querySelector(".ver").style.display = "none";
     const sw = fila.querySelector(".switch");
     sw.checked = l.activa;
     sw.onchange = () => { l.activa = sw.checked; pintar(); marcarCambios(true); };
     fila.querySelector(".ver").onclick = (e) => {
       const visible = url.textContent === l.url;
-      url.textContent = visible ? ocultarUrl(l.url) : l.url;
+      url.textContent = visible ? (l.plugin ? `Plugin ${l.plugin} · ` : "") + ocultarUrl(l.url) : l.url;
       e.target.textContent = visible ? "Ver URL" : "Ocultar";
     };
     const subir = fila.querySelector(".subir");
@@ -269,7 +279,8 @@ async function cargar() {
       let datos;
       try { datos = await descifrar(JSON.parse(dec.decode(unb64(r.content))), clave); }
       catch (e) { throw new Error("La clave del panel no coincide con la del archivo guardado."); }
-      listas = (datos.listas || []).map((l) => ({ nombre: l.nombre || "Lista", url: l.url || "", activa: l.activa !== false, ...(l.canales ? { canales: l.canales } : {}) }));
+      listas = (datos.listas || []).map((l) => ({ nombre: l.nombre || "Lista", url: l.url || "", activa: l.activa !== false,
+        ...(l.canales ? { canales: l.canales } : {}), ...(l.plugin ? { plugin: l.plugin } : {}), ...(l.origen ? { origen: l.origen } : {}) }));
       const fecha = datos.updated ? new Date(datos.updated).toLocaleString() : "—";
       show(msg, "ok", `Conectado. ${listas.length} lista(s). Último cambio: ${fecha}.`);
     }
@@ -371,6 +382,172 @@ $("agregar").onclick = () => {
   $("nNombre").value = ""; $("nUrl").value = "";
   pintar(); marcarCambios(true);
   show(msg, "info", "Lista agregada. Pulsa «Guardar cambios» para enviarla a los equipos.");
+};
+// ---------------------------------------------------------------- plugins de Kino
+// Un plugin de Kino (.kinoplugin = zip con kino-plugin.json + plugin.js) dice qué listas M3U cargar. El panel lo
+// ejecuta en un iframe aislado (sin acceso a este panel, su token ni su clave), le pide sus listas con
+// liveCategories() y las agrega como listas normales. Los equipos nunca ejecutan el código del plugin.
+
+/** Lee un .zip con las herramientas del navegador (sin librerías): devuelve { nombre: Uint8Array }. */
+async function leerZip(buf) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf);
+  let fin = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { fin = i; break; }
+  if (fin < 0) throw new Error("El archivo no es un .kinoplugin válido.");
+  const total = v.getUint16(fin + 10, true);
+  let p = v.getUint32(fin + 16, true);
+  const out = {};
+  for (let n = 0; n < total; n++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const metodo = v.getUint16(p + 10, true), comp = v.getUint32(p + 20, true);
+    const ln = v.getUint16(p + 28, true), le = v.getUint16(p + 30, true), lc = v.getUint16(p + 32, true);
+    const local = v.getUint32(p + 42, true);
+    const nombre = dec.decode(u8.subarray(p + 46, p + 46 + ln));
+    const ini = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const datos = u8.subarray(ini, ini + comp);
+    if (metodo === 0) out[nombre] = datos;
+    else if (metodo === 8) out[nombre] = new Uint8Array(await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    p += 46 + ln + le + lc;
+  }
+  return out;
+}
+
+/** Archivos del plugin desde GitHub (repositorio público): kino-plugin.json y su código, en main o master. */
+async function pluginDeGithub(enlace) {
+  const m = enlace.match(/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/(?:tree|blob)\/([^\/?#]+))?(?:[\/?#]|$)/i);
+  if (!m) throw new Error("Pega el enlace del repositorio del plugin, por ejemplo https://github.com/usuario/kino-plugin-…");
+  const [, dueno, repo, rama] = m;
+  for (const r of rama ? [rama] : ["main", "master"]) {
+    const base = `https://raw.githubusercontent.com/${dueno}/${repo}/${r}/`;
+    const res = await fetch(base + "kino-plugin.json", { cache: "no-store" });
+    if (!res.ok) continue;
+    const manifiesto = await res.json();
+    const codigo = await fetch(base + (manifiesto.entry || "plugin.js"), { cache: "no-store" });
+    if (!codigo.ok) throw new Error("No se encontró el código del plugin en el repositorio.");
+    return { manifiesto, codigo: await codigo.text(), origen: `https://github.com/${dueno}/${repo}` };
+  }
+  throw new Error("No se encontró kino-plugin.json en ese repositorio (¿es público y es un plugin de Kino?).");
+}
+
+async function pluginDeArchivo(f) {
+  const z = await leerZip(await f.arrayBuffer());
+  if (!z["kino-plugin.json"]) throw new Error("Ese archivo no trae kino-plugin.json: no es un plugin de Kino.");
+  const manifiesto = JSON.parse(dec.decode(z["kino-plugin.json"]));
+  const entrada = z[manifiesto.entry || "plugin.js"];
+  if (!entrada) throw new Error("El plugin no trae su código (" + (manifiesto.entry || "plugin.js") + ").");
+  return { manifiesto, codigo: dec.decode(entrada), origen: "archivo " + f.name };
+}
+
+/** Ejecuta el plugin en un iframe aislado (origen opaco) y devuelve lo que entrega para «En vivo». */
+function ejecutarPlugin(manifiesto, codigo) {
+  return new Promise((resolver, rechazar) => {
+    const marco = document.createElement("iframe");
+    marco.sandbox = "allow-scripts";
+    marco.style.display = "none";
+    const cerrar = () => { window.removeEventListener("message", alRecibir); marco.remove(); };
+    const reloj = setTimeout(() => { cerrar(); rechazar(new Error("El plugin no respondió a tiempo.")); }, 25000);
+    function alRecibir(e) {
+      if (e.source !== marco.contentWindow) return;
+      const d = e.data || {};
+      if (d.listo) return marco.contentWindow.postMessage({ manifiesto, codigo }, "*");
+      clearTimeout(reloj); cerrar();
+      d.error ? rechazar(new Error("El plugin falló: " + d.error)) : resolver(d);
+    }
+    window.addEventListener("message", alRecibir);
+    marco.srcdoc = `<!doctype html><meta charset="utf-8"><script type="module">
+      const avisar = (d) => parent.postMessage(d, "*");
+      addEventListener("message", async (e) => {
+        try {
+          const { manifiesto, codigo } = e.data;
+          const defecto = {};
+          for (const s of manifiesto.settings || []) defecto[s.key] = s.type === "list" ? [] : s.default;
+          globalThis.kino = {
+            lang: "es",
+            config: { get: (k) => defecto[k] },
+            error: (code, message, extra) => Object.assign(new Error(message), { code }, extra || {}),
+            log: () => {}, console: { log() {} },
+            fetch: async (url, op = {}) => {
+              const c = new AbortController(); const t = setTimeout(() => c.abort(), op.timeoutMs || 15000);
+              try { const r = await fetch(url, { headers: op.headers, signal: c.signal }); const txt = await r.text();
+                return { ok: r.ok, status: r.status, text: () => txt, json: () => JSON.parse(txt) }; }
+              catch (err) { throw Object.assign(new Error("network"), { code: c.signal.aborted ? "timeout" : "network" }); }
+              finally { clearTimeout(t); }
+            },
+          };
+          const m = await import(URL.createObjectURL(new Blob([codigo], { type: "text/javascript" })));
+          if (typeof m.liveCategories !== "function") throw new Error("no tiene canales en vivo (liveCategories)");
+          const categorias = (await m.liveCategories()) || [];
+          // Categorías sin lista: se piden sus canales (si el plugin los entrega directamente).
+          const canales = [];
+          for (const c of categorias) {
+            if (c && c.playlist) continue;
+            if (typeof m.liveChannels !== "function") continue;
+            const r = await m.liveChannels(c);
+            for (const it of (r && r.items) || []) canales.push({ ...it, _grupo: c.name || c.title || c.id || "" });
+          }
+          avisar({ categorias: JSON.parse(JSON.stringify(categorias)), canales: JSON.parse(JSON.stringify(canales)) });
+        } catch (err) { avisar({ error: String((err && err.message) || err) }); }
+      });
+      avisar({ listo: true });
+    <\/script>`;
+    document.body.appendChild(marco);
+  });
+}
+
+/** Canales sueltos de un plugin → texto M3U (se guarda cifrado como archivo, igual que «Agregar archivo .m3u»). */
+function canalesAM3u(canales) {
+  const limpio = (t) => String(t || "").replace(/[\r\n",]/g, " ").trim();
+  let out = "#EXTM3U\n";
+  for (const c of canales) {
+    const url = c.url || c.stream || c.streamUrl || (c.streams && c.streams[0] && c.streams[0].url) || "";
+    if (!/^https?:\/\//i.test(url)) continue;
+    out += `#EXTINF:-1 tvg-logo="${limpio(c.logo || c.image || c.poster)}" group-title="${limpio(c.group || c.category || c._grupo)}",${limpio(c.name || c.title || "Canal")}\n${url}\n`;
+  }
+  return out;
+}
+
+$("agregarPlugin").onclick = async () => {
+  const msg = $("msgListas");
+  if (!conectado) return show(msg, "err", "Primero conéctate (sección 1).");
+  const f = $("pArchivo").files && $("pArchivo").files[0];
+  const enlace = $("pUrl").value.trim();
+  if (!f && !enlace) return show(msg, "err", "Pega el enlace de GitHub del plugin o elige un archivo .kinoplugin.");
+  $("agregarPlugin").disabled = true;
+  try {
+    show(msg, "info", "Leyendo el plugin…");
+    const { manifiesto, codigo, origen } = f ? await pluginDeArchivo(f) : await pluginDeGithub(enlace);
+    const nombre = manifiesto.name || manifiesto.id || "Plugin";
+    const etiqueta = `${nombre} ${manifiesto.version || ""}`.trim();
+    show(msg, "info", `Ejecutando «${etiqueta}» de forma aislada…`);
+    const { categorias, canales } = await ejecutarPlugin(manifiesto, codigo);
+    const urls = categorias.map((c) => c && c.playlist && c.playlist.url).filter((u) => /^https?:\/\//i.test(u || ""));
+    let agregadas = 0;
+    urls.forEach((url, i) => {
+      if (listas.some((l) => l.url === url)) return;
+      listas.push({ nombre: urls.length > 1 ? `${nombre} (${i + 1})` : nombre, url, activa: true, plugin: etiqueta, origen });
+      agregadas++;
+    });
+    if (canales.length) {
+      const texto = canalesAM3u(canales);
+      const n = (texto.match(/^#EXTINF/gm) || []).length;
+      if (n) {
+        const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        archivosNuevos[id] = texto;
+        listas.push({ nombre: `${nombre} (canales)`, url: `archivo:${id}`, activa: true, canales: n, plugin: etiqueta, origen });
+        agregadas++;
+      }
+    }
+    if (!agregadas) {
+      return show(msg, "err", urls.length ? "Las listas de ese plugin ya estaban agregadas." : "El plugin no entregó listas ni canales en vivo.");
+    }
+    $("pUrl").value = ""; $("pArchivo").value = "";
+    pintar(); marcarCambios(true);
+    show(msg, "info", `Plugin «${etiqueta}»: ${agregadas} lista(s) agregada(s). Pulsa «Guardar cambios» para enviarlas a los equipos.`);
+  } catch (e) {
+    show(msg, "err", e.message);
+  } finally {
+    $("agregarPlugin").disabled = false;
+  }
 };
 $("guardar").onclick = guardar;
 $("conectar").onclick = cargar;
