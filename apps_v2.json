@@ -1,5 +1,12 @@
 [
   {
+    "nombre": "Xuper Hibrido",
+    "descripcion": "aplicación modificada por Smartboxconnect",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-hibrido-sbc.png",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-hibrido-sbc-v4.35.1\/xuper-hibrido-sbc-4.35.1.apk",
+    "categoria": "Streaming"
+  },
+  {
     "nombre": "mod TV latino",
     "descripcion": "aplicación modificada por Smartboxconnect",
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/tv-latino.png",

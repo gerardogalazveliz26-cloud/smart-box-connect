@@ -732,5 +732,19 @@
     ],
     "fecha": "2026-11-30T19:53:14Z",
     "codigo_downloader": ""
+  },
+  "xuper-hibrido-sbc": {
+    "nombre": "Xuper Hibrido",
+    "version": "4.35.1",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-hibrido-sbc-v4.35.1\/xuper-hibrido-sbc-4.35.1.apk",
+    "url_downloader": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-publisher-production-current\/xuper-hibrido-sbc.apk",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-hibrido-sbc.png",
+    "sha256": "4c341cb6350181ea8485d2c5d59cf0fc0742269ef1b3af3b15b215690852b6fa",
+    "size_bytes": 126229593,
+    "objetivos": [
+      "tv"
+    ],
+    "fecha": "2026-12-02T00:47:50Z",
+    "codigo_downloader": ""
   }
 }
