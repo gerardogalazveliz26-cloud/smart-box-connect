@@ -238,8 +238,19 @@ class PantallaCatalogo(
         val (tarjeta, heroAncho, heroAlto) = medidas()
         adFilas = FilasAdapter(tarjeta, heroAncho, heroAlto, !gamaBaja, ::avanceDe, ::abrirDetalle)
         adResultados = TarjetasAdapter(tarjeta, !gamaBaja, ::avanceDe, ::abrirDetalle)
-        act.findViewById<TextView>(R.id.catTitulo).setText(if (series) R.string.series else R.string.peliculas)
-        act.findViewById<ImageView>(R.id.catIcono).setImageResource(if (series) R.drawable.ic_cat_series else R.drawable.ic_cat_peliculas)
+        val vertical = act.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        act.findViewById<TextView>(R.id.catTitulo).apply {
+            setText(if (series) R.string.series else R.string.peliculas)
+            textSize = if (vertical) 19f else 24f
+        }
+        act.findViewById<ImageView>(R.id.catIcono).apply {
+            setImageResource(if (series) R.drawable.ic_cat_series else R.drawable.ic_cat_peliculas)
+            // Celular vertical: sin el ícono, para que el buscador tenga espacio.
+            visibility = if (vertical) View.GONE else View.VISIBLE
+        }
+        buscar.hint = act.getString(if (vertical) R.string.buscar else R.string.cat_buscar)
+        act.findViewById<View>(R.id.catCabecera).setPadding(((if (vertical) 16 else 28) * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+        filas.setPadding(((if (vertical) 12 else 22) * dp).toInt(), 0, 0, (28 * dp).toInt())
         buscar.setText("")
         panel.visibility = View.VISIBLE
         pintar()
