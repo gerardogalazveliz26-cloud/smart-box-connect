@@ -21,7 +21,9 @@ import java.text.Normalizer
  *     también sirve con servidores que bloquean a las apps), y luego directo;
  *  2. el logo que corresponde a su nombre en assets/logos.json (base pública de iptv-org), igual.
  * Las direcciones que fallan se recuerdan y no se vuelven a esperar.
- * Si nada carga, se muestra un ícono generado: el nombre corto del canal sobre un color propio.
+ * Si el canal no tiene logo o no carga ninguno, se muestra el logo de SBC TV.
+ * Los «logos de relleno» (la misma imagen puesta a decenas de canales distintos) se descartan antes
+ * (Logos.sinRelleno) para buscar el logo correcto por nombre.
  *
  * Además, los logos oscuros (negro o azul oscuro sobre transparente) se ponen sobre una placa clara.
  */
@@ -91,63 +93,33 @@ object Logos {
         return (listOfNotNull(buenas[c.url]) + todas).distinct().filter { it !in fallidas }
     }
 
-    private val PALETA = listOf(
-        0xFF1565D8 to 0xFF0B2E6B, 0xFF7C3AED to 0xFF3B0D7A, 0xFF0F9F8F to 0xFF06463F, 0xFFE11D48 to 0xFF6B0A22,
-        0xFFEA580C to 0xFF6B2606, 0xFF16A34A to 0xFF0A4A22, 0xFFDB2777 to 0xFF661136, 0xFF4F46E5 to 0xFF1E1A6B,
-        0xFF0891B2 to 0xFF073E4D, 0xFFCA8A04 to 0xFF5A3D02, 0xFF64748B to 0xFF1E293B, 0xFF9333EA to 0xFF46106E,
-    ).map { (a, b) -> a.toInt() to b.toInt() }
+    /**
+     * Logos de relleno: una misma imagen usada por [MINIMO_RELLENO] o más canales de nombre distinto
+     * (por ejemplo, 1.917 canales con el mismo logo genérico). Se quitan para buscar el logo por nombre.
+     */
+    private const val MINIMO_RELLENO = 25
 
-    private val RELLENO = setOf(
-        "canal", "tv", "hd", "fhd", "uhd", "sd", "4k", "el", "la", "los", "las", "de", "del", "the", "channel",
-        "television", "televisión", "señal", "senal", "network", "live", "en", "vivo", "y", "&",
-    )
-
-    /** Nombre corto para el ícono generado: «TVN», «ESPN 2», «Discovery\nKids», «13». */
-    fun sigla(nombre: String): String {
-        val limpio = Lista.limpiarNombre(nombre)
-            .replace(Regex("[\\[(].*?[\\])]"), " ")
-            .replace(Regex("^\\s*[A-Za-z]{2,3}\\s*[:|•\\-–]\\s*"), "")
-        val palabras = limpio.split(Regex("[^\\p{L}\\p{N}+!]+")).filter { it.isNotBlank() }
-        val utiles = palabras.filter { it.lowercase() !in RELLENO }.ifEmpty { palabras }
-        val numero = utiles.firstOrNull { p -> p.all { it.isDigit() } }
-        val texto = utiles.filter { p -> !p.all { it.isDigit() } }
-        if (texto.isEmpty()) return numero ?: "TV"
-        val dos = texto.take(2)
-        val base = when {
-            dos.size == 2 && dos.sumOf { it.length } <= 14 && dos.all { it.length <= 9 } -> dos.joinToString("\n")
-            // Una palabra: completa (hasta 13 letras, con letra más chica) para que se reconozca.
-            texto[0].length <= 13 -> texto[0]
-            texto.size >= 2 -> texto.take(3).joinToString("") { it.first().uppercase() }
-            else -> texto[0].take(11) + "…"
-        }
-        val conMayus = if (base == base.lowercase()) base.replaceFirstChar { it.uppercase() } else base
-        return if (numero != null && conMayus.length + numero.length <= 10) "$conMayus $numero" else conMayus
+    fun sinRelleno(canales: List<Canal>): List<Canal> {
+        val nombresPorLogo = HashMap<String, MutableSet<String>>()
+        for (c in canales) if (c.logo.isNotBlank()) nombresPorLogo.getOrPut(c.logo) { HashSet() } += clave(c.nombre)
+        val relleno = nombresPorLogo.filterValues { it.size >= MINIMO_RELLENO }.keys
+        if (relleno.isEmpty()) return canales
+        return canales.map { if (it.logo in relleno) it.copy(logo = "") else it }
     }
 
-    /** Ícono generado para un canal sin logo (o si su logo no cargó). */
-    fun generado(tv: android.widget.TextView, nombre: String) {
-        val s = sigla(nombre)
-        tv.text = s
-        val linea = s.lines().maxOf { it.length }
-        tv.textSize = when { linea <= 3 -> 17f; linea <= 5 -> 13f; linea <= 7 -> 11f; linea <= 10 -> 9.5f; else -> 8.5f }
-        tv.maxLines = 2
-        tv.setTextColor(0xFFFFFFFF.toInt())
-        tv.setShadowLayer(4f, 0f, 1f, 0x99000000.toInt())
-        val (a, b) = PALETA[(Lista.clave(nombre).hashCode() and 0x7fffffff) % PALETA.size]
-        val dp = tv.resources.displayMetrics.density
-        tv.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(a, b),
-        ).apply { cornerRadius = 7 * dp; setStroke((1 * dp).toInt(), 0x66FFFFFF) }
+    /** Logo de SBC TV: para canales sin logo o cuyo logo no cargó. */
+    private fun propio(iv: ImageView) {
+        iv.dispose()
+        iv.setImageResource(R.drawable.logo_canal)
     }
 
     fun cargar(iv: ImageView, caja: View, iniciales: View, c: Canal, ancho: Int, alto: Int) {
         caja.setBackgroundResource(R.drawable.fondo_logo)
-        iniciales.visibility = View.VISIBLE
+        iniciales.visibility = View.INVISIBLE
         val urls = candidatos(c, ancho, alto)
         iv.tag = c.url
         if (urls.isEmpty()) {
-            iv.dispose()
-            iv.setImageDrawable(null)
+            propio(iv)
             return
         }
         intentar(iv, caja, iniciales, c.url, urls, 0, ancho, alto)
@@ -159,6 +131,8 @@ object Logos {
     ) {
         iv.load(urls[i]) {
             size(ancho, alto)
+            // Mientras carga se ve el logo de SBC TV (no un cuadro vacío).
+            if (i == 0) placeholder(R.drawable.logo_canal)
             allowHardware(false) // hace falta leer los píxeles para medir el brillo
             listener(
                 onSuccess = { _, r ->
@@ -172,7 +146,7 @@ object Logos {
                     if (buenas[dueño] == urls[i]) buenas.remove(dueño)
                     if (iv.tag != dueño) return@listener
                     if (i + 1 < urls.size) intentar(iv, caja, iniciales, dueño, urls, i + 1, ancho, alto)
-                    else iv.setImageDrawable(null)
+                    else propio(iv)
                 },
             )
         }
