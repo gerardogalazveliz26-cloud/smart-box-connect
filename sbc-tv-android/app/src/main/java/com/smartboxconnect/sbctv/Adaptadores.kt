@@ -69,14 +69,11 @@ class CanalesAdapter(
         h.categoria.text = if (c.esYoutube()) listOf(c.categoria, "YouTube").filter { it.isNotBlank() }.joinToString(" · ") else c.categoria
         h.categoria.visibility = if (h.categoria.text.isNullOrBlank()) View.GONE else View.VISIBLE
         h.estrella.visibility = if (esFavorito(c)) View.VISIBLE else View.GONE
-        h.iniciales.text = iniciales(c.nombre)
+        // Ícono generado (nombre corto sobre un color propio) mientras carga el logo o si no tiene.
+        Logos.generado(h.iniciales, c.nombre)
         h.iniciales.visibility = View.VISIBLE
         Logos.cargar(h.logo, h.logo.parent as View, h.iniciales, c, 176, 112)
     }
-
-    private fun iniciales(nombre: String): String =
-        nombre.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
-            .joinToString("") { it.first().uppercase() }
 }
 
 class CategoriasAdapter(private val alElegir: (posicion: Int) -> Unit) :

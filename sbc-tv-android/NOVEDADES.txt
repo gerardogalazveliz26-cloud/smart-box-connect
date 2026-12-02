@@ -1,3 +1,3 @@
-• Nuevo: transmite a tu TV desde el celular. Chromecast / Google TV o duplicar pantalla (Smart View, Miracast).
-• +18 con canales y catálogo de películas y videos (con clave).
-• Películas y Series con «Seguir viendo» y «Mi lista».
+• Logos de los canales más rápidos y confiables: se cargan achicados y se recuerdan.
+• Canales sin logo: ícono propio con su nombre y color, en vez de iniciales.
+• Transmite a tu TV desde el celular (Chromecast o duplicar pantalla).

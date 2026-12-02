@@ -25,8 +25,9 @@ class App : Application(), ImageLoaderFactory {
         val baja = Equipo.gamaBaja(this)
         // Algunos servidores de logos (imgur, CDNs) rechazan pedidos sin identificación de navegador.
         val cliente = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            // Logos: si un servidor no responde rápido se pasa al siguiente intento (no se espera de más).
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(9, TimeUnit.SECONDS)
             .addInterceptor { cadena ->
                 cadena.proceed(
                     cadena.request().newBuilder()
