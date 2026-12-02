@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1046,
-  "versionName": "2.7.1",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.7.1/sbc-tv-2.7.1.apk",
-  "sha256": "c33cfa9ca5d45188a2d8a726a0a71f685ed66119f0d5576e11005b9c0060e5d2",
-  "notes": "• Más liviana y estable en equipos de gama baja: las listas grandes ya no congelan la app.\n• Elige dónde usarás SBC TV: TV / TV Box o Celular / Tablet, cada uno optimizado.\n• Boxi viaja por el mundo: en la barra del canal aparece con la bandera de su país.\n• Nuevo diseño con contrastes modernos y acabados metalizados.\n• Las actualizaciones llegan solas: te avisamos y se instalan encima.",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1046"
+  "versionCode": 1052,
+  "versionName": "2.7.2",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.7.2/sbc-tv-2.7.2.apk",
+  "sha256": "23bf2ec6c363f1d6c669e25cc7ab84a5fd92649c656b68b7a1c9f8896eea02b9",
+  "notes": "• Lista principal renovada: ahora muestra solo los canales seleccionados por Smart Box Connect.\n• Más liviana y estable en equipos de gama baja.\n• Elige dónde usarás SBC TV: TV / TV Box o Celular / Tablet, cada uno optimizado.\n• Boxi viaja por el mundo con la bandera de cada canal.",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1052"
 }
