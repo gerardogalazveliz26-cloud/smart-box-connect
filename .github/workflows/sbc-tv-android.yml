@@ -50,8 +50,6 @@ jobs:
           SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
           SBCTV_KEY_ALIAS: ${{ secrets.SBCTV_KEY_ALIAS || 'sbctv' }}
           SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
-          # Listas precargadas privadas ("Nombre|URL", una por línea). Van cifradas dentro del APK.
-          SBCTV_LISTAS: ${{ secrets.SBCTV_LISTAS }}
           # Clave para leer las listas que se administran desde el panel (panel/sbc-tv.html).
           SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
         run: |

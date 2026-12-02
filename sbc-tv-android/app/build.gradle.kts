@@ -12,13 +12,6 @@ if (conCapturas) {
 }
 
 val keystorePath: String? = System.getenv("SBCTV_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
-// Listas precargadas ("Nombre|URL", una por línea): secreto SBCTV_LISTAS + gradle.properties (sbctv.listas).
-// Se guardan cifradas (XOR + Base64) para que la URL no quede legible dentro del APK.
-val listasPrecargadas = listOf(
-    System.getenv("SBCTV_LISTAS").orEmpty(),
-    (project.findProperty("sbctv.listas") as String?).orEmpty(),
-).joinToString("\n").trim()
-
 fun ofuscar(texto: String): String {
     val clave = "SBC-TV-2026".toByteArray()
     val datos = texto.toByteArray(Charsets.UTF_8)
@@ -38,8 +31,7 @@ android {
         // Cada compilación de GitHub Actions sube el número (1000 + n.º de ejecución): así cada cambio
         // publicado en main llega como actualización a los equipos (updates/sbc-tv.json).
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1000 + it } ?: 33
-        versionName = "2.7.1"
-        buildConfigField("String", "LISTAS", "\"${ofuscar(listasPrecargadas)}\"")
+        versionName = "2.7.2"
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
         // Canales que se suman de las cuentas Xtream por nombre («TVN|chile;Otro|pais»).

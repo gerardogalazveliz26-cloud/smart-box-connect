@@ -13,24 +13,7 @@
     "Canal Uno",
     "Capital"
   ],
-  "listas": [
-    {
-      "nombre": "Android Latinos TV",
-      "url": "https://android-latinos.com/tv/tv.php"
-    },
-    {
-      "nombre": "Chile (Free-TV)",
-      "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_chile.m3u8"
-    },
-    {
-      "nombre": "Argentina (Free-TV)",
-      "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_argentina.m3u8"
-    },
-    {
-      "nombre": "Deportes",
-      "url": "asset:deportes.m3u"
-    }
-  ],
+  "listas": [],
   "incluir": [
     "TVN|chile"
   ]
