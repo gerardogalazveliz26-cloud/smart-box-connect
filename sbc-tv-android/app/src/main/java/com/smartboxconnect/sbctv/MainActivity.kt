@@ -872,7 +872,9 @@ class MainActivity : AppCompatActivity() {
         val (vodAdultos, vodPublico) = vod.distinctBy { it.url }.partition { Categorias.esAdulto(it.nombre, it.grupo) }
         val catalogo = runCatching { Catalogo.armar(vodPublico) }.getOrDefault(Catalogo.VACIO)
         val adultos = runCatching { Catalogo.armar(vodAdultos) }.getOrDefault(Catalogo.VACIO)
-        return Preparado(listas, Lista.ordenar(Lista.unir(listas).distinctBy { it.url }), catalogo, adultos)
+        // Logos de relleno (la misma imagen en decenas de canales distintos) fuera: se busca el correcto por nombre.
+        val todos = Logos.sinRelleno(Lista.ordenar(Lista.unir(listas).distinctBy { it.url }))
+        return Preparado(listas, todos, catalogo, adultos)
     }
 
     /** Muestra u oculta los botones Películas y Series según lo que traigan las listas. */
@@ -1437,7 +1439,7 @@ class MainActivity : AppCompatActivity() {
             Logos.cargar(ivInfoLogo, ivInfoLogo.parent as View, View(this), c, 192, 128)
         } else {
             (ivInfoLogo.parent as View).setBackgroundResource(R.drawable.fondo_logo)
-            ivInfoLogo.setImageResource(R.drawable.icono_sbctv)
+            ivInfoLogo.setImageResource(R.drawable.logo_canal)
         }
         info.visibility = View.VISIBLE
         handler.removeCallbacks(ocultarInfo)
