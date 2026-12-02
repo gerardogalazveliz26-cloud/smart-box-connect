@@ -77,60 +77,12 @@
     "categoria": "Streaming"
   },
   {
-    "nombre": "XuperSBC-actulizado-01",
-    "descripcion": "aplicación modificada por Smartboxconnect",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-anti02.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-anti02-v3.23\/xuper-anti02-3.23.apk",
-    "categoria": "Streaming"
-  },
-  {
-    "nombre": "NexumID SBC TV",
-    "descripcion": "aplicación creada por Smartboxconnect",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/nexumid-tv-actualizacion-5.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-nexumid-tv-actualizacion-5-v1.2.9\/nexumid-tv-actualizacion-5-1.2.9.apk",
-    "categoria": "Streaming"
-  },
-  {
-    "nombre": "xuper antibloqueo proxi",
-    "descripcion": "aplicación modificada por Smartboxconnect",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-paises.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-paises-v3.23\/xuper-paises-3.23.apk",
-    "categoria": "Streaming"
-  },
-  {
-    "nombre": "xuper multiservidor",
-    "descripcion": "aplicación modificada por Smartboxconnect",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-multiservidor.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-multiservidor-v4.99.2\/xuper-multiservidor-4.99.2.apk",
-    "categoria": "Streaming"
-  },
-  {
-    "nombre": "xuper sbc actualización",
-    "descripcion": "aplicación creada por Smartboxconnect",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-sbc-actualizacion.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-sbc-actualizacion-v3.24\/xuper-sbc-actualizacion-3.24.apk",
-    "categoria": "Streaming"
-  },
-  {
     "nombre": "Xuper 4.99.20",
     "descripcion": "xuper, versión oficial sin modificar",
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-4-99-20.jpg",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-4-99-20-v4.99.20\/xuper-4-99-20-4.99.20.apk",
     "categoria": "Streaming"
-  },
-  {
-    "nombre": "Xuper",
-    "descripcion": "xuper, versión oficial sin modificar",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper.jpg",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-v4.99.20\/xuper-4.99.20.apk",
-    "categoria": "Streaming"
-  },
-  {
-    "nombre": "zuper tv mod",
-    "descripcion": "aplicación modificada, se removieron anuncios",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/zuper.jpeg",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/zuper-mod-sbc.apk",
-    "categoria": "streaming"
+  
   },
   {
     "nombre": "Chile TV premium",
@@ -138,13 +90,7 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/chiletv-premium.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-chiletv-premium-v20.9.4\/chiletv-premium-20.9.4.apk",
     "categoria": "streaming"
-  },
-  {
-    "nombre": "actualización tienda tv",
-    "descripcion": "actualización de la tienda oficial, se corrigieron varias cosas.",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/actualizacion-tienda-tv.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-actualizacion-tienda-tv-v1.19\/actualizacion-tienda-tv-1.19.apk",
-    "categoria": "celular"
+  
   },
   {
     "nombre": "Smartboxconnect Retro",
@@ -187,13 +133,7 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/YouTube%20premium.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/cobalt-arm.apk",
     "categoria": "Streaming"
-  },
-  {
-    "nombre": "actualizacion smart box connect",
-    "descripcion": "version 2.2",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/logo_smart_box.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/Smart.Box.Connect.2.2.apk",
-    "categoria": "todas"
+  
   },
   {
     "nombre": "Magma",
@@ -201,13 +141,7 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/logo%20magma.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/magma.sin.actualizar.1.0.9.apk",
     "categoria": "Streaming"
-  },
-  {
-    "nombre": "AK47 Sports",
-    "descripcion": "Deportes en vivo",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/ak47-sports-logo.jpg",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/AK47Sports_.V1.6.1.apk",
-    "categoria": "Deportes"
+  
   },
   {
     "nombre": "RB Live 77",
@@ -229,13 +163,7 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/logo%20sportzxtv.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/SportzX_3.2v.1.apk",
     "categoria": "Deportes"
-  },
-  {
-    "nombre": "BixPlus",
-    "descripcion": "Versión 1.2",
-    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/logo_bixplus.png",
-    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/BIXPLUS_1.42.vip.apk",
-    "categoria": "Streaming"
+
   },
   {
     "nombre": "Fctv33",
