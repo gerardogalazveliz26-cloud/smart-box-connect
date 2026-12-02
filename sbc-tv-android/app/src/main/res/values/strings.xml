@@ -164,4 +164,7 @@
     <string name="cat_capitulos">%1$d capítulos</string>
     <string name="cat_sin_capitulos">No se pudieron cargar los capítulos. Revisa la conexión e inténtalo de nuevo.</string>
     <string name="cat_continuar_cap">▶ Continuar T%1$d·E%2$d</string>
+    <string name="adultos_canales">Canales +18</string>
+    <string name="adultos_catalogo">Películas y videos +18</string>
+    <string name="adultos_catalogo_titulo">+18</string>
 </resources>

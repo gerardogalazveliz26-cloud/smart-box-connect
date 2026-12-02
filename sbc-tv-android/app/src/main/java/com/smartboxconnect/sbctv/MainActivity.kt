@@ -321,7 +321,10 @@ class MainActivity : AppCompatActivity() {
             itemAnimator = null
         }
         findViewById<View>(R.id.btnCerrarRedes).setOnClickListener { cerrarComunidad() }
-        pantallaCatalogo = PantallaCatalogo(this, cliente, gamaBaja)
+        pantallaCatalogo = PantallaCatalogo(this, cliente, gamaBaja) { eraAdultos ->
+            // Al salir del catálogo +18 se vuelve a pedir la clave (salvo que se esté en los canales +18).
+            if (eraAdultos && categorias.getOrNull(catActual) != ADULTOS) adultosDesbloqueado = false
+        }
         findViewById<View>(R.id.btnPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
         findViewById<View>(R.id.btnSeries).setOnClickListener { pantallaCatalogo.abrir(series = true) }
         findViewById<View>(R.id.secPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
@@ -810,7 +813,7 @@ class MainActivity : AppCompatActivity() {
                 if (guardadas.all { it != null }) {
                     // Clasificar y ordenar miles de canales va fuera del hilo de la pantalla (gama baja: evita «no responde»).
                     val p = withContext(Dispatchers.Default) { preparar(origen, guardadas.filterNotNull()) }
-                    aplicarCatalogo(p.catalogo)
+                    aplicarCatalogo(p.catalogo, p.adultos)
                     mostrarListas(origen, p.listas, p.todos, emptyList())
                     actualizandoDesdeCache = true
                     cargarLista(silencioso = true)
@@ -829,32 +832,36 @@ class MainActivity : AppCompatActivity() {
             val todos = p.todos
             if (silencioso) {
                 if (resultados.any { it.first != null } && seleccionActual()?.clave == origen.clave) {
-                    aplicarCatalogo(p.catalogo)
+                    aplicarCatalogo(p.catalogo, p.adultos)
                     if (listas.isNotEmpty()) aplicarEnSilencio(todos)
                 }
                 return@launch
             }
-            aplicarCatalogo(p.catalogo)
+            aplicarCatalogo(p.catalogo, p.adultos)
             mostrarListas(origen, listas, todos, resultados.map { it.second })
         }
     }
 
     /** Muestra los canales cargados (desde la red o desde las copias guardadas). */
     /** Depura, clasifica y ordena (en segundo plano): las listas por separado y todos los canales juntos. */
-    private class Preparado(val listas: List<List<Canal>>, val todos: List<Canal>, val catalogo: Catalogo)
+    private class Preparado(val listas: List<List<Canal>>, val todos: List<Canal>, val catalogo: Catalogo, val adultos: Catalogo)
 
     /** Separa películas/series (catálogo) de los canales en vivo, que se depuran, clasifican y ordenan. */
     private fun preparar(origen: Origen, crudas: List<List<Canal>>): Preparado {
         val vod = ArrayList<Canal>()
         val vivos = crudas.map { l -> l.filter { c -> if (c.esVod()) { vod += c; false } else true } }
         val listas = vivos.map { Categorias.asignar(depurar(origen, it)) }
-        val catalogo = runCatching { Catalogo.armar(vod.distinctBy { it.url }) }.getOrDefault(Catalogo.VACIO)
-        return Preparado(listas, Lista.ordenar(Lista.unir(listas).distinctBy { it.url }), catalogo)
+        // Películas y videos para adultos: fuera del catálogo público, solo en +18 (con clave).
+        val (vodAdultos, vodPublico) = vod.distinctBy { it.url }.partition { Categorias.esAdulto(it.nombre, it.grupo) }
+        val catalogo = runCatching { Catalogo.armar(vodPublico) }.getOrDefault(Catalogo.VACIO)
+        val adultos = runCatching { Catalogo.armar(vodAdultos) }.getOrDefault(Catalogo.VACIO)
+        return Preparado(listas, Lista.ordenar(Lista.unir(listas).distinctBy { it.url }), catalogo, adultos)
     }
 
     /** Muestra u oculta los botones Películas y Series según lo que traigan las listas. */
-    private fun aplicarCatalogo(c: Catalogo) {
+    private fun aplicarCatalogo(c: Catalogo, adultos: Catalogo) {
         pantallaCatalogo.catalogo = c
+        pantallaCatalogo.adultos = adultos
         acomodarBarra(esVertical())
     }
 
@@ -1101,10 +1108,29 @@ class MainActivity : AppCompatActivity() {
     /** Apartado +18: pide la clave y muestra solo los canales para adultos. */
     private fun abrirAdultos() {
         val i = categorias.indexOf(ADULTOS)
-        if (i < 0) {
+        val hayCatalogo = !pantallaCatalogo.adultos.vacio
+        if (i < 0 && !hayCatalogo) {
             Toast.makeText(this, R.string.sin_adultos, Toast.LENGTH_SHORT).show()
             return
         }
+        // Con catálogo +18: primero la clave, luego elegir canales o películas y videos.
+        if (hayCatalogo) {
+            val elegir = {
+                if (i < 0) pantallaCatalogo.abrir(series = false, adultos = true)
+                else AlertDialog.Builder(this)
+                    .setTitle(R.string.adultos_titulo)
+                    .setItems(arrayOf(getString(R.string.adultos_canales), getString(R.string.adultos_catalogo))) { _, cual ->
+                        if (cual == 0) abrirCanalesAdultos(i) else pantallaCatalogo.abrir(series = false, adultos = true)
+                    }
+                    .show()
+            }
+            if (adultosDesbloqueado) elegir() else pedirClaveAdultos { adultosDesbloqueado = true; avisoAdultos(); elegir() }
+            return
+        }
+        abrirCanalesAdultos(i)
+    }
+
+    private fun abrirCanalesAdultos(i: Int) {
         if (completa) pantallaCompleta(false)
         cambiarCategoria(i)
         if (adultosDesbloqueado && visibles.isNotEmpty()) enfocar(0)
