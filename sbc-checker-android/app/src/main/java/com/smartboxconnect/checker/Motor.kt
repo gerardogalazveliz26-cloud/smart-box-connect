@@ -70,10 +70,23 @@ object Motor {
 
     fun cargar(url: String) {
         if (url.isBlank()) return
+        cargarDesde("Cargando lista…") { Listas.descargar(cliente, url.trim()) }
+    }
+
+    /** Lista guardada en el equipo (archivo .m3u / .m3u8): [leer] devuelve su texto. */
+    fun cargarArchivo(nombre: String, leer: () -> String) {
+        cargarDesde("Leyendo $nombre…") {
+            val lista = Listas.m3u(leer())
+            if (lista.isEmpty()) throw IllegalStateException("el archivo no es una lista M3U con canales")
+            lista
+        }
+    }
+
+    private fun cargarDesde(aviso: String, obtener: () -> List<Canal>) {
         detener()
-        publicar { Estado(fase = Estado.Fase.CARGANDO, mensaje = "Cargando lista…") }
+        publicar { Estado(fase = Estado.Fase.CARGANDO, mensaje = aviso) }
         viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Listas.descargar(cliente, url.trim()) } }
+            val r = withContext(Dispatchers.IO) { runCatching { obtener() } }
             r.onSuccess { lista ->
                 canales = lista
                 grupos = lista.groupingBy { it.grupo }.eachCount().toList()

@@ -71,6 +71,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Elegir una lista .m3u guardada en el equipo (Descargas, WhatsApp, Telegram, USB…). */
+    private val abrirArchivo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) cargarArchivo(uri)
+    }
+
+    private fun nombreDe(uri: android.net.Uri): String =
+        runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "lista.m3u"
+
+    private fun cargarArchivo(uri: android.net.Uri) {
+        val nombre = nombreDe(uri)
+        etUrl.setText("")
+        vm.cargarArchivo(nombre) {
+            val entrada = contentResolver.openInputStream(uri) ?: throw IllegalStateException("no se pudo abrir el archivo")
+            entrada.use { e ->
+                // Hasta 60 MB (las listas más grandes tienen decenas de miles de canales).
+                val bytes = e.readBytes()
+                if (bytes.size > 60 * 1024 * 1024) throw IllegalStateException("el archivo es demasiado grande")
+                String(bytes, Charsets.UTF_8)
+            }
+        }
+    }
+
+    /** «Abrir con SBC Checker» desde el administrador de archivos o un chat. */
+    @Suppress("DEPRECATION")
+    private fun abrirDesdeIntent(i: Intent?) {
+        val uri = when (i?.action) {
+            Intent.ACTION_VIEW -> i.data
+            Intent.ACTION_SEND -> i.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+            else -> null
+        } ?: return
+        cargarArchivo(uri)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        abrirDesdeIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -108,6 +150,14 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putString("url", url).apply()
             vm.cargar(url)
         }
+        findViewById<View>(R.id.btnArchivo).setOnClickListener {
+            try {
+                abrirArchivo.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream", "*/*"))
+            } catch (_: Exception) {
+                Toast.makeText(this, R.string.sin_selector, Toast.LENGTH_LONG).show()
+            }
+        }
+        if (savedInstanceState == null) abrirDesdeIntent(intent)
         findViewById<View>(R.id.btnTodos).setOnClickListener {
             vm.seleccion.addAll(adGrupos.visibles.map { it.first }); adGrupos.notifyDataSetChanged(); actualizarSeleccion()
         }
