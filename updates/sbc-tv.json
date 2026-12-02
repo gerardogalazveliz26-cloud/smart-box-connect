@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1060,
-  "versionName": "2.9.0",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.0/sbc-tv-2.9.0.apk",
-  "sha256": "0bff2a649bc7bd38caa796522ff688fff882fdf10727aa1eea81b71c3360fadd",
-  "notes": "• Nuevo: transmite a tu TV desde el celular. Chromecast / Google TV o duplicar pantalla (Smart View, Miracast).\n• +18 con canales y catálogo de películas y videos (con clave).\n• Películas y Series con «Seguir viendo» y «Mi lista».",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1060"
+  "versionCode": 1062,
+  "versionName": "2.9.1",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.1/sbc-tv-2.9.1.apk",
+  "sha256": "955fc16768b33d432a4f0f228de4f59da056f89231fee6a3150d1450cb712e39",
+  "notes": "• Logos de los canales más rápidos y confiables: se cargan achicados y se recuerdan.\n• Canales sin logo: ícono propio con su nombre y color, en vez de iniciales.\n• Transmite a tu TV desde el celular (Chromecast o duplicar pantalla).",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1062"
 }
