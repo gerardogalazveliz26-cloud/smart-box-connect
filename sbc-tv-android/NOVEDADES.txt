@@ -1,3 +1,3 @@
-• +18 ahora también tiene películas y videos (con la misma clave), además de los canales.
-• Películas y Series: catálogo con portadas, «Seguir viendo» y «Mi lista».
-• Reproductor de películas: recuerda dónde quedaste y pasa solo al siguiente capítulo.
+• Nuevo: transmite a tu TV desde el celular. Chromecast / Google TV o duplicar pantalla (Smart View, Miracast).
+• +18 con canales y catálogo de películas y videos (con clave).
+• Películas y Series con «Seguir viendo» y «Mi lista».

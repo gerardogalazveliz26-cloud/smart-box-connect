@@ -167,4 +167,12 @@
     <string name="adultos_canales">Canales +18</string>
     <string name="adultos_catalogo">Películas y videos +18</string>
     <string name="adultos_catalogo_titulo">+18</string>
+    <string name="cast_titulo">Transmitir a la TV</string>
+    <string name="cast_chromecast">Chromecast / Google TV</string>
+    <string name="cast_controlar">Chromecast: ver o detener la transmisión</string>
+    <string name="cast_duplicar">Duplicar pantalla (Smart View, Miracast…)</string>
+    <string name="cast_duplicar_ayuda">Abre el panel rápido de tu celular (desliza desde arriba) y toca «Smart View», «Transmitir pantalla» o «Duplicar pantalla». Elige tu televisor y vuelve a SBC TV.</string>
+    <string name="cast_enviado">Transmitiendo «%1$s» a la TV</string>
+    <string name="cast_error">No se pudo conectar con el televisor. Revisa que estén en la misma red Wi-Fi.</string>
+    <string name="cast_en_tv">Se está viendo en la TV</string>
 </resources>

@@ -224,6 +224,8 @@ class MainActivity : AppCompatActivity() {
     private var apkPendiente: File? = null
     /** Películas y Series (solo si las listas las traen). */
     private lateinit var pantallaCatalogo: PantallaCatalogo
+    /** Chromecast / duplicar pantalla (modo celular). */
+    private lateinit var transmision: Transmision
     private var dialogoActualizacion: AlertDialog? = null
     private var dialogoInicial: AlertDialog? = null
     private var iniciado = false
@@ -328,6 +330,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
         findViewById<View>(R.id.btnSeries).setOnClickListener { pantallaCatalogo.abrir(series = true) }
         findViewById<View>(R.id.secPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
+        transmision = Transmision(
+            this, findViewById(R.id.botonCast),
+            actual = { sonando?.let { Transmision.Medio(it.nombre, urlAlternativa[it.url] ?: it.url, it.logo, enVivo = true) } },
+            alConectar = { player.pause(); findViewById<View>(R.id.enTv).visibility = View.VISIBLE },
+            alDesconectar = {
+                findViewById<View>(R.id.enTv).visibility = View.GONE
+                if (sonando != null) { player.prepare(); player.play() }
+            },
+        )
+        findViewById<View>(R.id.btnTransmitir).setOnClickListener { transmision.elegir() }
         findViewById<View>(R.id.secSeries).setOnClickListener { pantallaCatalogo.abrir(series = true) }
         findViewById<View>(R.id.btnBuscar).setOnClickListener {
             if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
@@ -709,6 +721,11 @@ class MainActivity : AppCompatActivity() {
             player.stop()
             player.setMediaItem(item)
         }
+        if (::transmision.isInitialized && transmision.transmitiendo) {
+            transmision.enviar()
+            pbCargando.visibility = View.GONE
+            return
+        }
         player.prepare()
         player.play()
     }
@@ -867,6 +884,7 @@ class MainActivity : AppCompatActivity() {
 
     /** TV/horizontal: Películas y Series en la barra. Celular vertical: en su propia fila. */
     private fun botonesCatalogo(vertical: Boolean) {
+        findViewById<View>(R.id.btnTransmitir).visibility = if (modoTv) View.GONE else View.VISIBLE
         val c = if (::pantallaCatalogo.isInitialized) pantallaCatalogo.catalogo else Catalogo.VACIO
         val pel = c.peliculas.isNotEmpty()
         val ser = c.series.isNotEmpty()
@@ -1907,6 +1925,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::transmision.isInitialized) transmision.alReanudar()
         if (::pantallaCatalogo.isInitialized) pantallaCatalogo.refrescar()
         // Volvió de la pantalla de permisos: si ya se puede, se instala la actualización descargada.
         apkPendiente?.let { apk -> if (Actualizador.puedeInstalar(this) && apk.exists()) instalar(apk) }
@@ -1915,10 +1934,16 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         programarRevisionActualizacion(if (trasError) 2_500 else 8_000)
-        if (sonando != null) { player.prepare(); player.play() }
+        // Mientras se transmite a la TV, el celular no reproduce.
+        if (sonando != null && !(::transmision.isInitialized && transmision.transmitiendo)) { player.prepare(); player.play() }
         // Al volver a la app se revisa el panel; luego cada 15 minutos.
         handler.removeCallbacks(revisarPanel)
         if (iniciado) revisarPanel.run() else handler.postDelayed(revisarPanel, REVISAR_PANEL_MS)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::transmision.isInitialized) transmision.alPausar()
     }
 
     override fun onStop() {

@@ -5,3 +5,6 @@
 
 # Decodificador FFmpeg (NextLib): clases con métodos nativos (JNI).
 -keep class io.github.anilbeesetti.nextlib.** { *; }
+
+# Google Cast: la clase de opciones se nombra en el manifiesto.
+-keep class com.smartboxconnect.sbctv.OpcionesCast { *; }
