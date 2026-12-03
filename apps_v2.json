@@ -1,5 +1,12 @@
 [
   {
+    "nombre": "NexumID TV Lite",
+    "descripcion": "aplicación creada por Smartboxconnect",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/nexumid-tv-lite.png",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-nexumid-tv-lite-v1.5.5\/nexumid-tv-lite-1.5.5.apk",
+    "categoria": "Streaming"
+  },
+  {
     "nombre": "sbc tv nueva",
     "descripcion": "aplicación creada por Smartboxconnect",
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/sbc-tv-nueva.png",
@@ -82,7 +89,6 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-4-99-20.jpg",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-4-99-20-v4.99.20\/xuper-4-99-20-4.99.20.apk",
     "categoria": "Streaming"
-  
   },
   {
     "nombre": "Chile TV premium",
@@ -90,7 +96,6 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/chiletv-premium.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-chiletv-premium-v20.9.4\/chiletv-premium-20.9.4.apk",
     "categoria": "streaming"
-  
   },
   {
     "nombre": "Smartboxconnect Retro",
@@ -133,7 +138,6 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/YouTube%20premium.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/cobalt-arm.apk",
     "categoria": "Streaming"
-  
   },
   {
     "nombre": "Magma",
@@ -141,7 +145,6 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/logo%20magma.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/magma.sin.actualizar.1.0.9.apk",
     "categoria": "Streaming"
-  
   },
   {
     "nombre": "RB Live 77",
@@ -163,7 +166,6 @@
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/logo%20sportzxtv.png",
     "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/v1.0\/SportzX_3.2v.1.apk",
     "categoria": "Deportes"
-
   },
   {
     "nombre": "Fctv33",

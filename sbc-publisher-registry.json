@@ -776,5 +776,20 @@
     ],
     "fecha": "2026-12-02T20:17:05Z",
     "codigo_downloader": ""
+  },
+  "nexumid-tv-lite": {
+    "nombre": "NexumID TV Lite",
+    "version": "1.5.5",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-nexumid-tv-lite-v1.5.5\/nexumid-tv-lite-1.5.5.apk",
+    "url_downloader": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-publisher-production-current\/nexumid-tv-lite.apk",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/nexumid-tv-lite.png",
+    "sha256": "b9a3ed6e87361697f6d620ead0e88c70f58bbd81e462578a82860a41f57aee0a",
+    "size_bytes": 71929804,
+    "objetivos": [
+      "tv",
+      "mobile"
+    ],
+    "fecha": "2026-12-03T01:42:38Z",
+    "codigo_downloader": ""
   }
 }
