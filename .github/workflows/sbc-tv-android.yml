@@ -56,7 +56,26 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
           # Verifica que el APK quedó firmado con la clave fija (si no, las actualizaciones darían conflicto).
-          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i "SHA-256"
+          apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
+          certificado=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$certificado" = "aa7ab9a72c9ecc80e213edbb3046f59ba7a15c0bda7cdd3e2a9ba57376e302fd" || { echo "Firma distinta a SBC TV 2.9.2"; exit 1; }
+
+      - name: Verificar Eventos deportivos dentro de la APK
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile
+          carpeta = Path("app/src/main/assets/deportes")
+          for nombre in ("plugin.js", "ui.js", "marcas.js", "imagenes/sbc.webp"):
+              if not (carpeta / nombre).is_file():
+                  raise SystemExit(f"Falta el recurso de deportes {nombre}")
+          with ZipFile("app/build/outputs/apk/release/app-release.apk") as apk:
+              for recurso in carpeta.rglob("*"):
+                  if recurso.is_file():
+                      ruta = "assets/deportes/" + recurso.relative_to(carpeta).as_posix()
+                      if apk.read(ruta) != recurso.read_bytes():
+                          raise SystemExit(f"Recurso incorrecto en la APK: {ruta}")
+          PYTHON
 
       - name: Capturas del diseño (solo ramas de trabajo)
         if: github.ref != 'refs/heads/main'
@@ -84,8 +103,8 @@ jobs:
         run: |
           set -euo pipefail
           name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          # Mismo número que usa build.gradle.kts (1000 + n.º de ejecución): sube en cada compilación.
-          code=$((1000 + GITHUB_RUN_NUMBER))
+          # Mismo número que usa build.gradle.kts (1001 + n.º de ejecución): sube en cada compilación.
+          code=$((1001 + GITHUB_RUN_NUMBER))
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/sbc-tv-$name.apk"
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -99,6 +118,7 @@ jobs:
           path: sbc-tv-android/out/*.apk
 
       - name: Publicar en Releases
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ steps.apk.outputs.name }}
@@ -106,15 +126,14 @@ jobs:
         run: |
           set -euo pipefail
           tag="sbc-tv-android-v$NAME"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "out/$FILE" --clobber
-          else
-            pre=""
-            [ "$GITHUB_REF_NAME" = "main" ] || pre="--prerelease"
-            gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false \
-              --title "SBC TV $NAME" \
-              --notes "Reproductor de listas M3U/JSON para Android TV, TV Box y celulares."
+          if [ "$GITHUB_REF_NAME" != "main" ] || gh release view "$tag" >/dev/null 2>&1; then
+            tag="$tag-r${{ steps.apk.outputs.code }}-$GITHUB_RUN_ATTEMPT"
           fi
+          pre=""
+          [ "$GITHUB_REF_NAME" = "main" ] || pre="--prerelease"
+          gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false \
+            --title "SBC TV $NAME" --notes-file NOVEDADES.txt
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       # Enlace fijo de descarga (para Downloader, web o Telegram): siempre la última versión de main.
       # https://github.com/<repo>/releases/download/sbc-tv-descarga/sbc-tv.apk
@@ -145,7 +164,7 @@ jobs:
         run: |
           set -euo pipefail
           sha=$(sha256sum "out/$FILE" | cut -d' ' -f1)
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/sbc-tv-android-v$NAME/$FILE"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/${{ steps.release.outputs.tag }}/$FILE"
           # Comprueba que el APK publicado es este mismo antes de anunciarlo.
           for i in 1 2 3 4 5; do
             remoto=$(curl -sfL "$url" | sha256sum | cut -d' ' -f1 || true)

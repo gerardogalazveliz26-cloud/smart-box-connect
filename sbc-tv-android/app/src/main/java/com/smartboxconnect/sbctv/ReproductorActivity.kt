@@ -40,17 +40,18 @@ class ReproductorActivity : AppCompatActivity() {
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
 
         /** [cola]: este video y los que siguen (capítulos), como pares nombre → dirección. */
-        fun abrir(ctx: Context, tituloId: String, titulo: String, cola: List<Pair<String, String>>, ua: String = "", referer: String = "") {
+        fun abrir(ctx: Context, tituloId: String, titulo: String, cola: List<Pair<String, String>>, ua: String = "", referer: String = "", enVivo: Boolean = false) {
             ctx.startActivity(
                 Intent(ctx, ReproductorActivity::class.java)
                     .putExtra("id", tituloId).putExtra("titulo", titulo)
                     .putStringArrayListExtra("nombres", ArrayList(cola.map { it.first }))
                     .putStringArrayListExtra("urls", ArrayList(cola.map { it.second }))
-                    .putExtra("ua", ua).putExtra("referer", referer)
+                    .putExtra("enVivo", enVivo).putExtra("ua", ua).putExtra("referer", referer)
             )
         }
     }
 
+    private val enVivo by lazy { intent.getBooleanExtra("enVivo", false) }
     private lateinit var player: ExoPlayer
     private lateinit var vista: PlayerView
     private lateinit var progreso: Progreso
@@ -104,7 +105,11 @@ class ReproductorActivity : AppCompatActivity() {
         }
 
         val gamaBaja = Equipo.gamaBaja(this)
-        val cliente = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+        val cliente = OkHttpClient.Builder()
+            .apply { if (enVivo) dns(DnsDeportes.google) }
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
         val http = OkHttpDataSource.Factory(cliente).setUserAgent(intent.getStringExtra("ua").orEmpty().ifBlank { UA })
         intent.getStringExtra("referer")?.takeIf { it.isNotBlank() }?.let { http.setDefaultRequestProperties(mapOf("Referer" to it)) }
         val carga = if (gamaBaja) DefaultLoadControl.Builder()
@@ -150,9 +155,11 @@ class ReproductorActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.vodSubtitulo).text = nombres.getOrNull(i).orEmpty().takeIf { it != titulo }.orEmpty()
         btnSiguiente.visibility = if (i + 1 < urls.size) View.VISIBLE else View.GONE
         tvEstado.visibility = View.GONE
-        player.setMediaItem(MediaItem.fromUri(urls[i]))
+        player.setMediaItem(MediaItem.Builder().setUri(urls[i]).apply {
+            if (enVivo) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+        }.build())
         // Retoma donde quedó (si no estaba casi al principio).
-        val pos = progreso.posicion(urls[i])
+        val pos = if (enVivo) 0L else progreso.posicion(urls[i])
         if (pos > 15_000) {
             player.seekTo(pos)
             Toast.makeText(this, getString(R.string.vod_continuando, tiempo(pos)), Toast.LENGTH_SHORT).show()
@@ -160,7 +167,7 @@ class ReproductorActivity : AppCompatActivity() {
         player.prepare()
         player.play()
         handler.removeCallbacks(guardarCada)
-        handler.postDelayed(guardarCada, 10_000)
+        if (!enVivo) handler.postDelayed(guardarCada, 10_000)
     }
 
     private fun siguiente() {
@@ -169,6 +176,7 @@ class ReproductorActivity : AppCompatActivity() {
     }
 
     private fun guardar(terminado: Boolean = false) {
+        if (enVivo) return
         val url = urls.getOrNull(actual) ?: return
         val dur = player.duration.takeIf { it > 0 } ?: 0
         val pos = if (terminado) dur else player.currentPosition

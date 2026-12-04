@@ -28,9 +28,9 @@ android {
         applicationId = "com.smartboxconnect.sbctv"
         minSdk = 21
         targetSdk = 34
-        // Cada compilación de GitHub Actions sube el número (1000 + n.º de ejecución): así cada cambio
+        // Cada compilación de GitHub Actions sube el número (1001 + n.º de ejecución): así cada cambio
         // publicado en main llega como actualización a los equipos (updates/sbc-tv.json).
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1000 + it } ?: 33
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1001 + it } ?: 33
         versionName = "2.9.5"
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
@@ -119,6 +119,7 @@ dependencies {
     // para canales que el equipo no puede reproducir (no suenan o se escuchan pero no se ven).
     implementation("io.github.anilbeesetti:nextlib-media3ext:1.8.0-0.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
     implementation("io.coil-kt:coil:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
     implementation("com.google.zxing:core:3.5.3")

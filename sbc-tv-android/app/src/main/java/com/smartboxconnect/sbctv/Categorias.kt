@@ -28,6 +28,8 @@ object Categorias {
 
     class Cat(val codigo: Char, val nombre: String, val icono: Int, val color1: Int, val color2: Int)
 
+    val eventos = Cat('f', "Eventos deportivos", R.drawable.ic_cat_deportes, 0xFF109FCB.toInt(), 0xFF135B96.toInt())
+
     /** En el orden en que se muestran. */
     val todas = listOf(
         Cat('d', "Deportes", R.drawable.ic_cat_deportes, 0xFF22C55E.toInt(), 0xFF15803D.toInt()),

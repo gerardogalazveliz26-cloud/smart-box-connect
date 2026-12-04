@@ -175,4 +175,5 @@
     <string name="cast_enviado">Transmitiendo «%1$s» a la TV</string>
     <string name="cast_error">No se pudo conectar con el televisor. Revisa que estén en la misma red Wi-Fi.</string>
     <string name="cast_en_tv">Se está viendo en la TV</string>
+    <string name="eventos_contenido">Agenda y canales en vivo</string>
 </resources>

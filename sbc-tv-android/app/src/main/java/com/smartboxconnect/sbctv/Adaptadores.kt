@@ -107,7 +107,7 @@ class CategoriasAdapter(private val alElegir: (posicion: Int) -> Unit) :
 /** Mosaico del panel «Categorías»: ícono con los colores de la categoría, nombre y cantidad de canales. */
 class TilesAdapter(private val alElegir: (Categorias.Cat) -> Unit) : RecyclerView.Adapter<TilesAdapter.VH>() {
 
-    var items: List<Pair<Categorias.Cat, Int>> = emptyList()
+    var items: List<Pair<Categorias.Cat, Int?>> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
     var activa: String? = null
 
@@ -133,7 +133,11 @@ class TilesAdapter(private val alElegir: (Categorias.Cat) -> Unit) : RecyclerVie
         ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
         h.nombre.text = cat.nombre
         val ctx = h.itemView.context
-        h.cuenta.text = if (n == 1) ctx.getString(R.string.un_canal) else ctx.getString(R.string.n_canales, n)
+        h.cuenta.text = when (n) {
+            null -> ctx.getString(R.string.eventos_contenido)
+            1 -> ctx.getString(R.string.un_canal)
+            else -> ctx.getString(R.string.n_canales, n)
+        }
         h.itemView.isActivated = cat.nombre == activa
     }
 }

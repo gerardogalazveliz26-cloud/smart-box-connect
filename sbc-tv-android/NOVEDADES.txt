@@ -1,2 +1,2 @@
-• Apartado de eventos deportivos con canales extra en el apartado de categorías 
-
+• Eventos deportivos estrena una agenda metalizada con escudos, banderas y logos de canales.
+• Horarios y estado en vivo en cada tarjeta, con navegación para celular y control remoto.

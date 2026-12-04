@@ -314,6 +314,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnCerrarCategorias).setOnClickListener { cerrarCategorias() }
         findViewById<View>(R.id.btnCerrarAyuda).setOnClickListener { cerrarAyuda() }
         adTiles = TilesAdapter { cat ->
+            if (cat === Categorias.eventos) {
+                startActivity(Intent(this, DeportesActivity::class.java))
+                return@TilesAdapter
+            }
             cerrarCategorias()
             cambiarCategoria(categorias.indexOf(cat.nombre).coerceAtLeast(0))
             if (visibles.isNotEmpty()) enfocar(0)
@@ -1241,7 +1245,7 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         val conteo = canales.groupingBy { it.categoria }.eachCount()
         adTiles.activa = categorias.getOrNull(catActual)
-        adTiles.items = Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
+        adTiles.items = listOf(Categorias.eventos to null) + Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
         val vertical = esVertical()
         val grid = findViewById<RecyclerView>(R.id.gridCategorias)
         grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, if (vertical) 1 else 3)
