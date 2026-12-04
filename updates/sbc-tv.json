@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1068,
+  "versionCode": 1071,
   "versionName": "2.9.5",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.5/sbc-tv-2.9.5.apk",
-  "sha256": "4b460cb922fa09074aa0e8cab2b9244ad6cd835913231f85facbf470f7d1acc6",
-  "notes": "• Apartado de eventos deportivos con canales extra en el apartado de categorías",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1068"
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.5-r1071-1/sbc-tv-2.9.5.apk",
+  "sha256": "384a816f9dfed818b54ce3bc3bd755b0201f4f6f64599e6a743571b6fdbf6124",
+  "notes": "• Eventos deportivos estrena una agenda metalizada con escudos, banderas y logos de canales.\n• Horarios y estado en vivo en cada tarjeta, con navegación para celular y control remoto.",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1071"
 }
