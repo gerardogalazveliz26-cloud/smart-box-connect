@@ -57,7 +57,7 @@ jobs:
           ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
           # Verifica que el APK quedó firmado con la clave fija (si no, las actualizaciones darían conflicto).
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
-          certificado=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          certificado=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -nE 's/^.*[Ss]igner[^[:cntrl:]]* certificate SHA-256 digest: ([[:xdigit:]]{64})[[:space:]]*$/\1/p' | tr 'A-F' 'a-f' | sort -u)
           test "$certificado" = "aa7ab9a72c9ecc80e213edbb3046f59ba7a15c0bda7cdd3e2a9ba57376e302fd" || { echo "Firma distinta a SBC TV 2.9.2"; exit 1; }
 
       - name: Verificar Eventos deportivos dentro de la APK
