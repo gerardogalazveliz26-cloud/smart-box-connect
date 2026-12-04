@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1064,
+  "versionCode": 1067,
   "versionName": "2.9.2",
   "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.2/sbc-tv-2.9.2.apk",
-  "sha256": "ed283051413d061db86ef72b964c8f9dac42d2f5870db55ef4193504f3aa5f42",
-  "notes": "• Logos de canales corregidos: se descartan los logos genéricos repetidos y se busca el correcto.\n• Si un canal no tiene logo o no carga, se ve el logo de SBC TV.\n• Transmite a tu TV desde el celular (Chromecast o duplicar pantalla).",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1064"
+  "sha256": "5f6bc90a050fe1a757fb58e11ef09d242d19b49da1248c946d255810908e0c08",
+  "notes": "• Apartado de eventos deportivos con canales extra en el apartado de categorías",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1067"
 }
