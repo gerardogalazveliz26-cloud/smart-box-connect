@@ -1,3 +1,2 @@
-• Logos de canales corregidos: se descartan los logos genéricos repetidos y se busca el correcto.
-• Si un canal no tiene logo o no carga, se ve el logo de SBC TV.
-• Transmite a tu TV desde el celular (Chromecast o duplicar pantalla).
+• Apartado de eventos deportivos con canales extra en el apartado de categorías 
+
