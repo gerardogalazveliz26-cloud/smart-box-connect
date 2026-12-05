@@ -1,0 +1,72 @@
+# Configuración de Boxi. Copia este archivo como config.toml y cambia lo que necesites.
+# Las rutas relativas se buscan desde la carpeta de este archivo.
+
+[palabra_activacion]
+# "vosk": busca "Boxi" en lo que transcribe. No hay que entrenar nada.
+# "openwakeword": modelo entrenado solo para "Boxi" (más preciso). Ver README.
+motor = "vosk"
+# Cómo puede escribir el reconocedor la palabra "Boxi". Usa `python -m boxi --oir`,
+# di "Boxi" varias veces y agrega aquí lo que aparezca.
+variantes = ["boxi", "boxy", "bocsi", "boksi", "boxie", "voxi", "vocsi", "box i", "box y", "bo xi"]
+modelo_openwakeword = "modelos/boxi.onnx"
+umbral = 0.5
+# Después de decir solo "Boxi", cuántos segundos espera la orden.
+segundos_para_orden = 6
+
+[oido]
+modelo_vosk = "modelos/vosk-model-small-es-0.42"
+# Micrófono: vacío = el predeterminado. Para ver la lista: python -m sounddevice
+dispositivo = ""
+# "vosk" (rápido) o "whisper" (más preciso; requiere faster-whisper)
+motor_transcripcion = "vosk"
+modelo_whisper = "base"
+
+[voz]
+# piper (voz natural) | espeak (robótica, liviana) | consola (solo texto)
+motor = "piper"
+modelo_piper = "modelos/es_MX-ald-medium.onnx"
+velocidad = 1.0
+voz_espeak = "es-419"
+dispositivo = ""
+
+[ia]
+# Claude responde lo que Boxi no sabe hacer sola. Necesita credenciales de Anthropic
+# (ver README). Con activada = false, Boxi funciona sin internet y sin costo.
+activada = true
+modelo = "claude-opus-5-5"
+# low = responde más rápido (recomendado para voz); medium o high = piensa más
+esfuerzo = "low"
+# Buscar en internet para noticias, resultados deportivos, etc. (tiene costo por búsqueda)
+busqueda_web = true
+# Pasado este tiempo sin hablarle, Boxi olvida la conversación anterior.
+olvidar_tras_segundos = 300
+
+[clima]
+ciudad = "Santiago, Chile"
+
+[volumen]
+# Control de ALSA del parlante. Para ver los nombres: amixer scontrols
+control = "Master"
+paso = 10
+
+[tv]
+# IP del TV Box con SBC TV (con depuración ADB por red activada). Vacío = sin control de TV.
+ip = ""
+puerto = 5555
+paquete = "com.smartboxconnect.sbctv"
+
+# Canales que puedes pedir por nombre: "Boxi, pon ESPN". El número es el de SBC TV.
+[tv.canales]
+# "ESPN" = 12
+# "Canal 13" = 7
+
+[casa]
+# Home Assistant. El token se crea en tu perfil de Home Assistant (Tokens de acceso de larga duración).
+# Mejor guárdalo en el archivo .env como BOXI_HA_TOKEN=... en vez de aquí.
+url = ""
+token = ""
+
+# Nombre que dirás -> entidad de Home Assistant
+[casa.dispositivos]
+# "luz de la sala" = "light.sala"
+# "ventilador" = "switch.ventilador"

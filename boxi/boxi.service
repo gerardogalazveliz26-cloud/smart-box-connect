@@ -1,0 +1,19 @@
+# Servicio de systemd para que Boxi arranque sola al encender la Raspberry Pi.
+# instalar.sh --servicio lo copia a /etc/systemd/system/ cambiando USUARIO y CARPETA.
+[Unit]
+Description=Boxi, asistente de voz de Smart Box Connect
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=USUARIO
+SupplementaryGroups=audio
+WorkingDirectory=CARPETA
+EnvironmentFile=-CARPETA/.env
+ExecStart=CARPETA/.venv/bin/python -m boxi --config CARPETA/config.toml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

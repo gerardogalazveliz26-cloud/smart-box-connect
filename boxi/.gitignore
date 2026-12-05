@@ -1,0 +1,5 @@
+.venv/
+modelos/
+config.toml
+.env
+__pycache__/
