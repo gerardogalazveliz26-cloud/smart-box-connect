@@ -1,0 +1,8 @@
+name = "nexumid-proxy"
+main = "worker.js"
+# 2024-09-02 o posterior: permite servidores Xtream con puerto propio (por ejemplo :8080 o :25461).
+compatibility_date = "2024-09-23"
+
+[vars]
+# Páginas que pueden usar el proxy, separadas por coma.
+ALLOWED_ORIGINS = "https://gerardogalazveliz26-cloud.github.io,http://localhost:8080"

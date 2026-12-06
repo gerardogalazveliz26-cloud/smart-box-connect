@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050B16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NexumID">
+  <meta name="description" content="NexumID IPTV by Smart Box Connect">
+  <title>NexumID IPTV</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- inicio -->
+  <section id="boot" class="screen center">
+    <img class="brand" src="img/wordmark.webp" alt="NexumID IPTV by Smart Box Connect">
+    <div class="spinner" aria-label="Cargando"></div>
+  </section>
+
+  <!-- activación -->
+  <section id="activate" class="screen center" hidden>
+    <div class="card narrow">
+      <img class="brand" src="img/wordmark.webp" alt="NexumID IPTV by Smart Box Connect">
+      <h1>Activa este equipo</h1>
+      <p class="dim">Envía este código a tu proveedor. Cuando lo active, tus canales aparecen solos.</p>
+      <button id="codeBox" class="code" type="button" title="Copiar código"></button>
+      <div class="stack">
+        <a id="waCode" class="btn primary" target="_blank" rel="noopener">Enviar código por WhatsApp</a>
+        <button id="checkNow" class="btn" type="button">Ya me activaron: comprobar</button>
+      </div>
+      <p id="actStatus" class="status" role="status"></p>
+      <p id="installHint" class="hint" hidden></p>
+      <div class="links">
+        <button type="button" class="link" data-go="login">Ingresar con usuario y contraseña</button>
+        <button type="button" class="link" id="haveCode">Ya tengo un código</button>
+      </div>
+      <form id="codeForm" hidden>
+        <label>Escribe tu código anterior
+          <input name="code" placeholder="NX-XXXXX-XXXXX" autocapitalize="characters" spellcheck="false" autocomplete="off">
+        </label>
+        <div class="stack"><button class="btn" type="submit">Usar este código</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- inicio de sesión manual -->
+  <section id="login" class="screen center" hidden>
+    <form id="loginForm" class="card narrow" autocomplete="off">
+      <img class="brand small" src="img/wordmark.webp" alt="NexumID IPTV">
+      <h1>Ingresar con tu lista</h1>
+      <label>Servidor o enlace M3U
+        <input name="server" inputmode="url" placeholder="http://servidor:puerto" required autocapitalize="off" spellcheck="false">
+      </label>
+      <label>Usuario
+        <input name="user" autocapitalize="off" spellcheck="false">
+      </label>
+      <label>Contraseña
+        <input name="pass" type="password" autocapitalize="off" spellcheck="false">
+      </label>
+      <label>Nombre de la lista (opcional)
+        <input name="name" placeholder="Mi lista">
+      </label>
+      <p id="loginStatus" class="status" role="status"></p>
+      <div class="stack">
+        <button class="btn primary" type="submit">Ingresar</button>
+        <button class="btn ghost" type="button" data-go="back">Volver</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- servicio vencido -->
+  <section id="expired" class="screen center" hidden>
+    <div class="card narrow">
+      <img class="brand" src="img/wordmark.webp" alt="NexumID IPTV">
+      <h1>Tu servicio venció</h1>
+      <p class="dim">Contacta a tu proveedor para renovarlo. Apenas lo renueve, vuelve a funcionar.</p>
+      <p class="code static" id="codeExpired"></p>
+      <div class="stack">
+        <a id="waExpired" class="btn primary" target="_blank" rel="noopener">Renovar por WhatsApp</a>
+        <button class="btn" type="button" id="checkExpired">Comprobar de nuevo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- aplicación -->
+  <section id="main" class="screen" hidden>
+    <header class="top">
+      <img class="logo" src="img/wordmark.webp" alt="NexumID IPTV">
+      <button id="profileBtn" class="chip profile" type="button"></button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg>
+      </button>
+    </header>
+    <div id="banner" class="banner" hidden></div>
+
+    <div class="live">
+      <aside class="player-panel" id="playerPanel">
+        <div class="video-wrap">
+          <video id="video" playsinline controls preload="none" poster="img/bg.jpg"></video>
+          <div id="videoState" class="video-state" hidden></div>
+        </div>
+        <div class="now">
+          <div class="now-head">
+            <img id="nowLogo" alt="">
+            <div class="now-title">
+              <strong id="nowName">Elige un canal</strong>
+              <span id="nowCat" class="dim"></span>
+            </div>
+            <button id="favBtn" class="icon-btn star" type="button" aria-label="Favorito" hidden>★</button>
+          </div>
+          <div id="epg" class="epg"></div>
+          <div class="zap">
+            <button id="prevBtn" class="btn small" type="button">◀ Anterior</button>
+            <button id="nextBtn" class="btn small" type="button">Siguiente ▶</button>
+          </div>
+        </div>
+      </aside>
+
+      <nav class="cats" id="cats" aria-label="Categorías"></nav>
+
+      <div class="channels">
+        <div class="search">
+          <input id="search" type="search" placeholder="Buscar canal" autocomplete="off" spellcheck="false">
+        </div>
+        <ul id="list" class="list"></ul>
+        <p id="listStatus" class="status center-text"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ajustes -->
+  <dialog id="settings" class="sheet">
+    <form method="dialog" class="sheet-body">
+      <h2>Ajustes</h2>
+      <div class="row"><span>Código de este equipo</span><strong id="setCode"></strong></div>
+      <div class="row"><span>Cuenta</span><strong id="setAccount">—</strong></div>
+      <div class="row"><span>Vence</span><strong id="setExpires">—</strong></div>
+      <div class="row"><span>Conexiones</span><strong id="setCons">—</strong></div>
+      <h3>Listas</h3>
+      <ul id="setProfiles" class="profiles"></ul>
+      <div class="stack">
+        <button class="btn" type="button" id="addList">Agregar lista con usuario y contraseña</button>
+        <button class="btn" type="button" id="reloadBtn">Recargar canales</button>
+        <button class="btn" type="button" id="checkActivation">Buscar cambios del proveedor</button>
+      </div>
+      <details>
+        <summary>Avanzado</summary>
+        <label>Proxy
+          <input id="proxyInput" placeholder="https://nexumid-proxy.tu-cuenta.workers.dev" autocapitalize="off" spellcheck="false">
+        </label>
+        <p class="hint">Déjalo vacío para usar el de config.json.</p>
+        <button class="btn small" type="button" id="saveProxy">Guardar proxy</button>
+      </details>
+      <p class="dim version">NexumID Web <span id="version"></span></p>
+      <button class="btn primary" value="close">Cerrar</button>
+    </form>
+  </dialog>
+
+  <dialog id="profilePicker" class="sheet">
+    <form method="dialog" class="sheet-body">
+      <h2>Elegir lista</h2>
+      <ul id="pickList" class="profiles"></ul>
+      <button class="btn" value="close">Cancelar</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
