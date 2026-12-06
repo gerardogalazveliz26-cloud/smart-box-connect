@@ -1,8 +1,8 @@
 {
   "enabled": true,
-  "versionCode": 22,
-  "versionName": "2.4.5",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/nexumid-iptv-v2.4.5/nexumid-iptv-2.4.5.apk",
-  "sha256": "285ceab85891417a4b7e1428f340a4665edd7141cb7c3b50e2a0a8fddd525ee4",
-  "notes": "NexumID IPTV 2.4.5"
+  "versionCode": 23,
+  "versionName": "2.4.6",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/nexumid-iptv-v2.4.6/nexumid-iptv-2.4.6.apk",
+  "sha256": "51cf3716b5e0f1678392c8c15bfcae8abad631281e29bc6a1551a0f9dc996ad9",
+  "notes": "\ud83d\udcfa TV en vivo ahora en HLS (.m3u8): m\u00e1s estable con m\u00e1s servidores y conexiones.\n\u2705 Tus listas, favoritos y c\u00f3digo NX se mantienen.\n\u2699\ufe0f Si alg\u00fan canal anda mejor en MPEG-TS, puedes cambiarlo en Ajustes \u2192 Formato de TV en vivo."
 }
