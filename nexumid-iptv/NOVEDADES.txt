@@ -1,0 +1,3 @@
+📺 TV en vivo ahora en HLS (.m3u8): más estable con más servidores y conexiones.
+✅ Tus listas, favoritos y código NX se mantienen.
+⚙️ Si algún canal anda mejor en MPEG-TS, puedes cambiarlo en Ajustes → Formato de TV en vivo.

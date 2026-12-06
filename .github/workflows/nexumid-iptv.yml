@@ -128,8 +128,12 @@ jobs:
           python3 - "$CODE" "$NAME" "$url" "$sha" <<'PY'
           import json, sys
           code, name, url, sha = sys.argv[1:]
+          import os
+          notas = f"NexumID IPTV {name}"
+          if os.path.exists("nexumid-iptv/NOVEDADES.txt"):
+              notas = open("nexumid-iptv/NOVEDADES.txt", encoding="utf-8").read().strip() or notas
           data = {"enabled": True, "versionCode": int(code), "versionName": name,
-                  "url": url, "sha256": sha, "notes": f"NexumID IPTV {name}"}
+                  "url": url, "sha256": sha, "notes": notas}
           open("updates/nexumid-iptv.json", "w").write(json.dumps(data, indent=2) + "\n")
           PY
           git config user.name 'github-actions[bot]'

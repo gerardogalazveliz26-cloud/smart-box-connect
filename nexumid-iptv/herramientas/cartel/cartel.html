@@ -1,0 +1,187 @@
+<!-- Cartel NexumID IPTV (1080x1920 y 1920x1080). Uso: logo.png, wordmark.png, estadio.jpg junto a este archivo; «node render.js». -->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Mont; src: url("file:///usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf"); font-weight: 100 900; }
+  @font-face { font-family: Mont; font-style: italic; src: url("file:///usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat-Italic[wght].ttf"); font-weight: 100 900; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: #02050d; overflow: hidden; }
+  #lienzo { position: relative; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+  canvas { position: absolute; inset: 0; }
+  .abs { position: absolute; }
+  .chip {
+    display: inline-flex; align-items: center; gap: .55em; padding: .5em 1.2em; border-radius: 999px;
+    font-family: Mont; font-weight: 800; letter-spacing: .2em; text-transform: uppercase;
+    background: linear-gradient(180deg, rgba(47,168,255,.38), rgba(21,101,216,.15));
+    border: 2px solid rgba(220,240,255,.8); box-shadow: 0 0 30px rgba(63,212,255,.5), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .chip i { width: .62em; height: .62em; border-radius: 50%; background: #3fff9c; box-shadow: 0 0 14px #3fff9c; }
+  .wordmark { display: block; filter: drop-shadow(0 0 26px rgba(63,212,255,.45)) drop-shadow(0 6px 0 rgba(5,15,35,.9)); }
+  .version {
+    font-family: Mont; font-style: italic; font-weight: 900; line-height: 1; letter-spacing: -.01em;
+    background: linear-gradient(180deg, #ffffff 0%, #e8f0f8 32%, #8da0b8 49%, #46566e 52%, #cfe0ef 70%, #ffffff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 5px 0 rgba(8,20,45,.95)) drop-shadow(0 0 30px rgba(63,212,255,.6));
+  }
+  .version span {
+    background: linear-gradient(180deg, #e9fbff 0%, #7fe0ff 38%, #1ea0ff 62%, #1565d8 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lema { font-family: Mont; color: #cfe3f7; font-weight: 600; line-height: 1.3; text-shadow: 0 2px 12px rgba(0,0,0,.85); }
+  .lema b { color: #7fe0ff; font-weight: 800; }
+  .rasgos { display: grid; gap: 18px; }
+  .rasgo {
+    display: flex; align-items: center; gap: 18px; padding: 16px 22px; border-radius: 20px;
+    font-family: Mont; font-weight: 800;
+    background: linear-gradient(180deg, rgba(26,47,80,.94), rgba(5,11,22,.94));
+    box-shadow: 0 0 0 2px rgba(190,205,225,.55), 0 10px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .rasgo.top { box-shadow: 0 0 0 3px #7fe0ff, 0 0 34px rgba(63,212,255,.65), inset 0 1px 0 rgba(255,255,255,.3);
+    background: linear-gradient(180deg, rgba(25,85,170,.95), rgba(6,20,48,.95)); }
+  .rasgo .ic { flex: none; display: grid; place-items: center; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #7fe0ff, #1565d8 70%);
+    box-shadow: 0 0 0 3px #dfe7f1, 0 0 18px rgba(63,212,255,.7); }
+  .rasgo .ic svg { fill: #fff; }
+  .rasgo small { display: block; font-weight: 500; color: #a9bfd8; margin-top: 3px; }
+  .logo { position: absolute; filter: drop-shadow(0 0 40px rgba(63,212,255,.75)) drop-shadow(0 30px 40px rgba(0,0,0,.7)); }
+  .sello {
+    position: absolute; display: grid; place-items: center; text-align: center; border-radius: 50%;
+    font-family: Mont; font-weight: 900; line-height: 1.05; text-transform: uppercase;
+    background: radial-gradient(circle at 35% 30%, #3fd4ff, #1259c8 70%);
+    box-shadow: 0 0 0 5px #e6f6ff, 0 0 40px rgba(63,212,255,.95); transform: rotate(-10deg);
+  }
+  .sello em { display: block; font-style: normal; font-size: 1.9em; letter-spacing: -.02em; }
+  .pie { display: flex; align-items: center; gap: 18px; font-family: Mont; color: #a9bfd8; font-weight: 600; }
+  .pie b { color: #fff; font-weight: 800; display: block; }
+  .boton { display: inline-flex; align-items: center; gap: .6em; padding: .6em 1.3em; border-radius: 14px; font-family: Mont; font-weight: 800;
+    background: linear-gradient(180deg, #2fa8ff, #1259c8); border: 2px solid #e6f6ff; box-shadow: 0 0 26px rgba(63,212,255,.8); }
+</style>
+</head>
+<body>
+<div id="lienzo"><canvas id="c"></canvas></div>
+<script>
+const P = new URLSearchParams(location.search);
+const W = +P.get('w') || 1080, H = +P.get('h') || 1920;
+const VER = P.get('v') || '2.4.6';
+const VERT = H > W;
+const L = document.getElementById('lienzo');
+L.style.width = W + 'px'; L.style.height = H + 'px';
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const g = cv.getContext('2d');
+
+// Distribución: portal [x, y, radio]
+const D = VERT ? { portal: [540, 1010, 250], logo: [540, 990, 520] }
+               : { portal: [1440, 520, 270], logo: [1440, 500, 560] };
+const [px, py, pr] = D.portal;
+let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+
+const fondo = new Image(); fondo.src = 'estadio.jpg';
+fondo.onload = () => {
+  // 1. Fondo espacio
+  let gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#01030a'); gr.addColorStop(.45, '#04102a'); gr.addColorStop(1, '#020611');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+
+  // 2. Estadio difuminado abajo (TV en vivo)
+  const fh = VERT ? H * .5 : H * .75, fw = fh * fondo.width / fondo.height;
+  const oc = document.createElement('canvas'); oc.width = W; oc.height = fh; const o = oc.getContext('2d');
+  o.drawImage(fondo, (W - fw) / 2, 0, fw, fh);
+  o.globalCompositeOperation = 'destination-in';
+  const m = o.createLinearGradient(0, 0, 0, fh); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(.55, 'rgba(0,0,0,.32)'); m.addColorStop(1, 'rgba(0,0,0,.22)');
+  o.fillStyle = m; o.fillRect(0, 0, W, fh);
+  g.drawImage(oc, 0, H - fh);
+  g.globalCompositeOperation = 'lighter';
+  const neb = (x, y, rad, col, a) => { const n = g.createRadialGradient(x, y, 0, x, y, rad); n.addColorStop(0, col.replace('A', a)); n.addColorStop(1, col.replace('A', 0)); g.fillStyle = n; g.fillRect(0, 0, W, H); };
+  neb(px, py, pr * 2.7, 'rgba(30,120,255,A)', .42);
+  neb(px + pr, py - pr, pr * 1.8, 'rgba(110,70,255,A)', .2);
+  neb(W * .1, H * .12, W * .5, 'rgba(0,200,255,A)', .12);
+
+  // 3. Estrellas
+  for (let i = 0; i < (W * H) / 2400; i++) {
+    const x = r() * W, y = r() * H * .8, t = r();
+    g.fillStyle = `rgba(${200 + t * 55},${220 + t * 35},255,${.2 + t * .7})`;
+    g.beginPath(); g.arc(x, y, t > .97 ? 2.2 : t * 1.3 + .2, 0, 7); g.fill();
+  }
+  // 4. Red de conexiones
+  const nodos = []; for (let i = 0; i < 60; i++) nodos.push([r() * W, r() * H * .7]);
+  g.lineWidth = 1.2;
+  for (let i = 0; i < nodos.length; i++) for (let j = i + 1; j < nodos.length; j++) {
+    const d = Math.hypot(nodos[i][0] - nodos[j][0], nodos[i][1] - nodos[j][1]);
+    if (d < 200) { g.strokeStyle = `rgba(63,212,255,${(1 - d / 200) * .3})`; g.beginPath(); g.moveTo(...nodos[i]); g.lineTo(...nodos[j]); g.stroke(); }
+  }
+  // 5. Señal HLS: segmentos de video fluyendo (bloques)
+  for (let k = 0; k < (VERT ? 3 : 0); k++) {
+    const y0 = py + pr * (1.25 + k * .16), n = 22;
+    for (let i = 0; i < n; i++) {
+      const x = (i / n) * W + (k * 17), w = W / n * .7, a = Math.sin(i / n * Math.PI) * .45;
+      g.fillStyle = `rgba(63,212,255,${a * (1 - k * .25)})`; g.fillRect(x, y0, w, 6);
+    }
+  }
+  // 6. Portal
+  for (let k = 0; k < 6; k++) {
+    const rr = pr * (1 - k * .12);
+    g.strokeStyle = `rgba(${120 + k * 20},${210 + k * 7},255,${.75 - k * .1})`;
+    g.lineWidth = k === 0 ? 6 : 2.5; g.shadowColor = '#3fd4ff'; g.shadowBlur = 30;
+    g.setLineDash(k % 2 ? [rr * .18, rr * .09] : []);
+    g.beginPath(); g.arc(px, py, rr, k * .7, k * .7 + Math.PI * 2); g.stroke();
+  }
+  g.setLineDash([]); g.shadowBlur = 0;
+  for (let a = 0; a < 48; a++) {
+    const ang = a / 48 * Math.PI * 2, l = a % 4 === 0 ? 34 : 14;
+    g.strokeStyle = 'rgba(200,240,255,.7)'; g.lineWidth = a % 4 === 0 ? 3 : 1.5;
+    g.beginPath(); g.moveTo(px + Math.cos(ang) * (pr + 12), py + Math.sin(ang) * (pr + 12));
+    g.lineTo(px + Math.cos(ang) * (pr + 12 + l), py + Math.sin(ang) * (pr + 12 + l)); g.stroke();
+  }
+  const nucleo = g.createRadialGradient(px, py, 0, px, py, pr * .95);
+  nucleo.addColorStop(0, 'rgba(160,235,255,.55)'); nucleo.addColorStop(.5, 'rgba(30,140,255,.3)'); nucleo.addColorStop(1, 'rgba(20,60,200,0)');
+  g.fillStyle = nucleo; g.beginPath(); g.arc(px, py, pr * .95, 0, 7); g.fill();
+  for (let i = 0; i < 140; i++) { const a = r() * 7, d = pr * (1 + r() * .6);
+    g.fillStyle = `rgba(220,250,255,${.3 + r() * .6})`; g.beginPath(); g.arc(px + Math.cos(a) * d, py + Math.sin(a) * d, r() * 2.4 + .4, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'source-over';
+  capa();
+};
+
+function capa() {
+  const el = (html, css) => { const d = document.createElement('div'); d.className = 'abs'; d.innerHTML = html; Object.assign(d.style, css); L.appendChild(d); return d; };
+  const [lx, ly, lw] = D.logo;
+  el(`<img class="logo" src="logo.png" style="width:${lw}px;position:static">`, { left: (lx - lw / 2) + 'px', top: (ly - lw / 2) + 'px' });
+  const sw = VERT ? 200 : 190;
+  el(`<div class="sello" style="width:${sw}px;height:${sw}px;font-size:${sw * .12}px;position:static"><span>Ya<em>HLS</em>.m3u8</span></div>`,
+    { left: (px + pr * .62) + 'px', top: (py - pr * 1.12) + 'px' });
+
+  const ICON = {
+    hls: '<path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm13 0l5 3-5 3z"/>',
+    tele: '<path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/>',
+    cuenta: '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/>',
+    rayo: '<path d="M12 4V1L8 5l4 4V6a6 6 0 016 6 5.9 5.9 0 01-.7 2.8l1.5 1.5A8 8 0 0012 4zm0 14a6 6 0 01-6-6c0-1 .3-2 .7-2.8L5.2 7.7A8 8 0 0012 20v3l4-4-4-4v3z"/>',
+  };
+  const rasgos = [
+    ['hls', 'TV en vivo en HLS', 'Formato .m3u8 activado por defecto', 1],
+    ['tele', 'Más compatible', 'Con más servidores, redes y equipos'],
+    ['cuenta', 'Tu cuenta intacta', 'Listas, favoritos y código NX se mantienen'],
+    ['rayo', 'Llega sola', 'Abre la app y toca «Actualizar»'],
+  ];
+  const fs = VERT ? { chip: 26, wm: 620, ver: 120, lema: 36, rasgo: 31, ic: 60, pie: 26 }
+                  : { chip: 22, wm: 560, ver: 108, lema: 30, rasgo: 25, ic: 50, pie: 22 };
+  const tx = VERT ? 70 : 90, ty = VERT ? 100 : 80;
+  el(`<div class="chip" style="font-size:${fs.chip}px"><i></i>Nueva actualización</div>
+      <img class="wordmark" src="wordmark.png" style="width:${fs.wm}px;margin-top:28px">
+      <div class="version" style="font-size:${fs.ver}px;margin-top:18px">VERSIÓN <span>${VER}</span></div>
+      <div class="lema" style="font-size:${fs.lema}px;margin-top:16px;max-width:${VERT ? 940 : 820}px">Tus canales en vivo ahora llegan en <b>HLS</b>: <b>más estables</b> en más conexiones.</div>`,
+    { left: tx + 'px', top: ty + 'px' });
+
+  const lista = rasgos.map(([i, t, d, top]) => `<div class="rasgo${top ? ' top' : ''}" style="font-size:${fs.rasgo}px"><span class="ic" style="width:${fs.ic}px;height:${fs.ic}px"><svg viewBox="0 0 24 24" style="width:${fs.ic * .55}px;height:${fs.ic * .55}px">${ICON[i]}</svg></span><span>${t}<small style="font-size:${fs.rasgo * .7}px">${d}</small></span></div>`).join('');
+  if (VERT) el(`<div class="rasgos" style="grid-template-columns:1fr 1fr;width:940px">${lista}</div>`, { left: '70px', top: '1350px' });
+  else el(`<div class="rasgos" style="grid-template-columns:1fr 1fr;width:880px">${lista}</div>`, { left: tx + 'px', top: '600px' });
+
+  el(`<div class="pie" style="font-size:${fs.pie}px"><span class="boton">⟳ Abre la app → Actualizar</span><span><b>NexumID IPTV</b>by Smart Box Connect</span></div>`,
+    VERT ? { left: '70px', top: '1760px' } : { left: tx + 'px', top: '940px' });
+
+  Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode().catch(() => {}))])
+    .then(() => setTimeout(() => document.body.dataset.listo = '1', 300));
+}
+</script>
+</body>
+</html>

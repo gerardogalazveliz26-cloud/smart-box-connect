@@ -15,6 +15,11 @@ object Prefs {
     fun init(c: Context) {
         appContext = c.applicationContext
         sp = c.getSharedPreferences("nexumid", Context.MODE_PRIVATE)
+        // 2.4.6: HLS pasa a ser el formato de TV en vivo. Se aplica una sola vez a todos los equipos;
+        // después cada uno puede volver a MPEG-TS en Ajustes.
+        if (!sp.getBoolean("hls_246", false)) {
+            sp.edit().putString("live_fmt", "m3u8").putBoolean("hls_246", true).apply()
+        }
     }
 
     // ---------------- cuentas / listas
@@ -108,7 +113,7 @@ object Prefs {
 
     /** "ts" o "m3u8" */
     var liveFormat: String
-        get() = sp.getString("live_fmt", "ts") ?: "ts"
+        get() = sp.getString("live_fmt", "m3u8") ?: "m3u8"
         set(v) = sp.edit().putString("live_fmt", v).apply()
 
     /** 0 normal, 1 alto, 2 máximo */

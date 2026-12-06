@@ -44,7 +44,7 @@ class SettingsActivity : AppCompatActivity() {
             },
             Row("Cambiar de lista / cuenta", { "${Prefs.profiles.size} guardada(s)" }) { LoginActivity.manage(this) },
             Row("Formato de TV en vivo", { if (Prefs.liveFormat == "m3u8") "HLS (.m3u8)" else "MPEG-TS (.ts)" }) {
-                choose("Formato de TV en vivo", listOf("MPEG-TS (.ts) — recomendado", "HLS (.m3u8)"), if (Prefs.liveFormat == "m3u8") 1 else 0) {
+                choose("Formato de TV en vivo", listOf("MPEG-TS (.ts)", "HLS (.m3u8) — recomendado"), if (Prefs.liveFormat == "m3u8") 1 else 0) {
                     Prefs.liveFormat = if (it == 1) "m3u8" else "ts"
                 }
             },
