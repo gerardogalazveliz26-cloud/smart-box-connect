@@ -32,7 +32,7 @@ jobs:
 
       - name: Preparar la firma
         env:
-          KEYSTORE_B64: ${{ secrets.NEXUMID_KEYSTORE_B64 || secrets.DJCHANY_KEYSTORE_B64 }}
+          KEYSTORE_B64: ${{ secrets.NEXUMID_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nexumid.jks"
