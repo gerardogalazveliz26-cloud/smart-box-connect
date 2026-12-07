@@ -791,5 +791,19 @@
     ],
     "fecha": "2026-12-03T01:42:38Z",
     "codigo_downloader": ""
+  },
+  "xuper-premium-dns": {
+    "nombre": "xuper premium",
+    "version": "4.35.1",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-premium-dns-v4.35.1\/xuper-premium-dns-4.35.1.apk",
+    "url_downloader": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-publisher-production-current\/xuper-premium-dns.apk",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-premium-dns.png",
+    "sha256": "f6b98a4658590545c8a323573f517f91e6b9387cb1d89ba5ac4af5ebd7269bca",
+    "size_bytes": 63104809,
+    "objetivos": [
+      "tv"
+    ],
+    "fecha": "2026-12-07T01:10:41Z",
+    "codigo_downloader": ""
   }
 }

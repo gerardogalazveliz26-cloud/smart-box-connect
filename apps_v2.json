@@ -1,5 +1,12 @@
 [
   {
+    "nombre": "xuper premium",
+    "descripcion": "aplicación modificada por Smartboxconnect",
+    "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/xuper-premium-dns.png",
+    "apk": "https:\/\/github.com\/gerardogalazveliz26-cloud\/smart-box-connect\/releases\/download\/sbc-prod-xuper-premium-dns-v4.35.1\/xuper-premium-dns-4.35.1.apk",
+    "categoria": "Streaming"
+  },
+  {
     "nombre": "NexumID TV Lite",
     "descripcion": "aplicación creada por Smartboxconnect",
     "logo": "https:\/\/raw.githubusercontent.com\/gerardogalazveliz26-cloud\/smart-box-connect\/main\/logos\/sbc-publisher\/nexumid-tv-lite.png",
