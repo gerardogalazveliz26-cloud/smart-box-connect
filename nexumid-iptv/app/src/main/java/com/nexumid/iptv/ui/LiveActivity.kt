@@ -92,6 +92,12 @@ class LiveActivity : AppCompatActivity() {
     private var fullscreen = false
     private var inflatedPortrait = false
     private var retries = 0
+    /** Formato con que se está reproduciendo el canal actual ("m3u8" o "ts"). */
+    private var currentFormat = "m3u8"
+    /** true si ya se probó el otro formato para el canal actual. */
+    private var formatSwitched = false
+    /** true si el canal actual llegó a reproducirse alguna vez (entonces los cortes son de red, no de formato). */
+    private var everReady = false
     private var resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
 
     private val handler = Handler(Looper.getMainLooper())
@@ -394,22 +400,28 @@ class LiveActivity : AppCompatActivity() {
         refreshChannel(old)
         refreshChannel(ch.id)
         findViewById<View>(R.id.tvPreviewHint).visibility = View.GONE
-        val format = Prefs.liveFormat
+        currentFormat = Prefs.liveFormatFor(ch.id)
+        formatSwitched = false
+        everReady = false
+        // Cada canal empieza con su pista de audio predeterminada.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
+        load(ch, currentFormat)
+        tvStatus.visibility = View.GONE
+        Prefs.pushRecentLive(ch.id)
+        if (!fullscreen) showInfo(ch)
+        bindOverlay(ch)
+    }
+
+    private fun load(ch: LiveStream, format: String) {
         val item = MediaItem.Builder()
             .setUri(Repo.requireApi().liveUrl(ch.id, format))
             .setMediaId(ch.id.toString())
             .apply { if (format == "m3u8") setMimeType(MimeTypes.APPLICATION_M3U8) }
             .build()
-        // Cada canal empieza con su pista de audio predeterminada.
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
         player.setMediaItem(item)
         player.prepare()
         player.play()
-        tvStatus.visibility = View.GONE
-        Prefs.pushRecentLive(ch.id)
-        if (!fullscreen) showInfo(ch)
-        bindOverlay(ch)
     }
 
     private val playerListener = object : Player.Listener {
@@ -419,6 +431,11 @@ class LiveActivity : AppCompatActivity() {
                 Player.STATE_READY -> {
                     retries = 0
                     tvStatus.visibility = View.GONE
+                    if (!everReady) {
+                        everReady = true
+                        // Si funcionó con el otro formato, se recuerda para este canal.
+                        if (formatSwitched) playing?.let { Prefs.setLiveFormatFor(it.id, currentFormat) }
+                    }
                 }
                 // Algunos servidores cortan la transmisión: se vuelve a conectar solo.
                 Player.STATE_ENDED -> scheduleRetry()
@@ -437,10 +454,22 @@ class LiveActivity : AppCompatActivity() {
     }
 
     private fun scheduleRetry() {
-        if (playing == null) return
+        val ch = playing ?: return
+        // 2.4.7: si el canal nunca llegó a verse, después de 2 intentos se prueba el otro formato (HLS ↔ TS).
+        // Los canales que ya funcionan no pasan por aquí: everReady queda en true al primer cuadro.
+        if (!everReady && !formatSwitched && retries >= 2) {
+            formatSwitched = true
+            currentFormat = if (currentFormat == "m3u8") "ts" else "m3u8"
+            retries = 0
+            tvStatus.text = if (currentFormat == "m3u8") "Probando en HLS…" else "Probando en MPEG-TS…"
+            tvStatus.visibility = View.VISIBLE
+            handler.removeCallbacks(retryRunnable)
+            load(ch, currentFormat)
+            return
+        }
         if (retries >= 8) {
             pbLoading.visibility = View.GONE
-            tvStatus.text = "Canal no disponible. Prueba otro o cambia el formato en Ajustes"
+            tvStatus.text = "Canal no disponible en HLS ni en MPEG-TS. Prueba otro canal"
             tvStatus.visibility = View.VISIBLE
             return
         }

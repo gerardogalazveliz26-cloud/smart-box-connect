@@ -116,6 +116,21 @@ object Prefs {
         get() = sp.getString("live_fmt", "m3u8") ?: "m3u8"
         set(v) = sp.edit().putString("live_fmt", v).apply()
 
+    /**
+     * 2.4.7: formato que funcionó para un canal concreto cuando el formato general falló
+     * (cambio automático HLS ↔ TS). Se guarda por lista y canal; si no hay nada, se usa [liveFormat].
+     */
+    fun liveFormatFor(channelId: Int): String {
+        val k = current?.key ?: return liveFormat
+        return sp.getString("live_fmt_ch:" + "$k|$channelId".hashCode(), null) ?: liveFormat
+    }
+
+    fun setLiveFormatFor(channelId: Int, format: String) {
+        val k = current?.key ?: return
+        val key = "live_fmt_ch:" + "$k|$channelId".hashCode()
+        if (format == liveFormat) sp.edit().remove(key).apply() else sp.edit().putString(key, format).apply()
+    }
+
     /** 0 normal, 1 alto, 2 máximo */
     var bufferMode: Int
         get() = sp.getInt("buffer", 0)
