@@ -1,3 +1,4 @@
-📺 TV en vivo ahora en HLS (.m3u8): más estable con más servidores y conexiones.
+📺 Canales que solo se escuchaban ahora se ven: la app ya no descarta el video cuando el servidor lo declara mal.
+🔁 Cambio automático HLS ↔ TS: si un canal no abre, la app prueba sola el otro formato y lo recuerda.
+🛠️ Adiós al aviso falso «se cerró inesperadamente».
 ✅ Tus listas, favoritos y código NX se mantienen.
-⚙️ Si algún canal anda mejor en MPEG-TS, puedes cambiarlo en Ajustes → Formato de TV en vivo.

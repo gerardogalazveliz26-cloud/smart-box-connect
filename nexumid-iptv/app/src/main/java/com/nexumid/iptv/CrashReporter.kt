@@ -54,6 +54,13 @@ object CrashReporter {
      * Cierres que no son una excepción de Java (la app se congeló, falló el código nativo o Android la
      * cerró por falta de memoria): desde Android 11 el sistema guarda el motivo y se lee al volver a abrir.
      */
+    /**
+     * true si el último cierre lo explica algo normal: se instaló una actualización con la app abierta,
+     * el usuario la forzó a cerrar o la quitó, o la app se cerró sola. Eso no es un error.
+     */
+    @Volatile
+    private var normalExit = false
+
     private fun checkSystemExit() {
         if (Build.VERSION.SDK_INT < 30) return
         try {
@@ -62,6 +69,16 @@ object CrashReporter {
             val info = am.getHistoricalProcessExitReasons(app.packageName, 0, 1).firstOrNull() ?: return
             val seen = sp.getLong("exit_seen", 0L)
             sp.edit().putLong("exit_seen", info.timestamp).apply()
+            if (info.timestamp > seen) {
+                normalExit = info.reason in setOf(
+                    android.app.ApplicationExitInfo.REASON_PACKAGE_UPDATED,
+                    android.app.ApplicationExitInfo.REASON_USER_REQUESTED,
+                    android.app.ApplicationExitInfo.REASON_USER_STOPPED,
+                    android.app.ApplicationExitInfo.REASON_EXIT_SELF,
+                    android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE,
+                    android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED,
+                )
+            }
             if (seen == 0L || info.timestamp <= seen) return // primera vez: solo se anota
             val reason = when (info.reason) {
                 android.app.ApplicationExitInfo.REASON_ANR -> "La app se congeló (ANR)"
@@ -109,7 +126,11 @@ object CrashReporter {
     private fun checkSilentExit() {
         try {
             val sp = app.getSharedPreferences(SP, Context.MODE_PRIVATE)
-            if (sp.getBoolean("running", false) && !File(app.filesDir, FILE).exists()) {
+            // Si cambió la versión, el cierre fue la actualización instalándose con la app abierta.
+            val lastVersion = sp.getInt("version", BuildConfig.VERSION_CODE)
+            sp.edit().putInt("version", BuildConfig.VERSION_CODE).apply()
+            val updated = lastVersion != BuildConfig.VERSION_CODE
+            if (sp.getBoolean("running", false) && !normalExit && !updated && !File(app.filesDir, FILE).exists()) {
                 val text = buildString {
                     append(header())
                     appendLine("Motivo: la app se cerró sin aviso mientras estaba en pantalla (posible falta de memoria)")
