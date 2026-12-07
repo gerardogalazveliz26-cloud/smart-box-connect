@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="PlaylistTask" extends="Task">
+    <interface>
+        <field id="list" type="assocarray" />
+        <field id="content" type="node" />
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Utils.brs" />
+    <script type="text/brightscript" uri="pkg:/components/PlaylistTask.brs" />
+</component>

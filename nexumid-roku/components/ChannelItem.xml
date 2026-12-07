@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ChannelItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContent" />
+        <field id="focusPercent" type="float" onChange="updateLook" />
+        <field id="listHasFocus" type="boolean" onChange="updateLook" />
+        <field id="index" type="integer" onChange="onIndex" />
+        <field id="width" type="float" />
+        <field id="height" type="float" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/ChannelItem.brs" />
+    <children>
+        <Rectangle id="bg" width="1270" height="100" color="0x0E1626FF" />
+        <Rectangle id="accent" width="6" height="100" color="0x00B4FF00" />
+        <Label id="num" translation="[20,0]" width="80" height="100" vertAlign="center" horizAlign="right"
+            font="font:SmallSystemFont" color="0x5C6E88FF" text="" />
+        <Rectangle id="logoBg" translation="[120,10]" width="140" height="80" color="0x05070DFF" />
+        <Poster id="logo" translation="[120,10]" width="140" height="80" loadWidth="140" loadHeight="80"
+            loadDisplayMode="scaleToFit" />
+        <Label id="title" translation="[290,0]" width="880" height="100" vertAlign="center"
+            font="font:MediumSystemFont" color="0xE6EEF8FF" text="" />
+        <Label id="star" translation="[1190,0]" width="60" height="100" vertAlign="center" horizAlign="center"
+            font="font:MediumBoldSystemFont" color="0xFFC940FF" text="" />
+    </children>
+</component>

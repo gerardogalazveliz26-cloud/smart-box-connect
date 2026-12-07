@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="ActivationScreen" extends="Group">
+    <interface>
+        <field id="code" type="string" onChange="onCode" />
+        <field id="status" type="string" onChange="onStatus" />
+        <field id="statusError" type="boolean" value="false" onChange="onStatus" />
+        <field id="config" type="assocarray" onChange="onConfig" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Utils.brs" />
+    <script type="text/brightscript" uri="pkg:/components/ActivationScreen.brs" />
+    <children>
+        <Poster id="logo" uri="pkg:/images/logo.png" width="420" height="140" translation="[750,60]" />
+        <Label translation="[0,240]" width="1920" horizAlign="center"
+            font="font:LargeBoldSystemFont" color="0xFFFFFFFF" text="Activa tu equipo" />
+        <Label translation="[260,310]" width="1400" horizAlign="center" wrap="true"
+            font="font:MediumSystemFont" color="0x8FA3BFFF"
+            text="Envia este codigo a tu proveedor. Cuando lo active desde su panel, tus canales se cargaran solos." />
+
+        <!-- Codigo del equipo -->
+        <Rectangle translation="[500,440]" width="920" height="170" color="0x0B1424FF" />
+        <Rectangle translation="[500,440]" width="920" height="4" color="0x00B4FFFF" />
+        <Rectangle translation="[500,606]" width="920" height="4" color="0x00B4FFFF" />
+        <Label translation="[500,452]" width="920" horizAlign="center"
+            font="font:SmallBoldSystemFont" color="0x5C8DB8FF" text="CODIGO DE ESTE EQUIPO" />
+        <Label id="codeLabel" translation="[500,490]" width="920" height="110" horizAlign="center" vertAlign="center"
+            color="0x00D4FFFF" text="">
+            <Font role="font" uri="pkg:/fonts/Poppins-Bold.ttf" size="80" />
+        </Label>
+
+        <Label id="status" translation="[260,660]" width="1400" horizAlign="center" wrap="true"
+            font="font:MediumBoldSystemFont" color="0x00B4FFFF" text="Esperando la activacion..." />
+
+        <!-- Contacto (updates/nexumid-config.json) -->
+        <Group id="contact" visible="false">
+            <Label id="trialTitle" translation="[260,800]" width="1400" horizAlign="center"
+                font="font:MediumBoldSystemFont" color="0xFFFFFFFF" text="" />
+            <Label id="whatsapp" translation="[260,860]" width="1400" horizAlign="center"
+                font="font:MediumSystemFont" color="0x3DDC84FF" text="" />
+        </Group>
+
+        <Label id="foot" translation="[0,1010]" width="1920" horizAlign="center"
+            font="font:SmallestSystemFont" color="0x5C6E88FF" text="NexumID IPTV para Roku  -  by Smart Box Connect" />
+    </children>
+</component>
