@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="MainScene" extends="Scene">
+    <script type="text/brightscript" uri="pkg:/components/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Utils.brs" />
+    <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+    <children>
+        <Rectangle id="bg" width="1920" height="1080" color="0x05070DFF" />
+
+        <Group id="loading" visible="false">
+            <Poster id="loadingLogo" uri="pkg:/images/logo.png" width="660" height="220" translation="[630,330]" />
+            <Label id="loadingLabel" translation="[160,600]" width="1600" horizAlign="center" wrap="true"
+                font="font:MediumBoldSystemFont" color="0x00B4FFFF" text="Cargando..." />
+            <Label id="loadingHint" translation="[160,720]" width="1600" horizAlign="center" wrap="true"
+                font="font:SmallSystemFont" color="0x8FA3BFFF" text="" />
+        </Group>
+
+        <ActivationScreen id="activation" visible="false" />
+        <HomeScreen id="home" visible="false" />
+        <PlayerScreen id="player" visible="false" />
+    </children>
+</component>

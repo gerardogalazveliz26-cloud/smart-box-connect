@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="PlayerScreen" extends="Group">
+    <interface>
+        <field id="request" type="assocarray" onChange="onRequest" />
+        <field id="stopRequest" type="boolean" alwaysNotify="true" onChange="onStopRequest" />
+        <field id="currentIndex" type="integer" value="-1" />
+        <field id="closed" type="boolean" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Utils.brs" />
+    <script type="text/brightscript" uri="pkg:/components/PlayerScreen.brs" />
+    <children>
+        <Rectangle width="1920" height="1080" color="0x000000FF" />
+        <Video id="video" width="1920" height="1080" translation="[0,0]" enableTrickPlay="false" />
+
+        <!-- Barra con info del canal -->
+        <Group id="osd" visible="false">
+            <Rectangle translation="[0,860]" width="1920" height="220" color="0x05070DE6" />
+            <Rectangle translation="[0,860]" width="1920" height="4" color="0x00B4FFFF" />
+            <Rectangle translation="[70,900]" width="200" height="120" color="0x0E1626FF" />
+            <Poster id="osdLogo" translation="[70,900]" width="200" height="120" loadWidth="200" loadHeight="120"
+                loadDisplayMode="scaleToFit" />
+            <Label id="osdNum" translation="[310,905]" font="font:SmallBoldSystemFont" color="0x00B4FFFF" text="" />
+            <Label id="osdTitle" translation="[310,945]" width="1300" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" text="" />
+            <Label translation="[1300,990]" width="560" horizAlign="right"
+                font="font:SmallestSystemFont" color="0x8FA3BFFF" text="Arriba/Abajo: cambiar canal   Atras: volver" />
+        </Group>
+
+        <Label id="error" translation="[160,440]" width="1600" horizAlign="center" wrap="true" visible="false"
+            font="font:MediumBoldSystemFont" color="0xFF5A78FF" text="" />
+
+        <Timer id="osdTimer" duration="4" repeat="false" />
+        <Timer id="zapTimer" duration="0.6" repeat="false" />
+    </children>
+</component>

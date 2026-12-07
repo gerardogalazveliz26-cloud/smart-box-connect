@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="HomeScreen" extends="Group">
+    <interface>
+        <field id="content" type="node" onChange="onContent" />
+        <field id="info" type="assocarray" onChange="onInfo" />
+        <field id="jumpTo" type="integer" value="-1" onChange="onJumpTo" />
+        <field id="playRequest" type="assocarray" alwaysNotify="true" />
+        <field id="switchList" type="boolean" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Utils.brs" />
+    <script type="text/brightscript" uri="pkg:/components/HomeScreen.brs" />
+    <children>
+        <!-- Encabezado -->
+        <Poster id="logo" uri="pkg:/images/logo.png" width="300" height="100" translation="[50,35]" />
+        <Label id="licInfo" translation="[860,45]" width="1010" horizAlign="right"
+            font="font:SmallSystemFont" color="0x8FA3BFFF" text="" />
+        <Label id="licInfo2" translation="[860,90]" width="1010" horizAlign="right"
+            font="font:SmallestSystemFont" color="0x5C6E88FF" text="" />
+        <Rectangle translation="[0,160]" width="1920" height="3" color="0x00B4FF66" />
+
+        <!-- Categorias -->
+        <Rectangle id="sidebar" translation="[0,163]" width="560" height="917" color="0x0A101CFF" />
+        <Label translation="[50,185]" font="font:SmallBoldSystemFont" color="0x00B4FFFF" text="CATEGORIAS" />
+        <LabelList id="cats" translation="[30,240]" itemSize="[500,64]" numRows="12"
+            vertFocusAnimationStyle="floatingFocus"
+            color="0xE6EEF8FF" focusedColor="0x05070DFF"
+            focusBitmapBlendColor="0x00B4FFFF" focusFootprintBlendColor="0x00B4FF55"
+            font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
+
+        <!-- Canales -->
+        <Label id="catTitle" translation="[610,185]" width="1260" font="font:SmallBoldSystemFont" color="0x00B4FFFF" text="CANALES" />
+        <MarkupList id="chans" translation="[600,240]" itemComponentName="ChannelItem"
+            itemSize="[1270,100]" itemSpacing="[0,8]" numRows="7"
+            vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+        <Label id="empty" translation="[600,500]" width="1270" horizAlign="center" wrap="true" visible="false"
+            font="font:MediumSystemFont" color="0x5C6E88FF" text="" />
+
+        <Label id="help" translation="[600,1020]" width="1270" horizAlign="center"
+            font="font:SmallestSystemFont" color="0x5C6E88FF"
+            text="OK: ver canal     *: favorito     Izq/Der: categorias y canales" />
+    </children>
+</component>
