@@ -131,6 +131,11 @@ object Prefs {
         if (format == liveFormat) sp.edit().remove(key).apply() else sp.edit().putString(key, format).apply()
     }
 
+    /** versionCode cuyo cartel de novedades ya se mostró */
+    var whatsNewSeen: Int
+        get() = sp.getInt("whatsnew_seen", 0)
+        set(v) = sp.edit().putInt("whatsnew_seen", v).apply()
+
     /** 0 normal, 1 alto, 2 máximo */
     var bufferMode: Int
         get() = sp.getInt("buffer", 0)

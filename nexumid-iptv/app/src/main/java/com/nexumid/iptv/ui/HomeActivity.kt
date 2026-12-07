@@ -82,6 +82,7 @@ class HomeActivity : AppCompatActivity() {
         }
         Updater.check(this, false)
         com.nexumid.iptv.CrashReporter.offer(this)
+        if (!com.nexumid.iptv.CrashReporter.recovering) WhatsNew.maybeShow(this)
         lifecycleScope.launch {
             pendingUpdate = Updater.pending()
             pendingUpdate?.let { addNotice("update", "Nueva versión ${it.name} disponible. Toca para actualizar.") }

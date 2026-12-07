@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -98,6 +99,8 @@ class LiveActivity : AppCompatActivity() {
     private var formatSwitched = false
     /** true si el canal actual llegó a reproducirse alguna vez (entonces los cortes son de red, no de formato). */
     private var everReady = false
+    /** Aviso cuando el equipo no puede mostrar el video del canal (se escucha solo el audio). */
+    private var videoNote: String? = null
     private var resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
 
     private val handler = Handler(Looper.getMainLooper())
@@ -401,6 +404,7 @@ class LiveActivity : AppCompatActivity() {
         refreshChannel(ch.id)
         findViewById<View>(R.id.tvPreviewHint).visibility = View.GONE
         currentFormat = Prefs.liveFormatFor(ch.id)
+        videoNote = null
         formatSwitched = false
         everReady = false
         // Cada canal empieza con su pista de audio predeterminada.
@@ -430,7 +434,11 @@ class LiveActivity : AppCompatActivity() {
             when (state) {
                 Player.STATE_READY -> {
                     retries = 0
-                    tvStatus.visibility = View.GONE
+                    val note = videoNote
+                    if (note != null) {
+                        tvStatus.text = note
+                        tvStatus.visibility = View.VISIBLE
+                    } else tvStatus.visibility = View.GONE
                     if (!everReady) {
                         everReady = true
                         // Si funcionó con el otro formato, se recuerda para este canal.
@@ -443,6 +451,18 @@ class LiveActivity : AppCompatActivity() {
             }
         }
 
+        override fun onTracksChanged(tracks: Tracks) {
+            val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            videoNote = if (video.isNotEmpty() && video.none { it.isSupported }) {
+                val f = video.first().getTrackFormat(0)
+                "Este equipo no puede mostrar el video de este canal (${videoCodecName(f.codecs, f.sampleMimeType)}). Se escucha solo el audio."
+            } else null
+            videoNote?.let {
+                tvStatus.text = it
+                tvStatus.visibility = View.VISIBLE
+            }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                 player.seekToDefaultPosition()
@@ -450,6 +470,17 @@ class LiveActivity : AppCompatActivity() {
                 return
             }
             scheduleRetry()
+        }
+    }
+
+    private fun videoCodecName(codecs: String?, mime: String?): String {
+        val c = (codecs ?: "").lowercase()
+        return when {
+            c.startsWith("hev1") || c.startsWith("hvc1") || mime == MimeTypes.VIDEO_H265 -> "H.265/HEVC"
+            mime == MimeTypes.VIDEO_MPEG2 -> "MPEG-2"
+            c.startsWith("av01") || mime == MimeTypes.VIDEO_AV1 -> "AV1"
+            c.startsWith("avc") || mime == MimeTypes.VIDEO_H264 -> "H.264 de alta resolución"
+            else -> mime?.substringAfter('/')?.uppercase() ?: "formato no compatible"
         }
     }
 

@@ -1,3 +1,4 @@
-📺 TV en vivo más estable: si un canal no abre en HLS, la app prueba sola en MPEG-TS (y al revés) y recuerda el formato que funcionó.
-🛠️ Ya no aparece el aviso «se cerró inesperadamente» después de actualizar o cerrar la app normalmente.
-✅ Los canales que ya funcionaban siguen igual. Tus listas, favoritos y código NX se mantienen.
+📺 Canales que solo se escuchaban ahora se ven: la app ya no descarta el video cuando el servidor lo declara mal.
+🔁 Cambio automático HLS ↔ TS: si un canal no abre, la app prueba sola el otro formato y lo recuerda.
+🛠️ Adiós al aviso falso «se cerró inesperadamente».
+✅ Tus listas, favoritos y código NX se mantienen.
