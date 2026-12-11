@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1080,
-  "versionName": "2.9.8",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.8/sbc-tv-2.9.8.apk",
-  "sha256": "6cf91193e5968061d768378da09aeb509eadeeb8043dbd6689f9b29469e0d16e",
-  "notes": "• Vuelven las listas del panel: la app las lee otra vez en celular y TV Box.\n• Películas, Series y Eventos deportivos con acceso directo, búsqueda con el teclado de la TV y envío al televisor con Web Video Caster.",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1080"
+  "versionCode": 1083,
+  "versionName": "2.9.9",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.9/sbc-tv-2.9.9.apk",
+  "sha256": "62e4e6b28472d404537dbfccd0c0dfa19009b4672371b229f9db718234417cb6",
+  "notes": "• Vuelven las listas del panel: la app las lee otra vez en celular y TV Box.\n• El aviso de actualización aparece apenas se abre la app.\n• Películas, Series y Eventos deportivos con acceso directo, búsqueda con el teclado de la TV y envío al televisor con Web Video Caster.",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1083"
 }
