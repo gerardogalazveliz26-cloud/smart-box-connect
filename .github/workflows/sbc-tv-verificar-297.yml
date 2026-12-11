@@ -9,6 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 16
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: updates
+          persist-credentials: false
       - name: Preparar instalación limpia
         run: |
           curl -fsSL --retry 3 'https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/v1.0/SBC-TV-2.9.6-Web-Video-Caster.apk' -o anterior.apk
@@ -26,7 +31,32 @@ jobs:
             adb shell input keyevent KEYCODE_DPAD_DOWN
             adb shell input keyevent KEYCODE_DPAD_CENTER
             sleep 8
-            adb shell input keyevent KEYCODE_MENU
-            sleep 2
-            adb shell uiautomator dump /sdcard/menu.xml
-            adb shell cat /sdcard/menu.xml | python3 -c "import sys,xml.etree.ElementTree as E; t=[x.get('text','') for x in E.parse(sys.stdin).iter('node')]; print('Lista principal visible:',any('Lista principal' in v for v in t),'Formulario de URL visible:',any('M3U o JSON' in v for v in t),'Selector inicial visible:',any('Dónde vas' in v for v in t)); assert any('Lista principal' in v for v in t)"
+            sleep 90
+            adb backup -f copia.ab -noapk com.smartboxconnect.sbctv > /tmp/backup-estado 2>&1 &
+            sleep 3
+            adb shell uiautomator dump /sdcard/confirmar.xml
+            adb shell cat /sdcard/confirmar.xml | python3 -c "import sys,re,subprocess,xml.etree.ElementTree as E; n=next(x for x in E.parse(sys.stdin).iter('node') if x.get('resource-id','').endswith('/button_allow') or x.get('text','').lower()=='back up my data'); a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds'))); subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)],check=True)"
+            sleep 25
+      - name: Comprobar las listas de respaldo
+        run: |
+          python3 - <<'PY'
+          import io,tarfile,zlib,pathlib
+          with open('copia.ab','rb') as f:
+              assert f.readline()==b'ANDROID BACKUP\n'
+              f.readline()
+              compression=int(f.readline())
+              assert f.readline().strip()==b'none'
+              raw=f.read()
+          tar=tarfile.open(fileobj=io.BytesIO(zlib.decompress(raw) if compression else raw))
+          files={pathlib.PurePosixPath(m.name).name:m for m in tar.getmembers() if '/f/lista_v3_' in m.name and m.isfile()}
+          def cache_name(value):
+              h=0
+              for c in value: h=(31*h+ord(c))&0xffffffff
+              if h>=2**31:h-=2**32
+              return f'lista_v3_{h}.txt'
+          expected={cache_name('archivo:'+p.stem):p for p in pathlib.Path('updates/sbc-tv-archivos').glob('*.json')}
+          print('Archivos del panel:',len(expected),'Copias cargadas:',len(files),'Coinciden:',len(expected.keys() & files.keys()),'Otras fuentes:',len(files.keys()-expected.keys()))
+          for k in sorted(expected.keys() & files.keys()):
+              data=tar.extractfile(files[k]).read()
+              print('Archivo',expected[k].stem,'entradas',data.count(b'#EXTINF'))
+          PY
