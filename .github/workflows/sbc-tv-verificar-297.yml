@@ -39,6 +39,7 @@ jobs:
             sleep 25
       - name: Restaurar las cinco listas en un panel de pruebas cifrado
         env:
+          FUENTES_CONFIGURADAS: ${{ secrets.SBCTV_LISTAS }}
           SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
         run: |
           python3 - <<'PY'
@@ -78,11 +79,31 @@ jobs:
               b64=lambda x:base64.b64encode(x).decode()
               path.write_text(json.dumps(dict(v=1,iter=60000,salt=b64(salt),iv=b64(iv),data=b64(encrypted)))+'\n')
               assert aes.decrypt(iv,base64.b64decode(json.loads(path.read_text())['data']),None)==content
+          import urllib.request
+          candidates={}
+          def add(name,url):
+              url=url.strip()
+              if url.startswith(('http://','https://')): candidates.setdefault(cache_name(url),{})[url]=name.strip()
+          for line in os.environ.get('FUENTES_CONFIGURADAS','').splitlines():
+              name,sep,url=line.partition('|')
+              if sep: add(name,url)
+          raw='https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/'
+          for version in ['bca71bed','1862801b','fa4b4547','2a4f73c4','9bd7d90f','8873c6f6','d0ed0bd9','121c85fc']:
+              config=json.load(urllib.request.urlopen(raw+version+'/updates/sbc-tv-config.json',timeout=15))
+              for src in config.get('listas',[]):
+                  if isinstance(src,dict): add(src.get('nombre','Fuente externa'),src.get('url',''))
           for i,k in enumerate(sorted(files),1):
               m3u=tar.extractfile(files[k]).read().decode('utf-8')
               if not m3u.strip(): raise ValueError('Lista vacía')
               known=k in expected
               id=expected[k].stem if known else 'e9ca297000000001'
+              if not known and len(candidates.get(k,{}))==1:
+                  url,name=next(iter(candidates[k].items()))
+                  index.append(dict(url=url,activa=True,nombre=name or 'Fuente externa'))
+                  print('FUENTE EXTERNA: enlace original localizado en la configuración del proyecto')
+                  continue
+              if not known:
+                  print('FUENTE EXTERNA: pendiente de enlace original')
               guardar(dest/(id+'.json'),dict(m3u=m3u,updated=int(time.time()*1000)))
               index.append(dict(url='archivo:'+id,activa=True,nombre=f'Lista recuperada {i}' if known else 'Fuente externa (copia recuperada)'))
               print('Restaurada lista',i,'entradas',m3u.count('#EXTINF'))
