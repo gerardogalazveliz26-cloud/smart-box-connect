@@ -3,7 +3,7 @@ on:
   push:
     branches: [prueba-instalacion-sbc-297]
 permissions:
-  contents: read
+  contents: write
 jobs:
   probar:
     runs-on: ubuntu-latest
@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: staging-sbc-297-listas
           sparse-checkout: updates
-          persist-credentials: false
+          persist-credentials: true
       - name: Preparar instalación limpia
         run: |
           curl -fsSL --retry 3 'https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/v1.0/SBC-TV-2.9.6-Web-Video-Caster.apk' -o anterior.apk
@@ -37,7 +37,9 @@ jobs:
             adb shell uiautomator dump /sdcard/confirmar.xml
             adb shell cat /sdcard/confirmar.xml | python3 -c "import sys,re,subprocess,xml.etree.ElementTree as E; n=next(x for x in E.parse(sys.stdin).iter('node') if x.get('resource-id','').endswith('/button_allow') or x.get('text','').lower()=='back up my data'); a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds'))); subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)],check=True)"
             sleep 25
-      - name: Comprobar las listas de respaldo
+      - name: Restaurar las cinco listas en un panel de pruebas cifrado
+        env:
+          SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
         run: |
           python3 - <<'PY'
           import io,tarfile,zlib,pathlib
@@ -59,4 +61,35 @@ jobs:
           for k in sorted(expected.keys() & files.keys()):
               data=tar.extractfile(files[k]).read()
               print('Archivo',expected[k].stem,'entradas',data.count(b'#EXTINF'))
+          import os,base64,json,hashlib,secrets,time,subprocess
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          if len(files)!=5 or not expected.keys() <= files.keys():
+              raise ValueError('Respaldo incompleto')
+          password=os.environ['SBCTV_CLAVE_PANEL'].strip().encode()
+          if not password: raise ValueError('Falta el secreto de compilación')
+          dest=pathlib.Path('updates/sbc-tv-297-archivos')
+          dest.mkdir(exist_ok=True)
+          index=[]
+          def guardar(path,plain):
+              salt,iv=secrets.token_bytes(16),secrets.token_bytes(12)
+              aes=AESGCM(hashlib.pbkdf2_hmac('sha256',password,salt,60000,32))
+              content=json.dumps(plain,ensure_ascii=False,separators=(',',':')).encode()
+              encrypted=aes.encrypt(iv,content,None)
+              b64=lambda x:base64.b64encode(x).decode()
+              path.write_text(json.dumps(dict(v=1,iter=60000,salt=b64(salt),iv=b64(iv),data=b64(encrypted)))+'\n')
+              assert aes.decrypt(iv,base64.b64decode(json.loads(path.read_text())['data']),None)==content
+          for i,k in enumerate(sorted(files),1):
+              m3u=tar.extractfile(files[k]).read().decode('utf-8')
+              if not m3u.strip(): raise ValueError('Lista vacía')
+              known=k in expected
+              id=expected[k].stem if known else 'e9ca297000000001'
+              guardar(dest/(id+'.json'),dict(m3u=m3u,updated=int(time.time()*1000)))
+              index.append(dict(url='archivo:'+id,activa=True,nombre=f'Lista recuperada {i}' if known else 'Fuente externa (copia recuperada)'))
+              print('Restaurada lista',i,'entradas',m3u.count('#EXTINF'))
+          guardar(pathlib.Path('updates/sbc-tv-297-listas.json'),dict(listas=index,updated=int(time.time()*1000)))
           PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add updates/sbc-tv-297-listas.json updates/sbc-tv-297-archivos
+          git commit -m "Restaurar cinco fuentes de SBC TV en el nuevo panel cifrado"
+          git push origin HEAD:staging-sbc-297-listas
