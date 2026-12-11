@@ -266,7 +266,6 @@ async function cargar() {
   const clave = $("clave").value;
   if (!token || !repo) return show(msg, "err", "Completa el token y el repositorio.");
   if (clave.length < 8) return show(msg, "err", "La clave del panel debe tener al menos 8 caracteres.");
-  store("sbctv_cfg", { token, repo, branch, clave });
   $("conectar").disabled = true;
   show(msg, "info", "Cargando…");
   try {
@@ -284,6 +283,7 @@ async function cargar() {
       const fecha = datos.updated ? new Date(datos.updated).toLocaleString() : "—";
       show(msg, "ok", `Conectado. ${listas.length} lista(s). Último cambio: ${fecha}.`);
     }
+    store("sbctv_cfg", { token, repo, branch, clave });
     conectado = true;
     pintar();
     marcarCambios(false);
