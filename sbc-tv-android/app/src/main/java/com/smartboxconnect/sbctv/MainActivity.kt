@@ -216,13 +216,18 @@ class MainActivity : AppCompatActivity() {
     private val revisarActualizacionAuto = Runnable {
         // No interrumpe mientras se elige el modo o se ve un canal en pantalla completa.
         if (prefs.modo == null || completa) programarRevisionActualizacion(60_000)
-        else if (trasError || System.currentTimeMillis() - prefs.ultimaRevisionActualizacion >= REVISAR_ACTUALIZACION_MS) {
+        else if (alAbrir || trasError || System.currentTimeMillis() - prefs.ultimaRevisionActualizacion >= REVISAR_ACTUALIZACION_MS) {
+            alAbrir = false
             trasError = false
             revisarActualizacion(manual = false)
         }
     }
     /** La app se cerró la última vez: se busca actualización de inmediato (puede traer el arreglo). */
     private var trasError = false
+    /** Cada vez que se abre (o se vuelve a) la app se busca actualización, sin esperar las 3 horas. */
+    private var alAbrir = false
+    /** «Más tarde» solo oculta el aviso hasta la próxima vez que se abra la app. */
+    private var pospuestaEnSesion = 0
     private var apkPendiente: File? = null
     /** Películas y Series (solo si las listas las traen). */
     private lateinit var pantallaCatalogo: PantallaCatalogo
@@ -1914,7 +1919,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.LENGTH_LONG,
                 ).show()
                 v == null -> Unit
-                !manual && prefs.actualizacionPospuesta == v.codigo && System.currentTimeMillis() < prefs.pospuestaHasta -> Unit
+                !manual && pospuestaEnSesion == v.codigo -> Unit
                 else -> mostrarActualizacion(v)
             }
             if (!manual) programarRevisionActualizacion(REVISAR_ACTUALIZACION_MS)
@@ -1946,8 +1951,7 @@ class MainActivity : AppCompatActivity() {
         val d = AlertDialog.Builder(this).setView(vista).create()
         dialogoActualizacion = d
         vista.findViewById<View>(R.id.actLuego).setOnClickListener {
-            prefs.actualizacionPospuesta = v.codigo
-            prefs.pospuestaHasta = System.currentTimeMillis() + 24 * 60 * 60_000L
+            pospuestaEnSesion = v.codigo
             d.dismiss()
         }
         ahora.setOnClickListener {
@@ -2011,7 +2015,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        programarRevisionActualizacion(if (trasError) 2_500 else 8_000)
+        alAbrir = true
+        programarRevisionActualizacion(2_500)
         // Mientras se transmite a la TV, el celular no reproduce.
         if (sonando != null && !(::transmision.isInitialized && transmision.transmitiendo)) { player.prepare(); player.play() }
         // Al volver a la app se revisa el panel; luego cada 15 minutos.
