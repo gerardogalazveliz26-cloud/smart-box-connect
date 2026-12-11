@@ -1393,16 +1393,29 @@ class MainActivity : AppCompatActivity() {
                 setSelection(length())
                 setBackgroundResource(R.drawable.fondo_buscador)
             }
+            var buscarConfirmado = false
             val dialogo = AlertDialog.Builder(this).setTitle(R.string.buscar).setView(campo)
                 .setPositiveButton(R.string.buscar) { _, _ ->
                     etBuscar.setText(campo.text)
                     etBuscar.visibility = if (campo.length() == 0) View.GONE else View.VISIBLE
-                    if (visibles.isNotEmpty()) enfocar(0)
+                    buscarConfirmado = true
                 }.setNegativeButton(R.string.cancelar, null).create()
+            dialogo.setOnDismissListener {
+                if (buscarConfirmado) lista.post {
+                    if (visibles.isNotEmpty()) enfocar(0) else findViewById<View>(R.id.btnBuscar).requestFocus()
+                }
+            }
             dialogo.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
             dialogo.setOnShowListener {
                 campo.requestFocus()
                 campo.post { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(campo, InputMethodManager.SHOW_IMPLICIT) }
+            }
+            campo.setOnKeyListener { _, tecla, evento ->
+                if (tecla != KeyEvent.KEYCODE_ENTER && tecla != KeyEvent.KEYCODE_NUMPAD_ENTER) false
+                else {
+                    if (evento.action == KeyEvent.ACTION_UP) dialogo.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                    true
+                }
             }
             campo.setOnEditorActionListener { _, accion, evento ->
                 val enviar = accion == EditorInfo.IME_ACTION_SEARCH || accion == EditorInfo.IME_ACTION_DONE ||
@@ -1800,6 +1813,7 @@ class MainActivity : AppCompatActivity() {
             panelAyuda.visibility == View.VISIBLE || pantallaCatalogo.visible
         ) return super.dispatchKeyEvent(e)
         // Escribiendo en el buscador: las teclas van al texto; ▼ baja a los resultados.
+        if (k == KeyEvent.KEYCODE_MENU) { dialogoListas(); return true }
         if (etBuscar.hasFocus()) {
             if (k == KeyEvent.KEYCODE_DPAD_DOWN && visibles.isNotEmpty()) {
                 ocultarTeclado(); enfocar(0); return true
@@ -1818,7 +1832,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 return true
             }
-            KeyEvent.KEYCODE_MENU -> { dialogoListas(); return true }
             KeyEvent.KEYCODE_SEARCH -> { abrirBuscador(); return true }
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_GREEN -> { cambiarAudio(); return true }
             KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_BOOKMARK -> {
