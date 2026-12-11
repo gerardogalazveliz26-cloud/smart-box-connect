@@ -29,6 +29,7 @@ import androidx.activity.addCallback
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -150,6 +151,7 @@ class MainActivity : AppCompatActivity() {
     private var eraVertical = false
     private var marcado = ""
     private var busqueda = ""
+    private var enfocarTrasBusqueda = false
     private var favoritos: List<Canal> = emptyList()
     private var favUrls: Set<String> = emptySet()
     /** Listas precargadas: se muestran juntas como «lista principal» y el cliente no las ve ni las edita. */
@@ -1390,18 +1392,13 @@ class MainActivity : AppCompatActivity() {
                 setSelection(length())
                 setBackgroundResource(R.drawable.fondo_buscador)
             }
-            var buscarConfirmado = false
             val dialogo = AlertDialog.Builder(this).setTitle(R.string.buscar).setView(campo)
                 .setPositiveButton(R.string.buscar) { _, _ ->
                     etBuscar.setText(campo.text)
                     etBuscar.visibility = if (campo.length() == 0) View.GONE else View.VISIBLE
-                    buscarConfirmado = true
+                    enfocarTrasBusqueda = true
                 }.setNegativeButton(R.string.cancelar, null).create()
-            dialogo.setOnDismissListener {
-                if (buscarConfirmado) lista.post {
-                    if (visibles.isNotEmpty()) enfocar(0) else findViewById<View>(R.id.btnBuscar).requestFocus()
-                }
-            }
+            dialogo.setOnDismissListener { enfocarResultadoPendiente() }
             dialogo.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
             dialogo.setOnShowListener {
                 campo.requestFocus()
@@ -1428,6 +1425,24 @@ class MainActivity : AppCompatActivity() {
         etBuscar.requestFocus()
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
             .showSoftInput(etBuscar, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enfocarResultadoPendiente()
+    }
+
+    private fun enfocarResultadoPendiente() {
+        if (!enfocarTrasBusqueda || !hasWindowFocus()) return
+        lista.scrollToPosition(0)
+        lista.doOnPreDraw {
+            if (enfocarTrasBusqueda && hasWindowFocus()) {
+                enfocarTrasBusqueda = false
+                val destino = lista.findViewHolderForAdapterPosition(0)?.itemView ?: findViewById<View>(R.id.btnBuscar)
+                destino.requestFocusFromTouch()
+            }
+        }
+        lista.invalidate()
     }
 
     private fun cerrarBuscador(enfocarLista: Boolean = true) {
@@ -1695,7 +1710,7 @@ class MainActivity : AppCompatActivity() {
             // En TV, Buscar y Listas van solo con ícono para que quepan todos los botones (y, si hay
             // Películas/Series, también Categorías y Favoritos).
             val hayCatalogo = ::pantallaCatalogo.isInitialized && !pantallaCatalogo.catalogo.vacio
-            val soloIcono = vertical || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda ||
+            val soloIcono = vertical || resources.configuration.screenWidthDp < 900 || id == R.id.btnBuscar || id == R.id.btnListas || id == R.id.btnAyuda ||
                 id == R.id.btnComunidad || id == R.id.btnAdultos ||
                 (hayCatalogo && (id == R.id.btnCategorias || id == R.id.btnFavoritos))
             findViewById<TextView>(id).apply {
