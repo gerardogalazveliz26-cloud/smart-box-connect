@@ -1183,10 +1183,6 @@ class MainActivity : AppCompatActivity() {
                 Redes.todas.lastOrNull()?.let { abrirEnlace(it.url) }
             }
             .show().apply {
-                for (id in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL)) {
-                    getButton(id).setBackgroundResource(R.drawable.foco_dialogo)
-                    getButton(id).setTextColor(android.graphics.Color.WHITE)
-                }
                 if (modoTv) getButton(AlertDialog.BUTTON_POSITIVE).requestFocus()
             }
     }
@@ -1194,6 +1190,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("InflateParams")
     private fun pedirClaveAdultos(alAcertar: () -> Unit) {
         val campo = EditText(this).apply {
+            setBackgroundResource(R.drawable.fondo_buscador)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
             filters = arrayOf(android.text.InputFilter.LengthFilter(8))
             hint = getString(R.string.clave)

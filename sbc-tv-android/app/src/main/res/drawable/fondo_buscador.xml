@@ -2,7 +2,7 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <layer-list>
-            <item><shape><corners android:radius="100dp" /><solid android:color="@color/acento2" /></shape></item>
+            <item><shape><corners android:radius="100dp" /><solid android:color="#A2F2FF" /></shape></item>
             <item android:bottom="2dp" android:left="2dp" android:right="2dp" android:top="2dp">
                 <shape><corners android:radius="100dp" /><gradient android:angle="270" android:startColor="#16304F" android:endColor="#0A1730" /></shape></item>
         </layer-list>

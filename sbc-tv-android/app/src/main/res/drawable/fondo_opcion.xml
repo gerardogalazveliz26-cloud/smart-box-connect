@@ -3,7 +3,7 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <layer-list>
-            <item><shape><corners android:radius="20dp" /><solid android:color="#993FD4FF" /></shape></item>
+            <item><shape><corners android:radius="20dp" /><solid android:color="#A2F2FF" /></shape></item>
             <item android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp">
                 <shape><corners android:radius="17dp" />
                     <gradient android:angle="270" android:startColor="#2470D8" android:centerColor="#123E86" android:endColor="#0A1F45" />

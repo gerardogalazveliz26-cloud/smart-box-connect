@@ -14,10 +14,23 @@
     <style name="Tema" parent="TemaBase" />
 
     <style name="Dialogo" parent="ThemeOverlay.AppCompat.Dialog.Alert">
-        <item name="android:background">@color/panel</item>
+        <item name="android:windowBackground">@color/panel</item>
+        <item name="buttonBarPositiveButtonStyle">@style/BotonDialogo</item>
+        <item name="buttonBarNeutralButtonStyle">@style/BotonDialogo</item>
+        <item name="buttonBarNegativeButtonStyle">@style/BotonDialogo</item>
+        <item name="android:listViewStyle">@style/ListaDialogo</item>
         <item name="colorAccent">@color/acento2</item>
         <item name="android:textColorPrimary">@color/texto</item>
         <item name="android:textColorSecondary">@color/tenue</item>
+    </style>
+
+    <style name="BotonDialogo" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:background">@drawable/foco_dialogo</item>
+        <item name="android:textColor">@color/texto</item>
+    </style>
+
+    <style name="ListaDialogo" parent="@android:style/Widget.ListView">
+        <item name="android:listSelector">@drawable/foco_dialogo</item>
     </style>
 
     <style name="BotonBarra">
