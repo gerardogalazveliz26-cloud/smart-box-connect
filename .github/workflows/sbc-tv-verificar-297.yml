@@ -2,6 +2,9 @@ name: Comprobar actualización y búsqueda SBC TV
 on:
   push:
     branches: [prueba-instalacion-sbc-297]
+concurrency:
+  group: prueba-interfaz-sbc-297
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -14,7 +17,7 @@ jobs:
           BASE: https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download
         run: |
           curl -fsSL "$BASE/v1.0/SBC-TV-2.9.6-Web-Video-Caster.apk" -o anterior.apk
-          curl -fsSL --retry 60 --retry-delay 10 --retry-all-errors "$BASE/sbc-tv-android-v2.9.7-r1074-1/sbc-tv-2.9.7.apk" -o nueva.apk
+          curl -fsSL --retry 60 --retry-delay 10 --retry-all-errors "$BASE/sbc-tv-android-v2.9.7-r1075-1/sbc-tv-2.9.7.apk" -o nueva.apk
       - name: Habilitar aceleración para Android
         run: sudo chmod 666 /dev/kvm
       - name: Instalar encima de la 2.9.6 y usar el buscador con el mando
@@ -26,7 +29,7 @@ jobs:
           script: |
             adb install anterior.apk
             adb install -r nueva.apk
-            adb shell dumpsys package com.smartboxconnect.sbctv | grep 'versionCode=1074'
+            adb shell dumpsys package com.smartboxconnect.sbctv | grep 'versionCode=1075'
             adb root
             adb wait-for-device
             echo '<map><string name="modo">tv</string><string name="seleccion">http://localhost:8888/test.m3u</string><string name="fuentes">[{"nombre":"Prueba","url":"http://localhost:8888/test.m3u"}]</string></map>' > sbctv.xml
@@ -41,7 +44,10 @@ jobs:
             adb shell am start -n com.smartboxconnect.sbctv/.MainActivity
             sleep 22
             adb shell uiautomator dump /sdcard/window.xml
+            adb shell cat /sdcard/window.xml | python3 -c "import sys,xml.etree.ElementTree as E; n=list(E.parse(sys.stdin).iter('node')); print([(x.get('resource-id'),x.get('text','')[:38],x.get('focused'),x.get('selected')) for x in n if x.get('resource-id') or x.get('text')][:65])"
             adb shell cat /sdcard/window.xml | grep -q 'Eventos deportivos'
+            curl -fsS http://localhost:8888/test.m3u
+            cat /tmp/http.log
             adb shell input keyevent KEYCODE_SEARCH
             sleep 2
             adb shell dumpsys input_method | grep -E 'mInputShown=true|mIsInputViewShown=true'
@@ -50,9 +56,11 @@ jobs:
             sleep 2
             adb shell uiautomator dump /sdcard/window.xml
             adb shell dumpsys window | grep 'mCurrentFocus'
+            adb shell cat /sdcard/window.xml | python3 -c "import sys,xml.etree.ElementTree as E; n=list(E.parse(sys.stdin).iter('node')); print([(x.get('resource-id'),x.get('text','')[:38],x.get('focused'),x.get('selected')) for x in n if x.get('resource-id') or x.get('text')][:65])"
             adb shell cat /sdcard/window.xml | python3 -c "import sys,xml.etree.ElementTree as E; n=list(E.parse(sys.stdin).iter('node')); print([(x.get('resource-id'), x.get('class')) for x in n if x.get('focused')=='true']); assert any(x.get('text')=='CanalPrueba' and x.get('class')!='android.widget.EditText' for x in n)"
             adb shell input keyevent KEYCODE_MENU
             sleep 1
             adb shell input keyevent KEYCODE_DPAD_DOWN
             adb shell uiautomator dump /sdcard/window.xml
+            adb shell cat /sdcard/window.xml | python3 -c "import sys,xml.etree.ElementTree as E; n=list(E.parse(sys.stdin).iter('node')); print([(x.get('resource-id'),x.get('text','')[:38],x.get('focused'),x.get('selected')) for x in n if x.get('resource-id') or x.get('text')][:65])"
             adb shell cat /sdcard/window.xml | python3 -c "import sys,xml.etree.ElementTree as E; n=list(E.parse(sys.stdin).iter('node')); print([(x.get('resource-id'), x.get('text')[:70]) for x in n if x.get('class') in ('android.widget.TextView','android.widget.Button')][:25]); assert any('Agregar lista' in x.get('text','') for x in n)"
