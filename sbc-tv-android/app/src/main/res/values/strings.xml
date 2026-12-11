@@ -176,4 +176,11 @@
     <string name="cast_error">No se pudo conectar con el televisor. Revisa que estén en la misma red Wi-Fi.</string>
     <string name="cast_en_tv">Se está viendo en la TV</string>
     <string name="eventos_contenido">Agenda y canales en vivo</string>
+    <string name="cast_web_video">Web Video Caster</string>
+    <string name="cast_elegir_canal">Abre primero el canal o video que quieres enviar.</string>
+    <string name="cast_url_incompatible">Web Video Caster necesita una señal HTTP o HTTPS.</string>
+    <string name="cast_instalar_ayuda">Instala Web Video Caster en este celular. Después vuelve al canal y selecciona Transmitir a la TV.</string>
+    <string name="cast_instalar">Abrir Google Play</string>
+    <string name="cast_tienda_no_disponible">Busca Web Video Caster en la tienda de tu celular.</string>
+    <string name="eventos_deportivos">Eventos deportivos</string>
 </resources>

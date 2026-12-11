@@ -89,9 +89,18 @@ class ReproductorActivity : AppCompatActivity() {
         val arriba = findViewById<View>(R.id.vodArriba)
         vista.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> arriba.visibility = v })
         btnSiguiente.setOnClickListener { siguiente() }
+        val userAgent = intent.getStringExtra("ua").orEmpty().ifBlank { UA }
+        val referer = intent.getStringExtra("referer").orEmpty()
         transmision = Transmision(
             this, findViewById(R.id.vodBotonCast),
-            actual = { urls.getOrNull(actual)?.let { Transmision.Medio(listOf(titulo, nombres.getOrNull(actual).orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(" · "), it, "", enVivo = false, posicion = player.currentPosition) } },
+            actual = {
+                urls.getOrNull(actual)?.let { url ->
+                    val nombre = listOf(titulo, nombres.getOrNull(actual).orEmpty())
+                        .filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                    Transmision.Medio(nombre, url, "", enVivo, if (enVivo) 0L else player.currentPosition,
+                        userAgent = userAgent, referer = referer)
+                }
+            },
             alConectar = {
                 guardar(); player.pause()
                 tvEstado.text = getString(R.string.cast_en_tv); tvEstado.visibility = View.VISIBLE
@@ -110,8 +119,8 @@ class ReproductorActivity : AppCompatActivity() {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
-        val http = OkHttpDataSource.Factory(cliente).setUserAgent(intent.getStringExtra("ua").orEmpty().ifBlank { UA })
-        intent.getStringExtra("referer")?.takeIf { it.isNotBlank() }?.let { http.setDefaultRequestProperties(mapOf("Referer" to it)) }
+        val http = OkHttpDataSource.Factory(cliente).setUserAgent(userAgent)
+        if (referer.isNotBlank()) http.setDefaultRequestProperties(mapOf("Referer" to referer))
         val carga = if (gamaBaja) DefaultLoadControl.Builder()
             .setBufferDurationsMs(15_000, 30_000, 2_000, 4_000)
             .setTargetBufferBytes(32 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()

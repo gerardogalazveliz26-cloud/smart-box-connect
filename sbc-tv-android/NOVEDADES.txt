@@ -1,2 +1,3 @@
-• Eventos deportivos estrena una agenda metalizada con escudos, banderas y logos de canales.
-• Horarios y estado en vivo en cada tarjeta, con navegación para celular y control remoto.
+• Películas, Series y Eventos deportivos tienen acceso directo en celular y TV Box.
+• Busca canales con el teclado de la TV y distingue la opción seleccionada en los menús Listas y +18.
+• Incluye el envío al televisor con Web Video Caster desde el celular.

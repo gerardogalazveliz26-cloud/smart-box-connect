@@ -331,12 +331,15 @@ class MainActivity : AppCompatActivity() {
             // Al salir del catálogo +18 se vuelve a pedir la clave (salvo que se esté en los canales +18).
             if (eraAdultos && categorias.getOrNull(catActual) != ADULTOS) adultosDesbloqueado = false
         }
-        findViewById<View>(R.id.btnPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
-        findViewById<View>(R.id.btnSeries).setOnClickListener { pantallaCatalogo.abrir(series = true) }
         findViewById<View>(R.id.secPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
         transmision = Transmision(
             this, findViewById(R.id.botonCast),
-            actual = { sonando?.let { Transmision.Medio(it.nombre, urlAlternativa[it.url] ?: it.url, it.logo, enVivo = true) } },
+            actual = {
+                sonando?.let { c ->
+                    Transmision.Medio(c.nombre, urlAlternativa[c.url] ?: c.url, c.logo, enVivo = true,
+                        userAgent = c.userAgent.ifBlank { UA }, referer = c.referer)
+                }
+            },
             alConectar = { player.pause(); findViewById<View>(R.id.enTv).visibility = View.VISIBLE },
             alDesconectar = {
                 findViewById<View>(R.id.enTv).visibility = View.GONE
@@ -346,8 +349,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnTransmitir).setOnClickListener { transmision.elegir() }
         findViewById<View>(R.id.secSeries).setOnClickListener { pantallaCatalogo.abrir(series = true) }
         findViewById<View>(R.id.btnBuscar).setOnClickListener {
-            if (etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
+            if (!modoTv && etBuscar.visibility == View.VISIBLE) cerrarBuscador() else abrirBuscador()
         }
+        findViewById<View>(R.id.secEventos).setOnClickListener { startActivity(Intent(this, DeportesActivity::class.java)) }
         etBuscar.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -891,15 +895,16 @@ class MainActivity : AppCompatActivity() {
     /** TV/horizontal: Películas y Series en la barra. Celular vertical: en su propia fila. */
     private fun botonesCatalogo(vertical: Boolean) {
         findViewById<View>(R.id.btnTransmitir).visibility = if (modoTv) View.GONE else View.VISIBLE
-        val c = if (::pantallaCatalogo.isInitialized) pantallaCatalogo.catalogo else Catalogo.VACIO
-        val pel = c.peliculas.isNotEmpty()
-        val ser = c.series.isNotEmpty()
-        fun vis(si: Boolean) = if (si) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.btnPeliculas).visibility = vis(pel && !vertical)
-        findViewById<View>(R.id.btnSeries).visibility = vis(ser && !vertical)
-        findViewById<View>(R.id.secPeliculas).visibility = vis(pel)
-        findViewById<View>(R.id.secSeries).visibility = vis(ser)
-        findViewById<View>(R.id.filaSecciones).visibility = vis(vertical && (pel || ser) && !completa)
+        findViewById<View>(R.id.filaSecciones).visibility = if (completa) View.GONE else View.VISIBLE
+        for (id in listOf(R.id.secPeliculas, R.id.secSeries, R.id.secEventos)) {
+            val boton = findViewById<TextView>(id)
+            val icono = when (id) {
+                R.id.secPeliculas -> R.drawable.ic_peliculas
+                R.id.secSeries -> R.drawable.ic_series
+                else -> R.drawable.ic_cat_deportes
+            }
+            boton.setCompoundDrawablesRelativeWithIntrinsicBounds(if (vertical) 0 else icono, if (vertical) icono else 0, 0, 0)
+        }
     }
 
     private fun mostrarListas(origen: Origen, listas: List<List<Canal>>, todos: List<Canal>, errores: List<Int>) {
@@ -1139,19 +1144,27 @@ class MainActivity : AppCompatActivity() {
         }
         // Con catálogo +18: primero la clave, luego elegir canales o películas y videos.
         if (hayCatalogo) {
-            val elegir = {
+            val elegir: () -> Unit = {
                 if (i < 0) pantallaCatalogo.abrir(series = false, adultos = true)
                 else AlertDialog.Builder(this)
                     .setTitle(R.string.adultos_titulo)
                     .setItems(arrayOf(getString(R.string.adultos_canales), getString(R.string.adultos_catalogo))) { _, cual ->
                         if (cual == 0) abrirCanalesAdultos(i) else pantallaCatalogo.abrir(series = false, adultos = true)
                     }
-                    .show()
+                    .show().marcarOpcion(0)
             }
-            if (adultosDesbloqueado) elegir() else pedirClaveAdultos { adultosDesbloqueado = true; avisoAdultos(); elegir() }
+            if (adultosDesbloqueado) elegir() else pedirClaveAdultos { adultosDesbloqueado = true; avisoAdultos(elegir) }
             return
         }
         abrirCanalesAdultos(i)
+    }
+
+    private fun AlertDialog.marcarOpcion(indice: Int) {
+        listView.setSelector(R.drawable.foco_dialogo)
+        if (modoTv) {
+            listView.requestFocus()
+            listView.setSelection(indice)
+        }
     }
 
     private fun abrirCanalesAdultos(i: Int) {
@@ -1161,15 +1174,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Aviso al entrar a +18: la señal depende del servidor y la app es gratuita. */
-    private fun avisoAdultos() {
+    private fun avisoAdultos(alEntender: () -> Unit = {}) {
         AlertDialog.Builder(this)
             .setTitle(R.string.aviso_adultos_titulo)
             .setMessage(R.string.aviso_adultos)
-            .setPositiveButton(R.string.entendido, null)
+            .setPositiveButton(R.string.entendido) { _, _ -> alEntender() }
             .setNeutralButton(R.string.apoyar_donacion) { _, _ ->
                 Redes.todas.lastOrNull()?.let { abrirEnlace(it.url) }
             }
-            .show()
+            .show().apply {
+                for (id in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL)) {
+                    getButton(id).setBackgroundResource(R.drawable.foco_dialogo)
+                    getButton(id).setTextColor(android.graphics.Color.WHITE)
+                }
+                if (modoTv) getButton(AlertDialog.BUTTON_POSITIVE).requestFocus()
+            }
     }
 
     @SuppressLint("InflateParams")
@@ -1364,6 +1383,36 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Buscador ---------------- */
 
     private fun abrirBuscador() {
+        if (modoTv) {
+            if (completa) pantallaCompleta(false)
+            val campo = EditText(this).apply {
+                setSingleLine()
+                hint = getString(R.string.buscar_hint)
+                imeOptions = EditorInfo.IME_ACTION_SEARCH
+                setText(etBuscar.text)
+                setSelection(length())
+                setBackgroundResource(R.drawable.fondo_buscador)
+            }
+            val dialogo = AlertDialog.Builder(this).setTitle(R.string.buscar).setView(campo)
+                .setPositiveButton(R.string.buscar) { _, _ ->
+                    etBuscar.setText(campo.text)
+                    etBuscar.visibility = if (campo.length() == 0) View.GONE else View.VISIBLE
+                    if (visibles.isNotEmpty()) enfocar(0)
+                }.setNegativeButton(R.string.cancelar, null).create()
+            dialogo.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            dialogo.setOnShowListener {
+                campo.requestFocus()
+                campo.post { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(campo, InputMethodManager.SHOW_IMPLICIT) }
+            }
+            campo.setOnEditorActionListener { _, accion, evento ->
+                val enviar = accion == EditorInfo.IME_ACTION_SEARCH || accion == EditorInfo.IME_ACTION_DONE ||
+                    (evento?.keyCode == KeyEvent.KEYCODE_ENTER && evento.action == KeyEvent.ACTION_UP)
+                if (enviar) dialogo.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                enviar
+            }
+            dialogo.show()
+            return
+        }
         if (completa) pantallaCompleta(false)
         etBuscar.visibility = View.VISIBLE
         etBuscar.requestFocus()
@@ -1625,8 +1674,6 @@ class MainActivity : AppCompatActivity() {
         // Celular vertical: botones solo con ícono para que quepa el logo.
         listOf(
             R.id.btnTodos to R.string.todos_los_canales,
-            R.id.btnPeliculas to R.string.peliculas,
-            R.id.btnSeries to R.string.series,
             R.id.btnCategorias to R.string.categorias,
             R.id.btnFavoritos to R.string.favoritos_boton,
             R.id.btnAdultos to R.string.adultos_boton,
@@ -1645,7 +1692,7 @@ class MainActivity : AppCompatActivity() {
                 text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)
                 compoundDrawablePadding = if (soloIcono) 0 else (8 * dp).toInt()
-                val h = ((if (soloIcono) 14 else 16) * dp).toInt()
+                val h = ((if (vertical) 5 else if (soloIcono) 10 else 16) * dp).toInt()
                 setPadding(h, paddingTop, if (soloIcono) h else (18 * dp).toInt(), paddingBottom)
             }
         }
@@ -1684,7 +1731,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.listas)
             .setItems(opciones.map { it.first }.toTypedArray()) { _, i -> opciones[i].second() }
-            .show()
+            .show().marcarOpcion(opciones.indexOfFirst { it.first.startsWith("✓") }.coerceAtLeast(0))
     }
 
     @SuppressLint("InflateParams")

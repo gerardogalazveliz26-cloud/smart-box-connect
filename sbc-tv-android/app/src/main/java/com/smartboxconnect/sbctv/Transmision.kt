@@ -1,5 +1,7 @@
 package com.smartboxconnect.sbctv
 
+import android.content.ActivityNotFoundException
+import android.os.Bundle
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -37,7 +39,7 @@ class OpcionesCast : OptionsProvider {
  * «Transmitir a la TV»:
  *  1. Chromecast / Google TV (Google Cast): el televisor reproduce el canal o la película directamente.
  *  2. Duplicar pantalla (Smart View, Miracast…): abre la opción del sistema para proyectar el celular.
- * Cast solo existe en equipos con Google Play Services; si no, se ofrece solo duplicar pantalla.
+ *  3. Web Video Caster: entrega la señal seleccionada a la aplicación del celular.
  */
 class Transmision(
     private val act: AppCompatActivity,
@@ -47,7 +49,10 @@ class Transmision(
     private val alConectar: () -> Unit,
     private val alDesconectar: () -> Unit,
 ) {
-    class Medio(val titulo: String, val url: String, val imagen: String, val enVivo: Boolean, val posicion: Long = 0)
+    class Medio(
+        val titulo: String, val url: String, val imagen: String, val enVivo: Boolean,
+        val posicion: Long = 0, val userAgent: String = "", val referer: String = "",
+    )
 
     private val cast: CastContext? = try {
         if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(act) == ConnectionResult.SUCCESS) {
@@ -87,11 +92,56 @@ class Transmision(
                 runCatching { botonCast.performClick() }.onFailure { duplicarPantalla() }
             }
         }
+        opciones += act.getString(R.string.cast_web_video) to { enviarWebVideo() }
         opciones += act.getString(R.string.cast_duplicar) to { duplicarPantalla() }
         AlertDialog.Builder(act)
             .setTitle(R.string.cast_titulo)
             .setItems(opciones.map { it.first }.toTypedArray()) { _, i -> opciones[i].second() }
             .show()
+    }
+
+    private fun enviarWebVideo() {
+        val medio = actual()
+        if (medio == null) {
+            Toast.makeText(act, R.string.cast_elegir_canal, Toast.LENGTH_LONG).show()
+            return
+        }
+        val uri = Uri.parse(medio.url)
+        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrBlank()) {
+            Toast.makeText(act, R.string.cast_url_incompatible, Toast.LENGTH_LONG).show()
+            return
+        }
+        val paquete = "com.instantbits.cast.webvideo"
+        val cabeceras = Bundle().apply {
+            if (medio.userAgent.isNotBlank()) putString("User-Agent", medio.userAgent)
+            if (medio.referer.isNotBlank()) putString("Referer", medio.referer)
+        }
+        val envio = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "video/*")
+            setPackage(paquete)
+            putExtra("title", medio.titulo)
+            if (medio.imagen.startsWith("https://") || medio.imagen.startsWith("http://")) {
+                putExtra("poster", medio.imagen)
+            }
+            putExtra("android.media.intent.extra.HTTP_HEADERS", cabeceras)
+            putExtra("secure_uri", true)
+        }
+        try {
+            act.startActivity(envio)
+        } catch (_: ActivityNotFoundException) {
+            AlertDialog.Builder(act)
+                .setTitle(R.string.cast_web_video)
+                .setMessage(R.string.cast_instalar_ayuda)
+                .setNegativeButton(R.string.cancelar, null)
+                .setPositiveButton(R.string.cast_instalar) { _, _ ->
+                    val tienda = Uri.parse("https://play.google.com/store/apps/details?id=$paquete")
+                    try {
+                        act.startActivity(Intent(Intent.ACTION_VIEW, tienda))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(act, R.string.cast_tienda_no_disponible, Toast.LENGTH_LONG).show()
+                    }
+                }.show()
+        }
     }
 
     /** Envía al televisor lo que se está viendo (también al cambiar de canal mientras se transmite). */
