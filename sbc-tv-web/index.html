@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#030a1c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SBC TV">
+  <meta name="description" content="SBC TV de Smart Box Connect: tus canales en el iPhone">
+  <title>SBC TV</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="barra">
+    <img class="marca" src="img/icon-192.png" alt="SBC TV">
+    <div class="titulo">
+      <h1>SBC TV</h1>
+      <span id="contador" class="dim"></span>
+    </div>
+    <button id="recargar" class="icono" type="button" aria-label="Actualizar listas">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 3 21 9 15 9"/></svg>
+    </button>
+  </header>
+
+  <div id="instalar" class="aviso" hidden>
+    <p><b>Instala SBC TV en tu iPhone:</b> toca <b>Compartir</b>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>
+      y luego <b>Agregar a pantalla de inicio</b>.</p>
+    <button id="cerrarInstalar" class="icono" type="button" aria-label="Cerrar aviso">✕</button>
+  </div>
+
+  <div class="buscador">
+    <label for="buscar" class="oculto">Buscar canal</label>
+    <input id="buscar" type="search" placeholder="Buscar canal por nombre" autocomplete="off" enterkeyhint="search">
+  </div>
+  <nav id="categorias" class="categorias" aria-label="Categorías"></nav>
+
+  <main>
+    <p id="estado" class="estado" role="status"></p>
+    <p id="vacio" class="estado" hidden>No hay canales aquí.</p>
+    <div id="canales" class="canales"></div>
+  </main>
+
+  <section id="reproductor" class="reproductor" hidden>
+    <video id="video" playsinline controls autoplay x-webkit-airplay="allow"></video>
+    <div id="pError" class="perror" hidden>
+      <p>Este canal no responde en este momento.</p>
+      <button id="pReintentar" class="btn" type="button">Reintentar</button>
+    </div>
+    <div class="pbarra">
+      <button id="pCerrar" class="icono" type="button" aria-label="Volver a la lista">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="ptexto"><b id="pTitulo"></b><small id="pInfo" class="dim"></small></div>
+      <button id="pAnt" class="icono" type="button" aria-label="Canal anterior">◀</button>
+      <button id="pSig" class="icono" type="button" aria-label="Canal siguiente">▶</button>
+      <button id="pFav" class="icono" type="button" aria-label="Favorito">☆</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="lib/hls.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
