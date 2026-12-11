@@ -45,13 +45,21 @@ jobs:
           fi
           echo "SBCTV_KEYSTORE_PATH=$RUNNER_TEMP/sbctv.jks" >> "$GITHUB_ENV"
 
+      # Clave del panel: el secreto si abre las listas reales del panel; si no, la de SBC TV 2.9.6
+      # (la 2.9.7 se compiló con otra clave y dejó de leer las listas). Nunca se imprime.
+      - name: Clave del panel (comprobada con las listas)
+        env:
+          SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
+        run: |
+          python3 -m pip install --quiet cryptography
+          python3 herramientas/clave_panel.py elegir
+
       - name: Probar y compilar
         env:
           SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
           SBCTV_KEY_ALIAS: ${{ secrets.SBCTV_KEY_ALIAS || 'sbctv' }}
           SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
-          # Clave para leer las listas que se administran desde el panel (panel/sbc-tv.html).
-          SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
+          # SBCTV_CLAVE_PANEL viene del paso anterior (ya comprobada con las listas del panel).
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
@@ -59,6 +67,9 @@ jobs:
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
           certificado=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | sed -nE 's/^.*[Ss]igner[^[:cntrl:]]* certificate SHA-256 digest: ([[:xdigit:]]{64})[[:space:]]*$/\1/p' | tr 'A-F' 'a-f' | sort -u)
           test "$certificado" = "aa7ab9a72c9ecc80e213edbb3046f59ba7a15c0bda7cdd3e2a9ba57376e302fd" || { echo "Firma distinta a SBC TV 2.9.2"; exit 1; }
+
+      - name: Verificar que la APK lee las listas del panel
+        run: python3 herramientas/clave_panel.py verificar app/build/outputs/apk/release/app-release.apk
 
       - name: Verificar Eventos deportivos dentro de la APK
         run: |

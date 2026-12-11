@@ -1,3 +1,2 @@
-• Películas, Series y Eventos deportivos tienen acceso directo en celular y TV Box.
-• Busca canales con el teclado de la TV y distingue la opción seleccionada en los menús, el catálogo y la agenda deportiva.
-• Incluye el envío al televisor con Web Video Caster desde el celular.
+• Vuelven las listas del panel: la app las lee otra vez en celular y TV Box.
+• Películas, Series y Eventos deportivos con acceso directo, búsqueda con el teclado de la TV y envío al televisor con Web Video Caster.
