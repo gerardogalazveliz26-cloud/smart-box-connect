@@ -46,6 +46,53 @@ function reproducible(url) {
   return null; // http sin proxy: Safari lo bloquea
 }
 
+/* ---------- logos (igual que Logos.kt de la app Android) ---------- */
+
+let indiceLogos = {};
+const LOGO_SBC = "img/logo-canal.webp";
+
+async function cargarIndiceLogos() {
+  try { indiceLogos = await fetch("../sbc-tv-android/app/src/main/assets/logos.json").then((r) => r.json()); } catch {}
+}
+
+/** «CL | Canal 13 HD» → «canal13», igual que la app. */
+function claveLogo(nombre) {
+  let s = (nombre || "").replace(/[\u24B6-\u24E9]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  s = s.replace(/^\s*[\[(]?[a-z]{2,3}[\])]?\s*[:|\-]\s*/, "");
+  s = s.replace(/\(.*?\)|\[.*?\]/g, "");
+  s = s.replace(/\b(hd|fhd|uhd|sd|4k|hevc|h265|h264|1080p?|720p?|480p?|backup|alt|latino|latam)\b/g, "");
+  return s.normalize("NFD").replace(/[^a-z0-9]/g, "");
+}
+
+function logoPorNombre(nombre) {
+  const k = claveLogo(nombre);
+  if (k.length < 2) return null;
+  const sin = (t, suf) => (t.endsWith(suf) ? t.slice(0, -suf.length) : t);
+  const variantes = [k, sin(k, "channel"), sin(k, "tv"), sin(k, "television"), k + "tv", k + "channel",
+    k.startsWith("canal") ? k.slice(5) : k, "canal" + k, k.replace(/\d+$/, "")];
+  for (const v of variantes) if (v.length >= 2 && indiceLogos[v]) return indiceLogos[v];
+  return null;
+}
+
+/** La misma imagen puesta a 25 o más canales distintos es «de relleno»: se busca la correcta por nombre. */
+function sinRelleno(lista) {
+  const nombres = new Map();
+  for (const c of lista) if (c.logo) { if (!nombres.has(c.logo)) nombres.set(c.logo, new Set()); nombres.get(c.logo).add(claveLogo(c.nombre)); }
+  const relleno = new Set([...nombres].filter(([, n]) => n.size >= 25).map(([l]) => l));
+  for (const c of lista) if (relleno.has(c.logo)) c.logo = "";
+}
+
+/** Direcciones a probar: por el proxy de imágenes wsrv.nl (sirve también logos http) y luego directo. */
+function candidatosLogo(c) {
+  const urls = [c.logo, logoPorNombre(c.nombre)].filter(Boolean);
+  const out = [];
+  for (const u of [...new Set(urls)]) {
+    out.push(`https://wsrv.nl/?url=${encodeURIComponent(u)}&w=104&h=80&fit=contain&output=webp`);
+    if (/^https:/i.test(u)) out.push(u);
+  }
+  return out;
+}
+
 /* ---------- listas ---------- */
 
 function parsearM3U(texto, lista, adultaPorNombre) {
@@ -63,7 +110,7 @@ function parsearM3U(texto, lista, adultaPorNombre) {
         const url = reproducible(l);
         if (url) {
           const adulto = adultaPorNombre || esAdulto(info.nombre, info.grupo);
-          out.push({ nombre: info.nombre, logo: /^https:/i.test(info.logo) ? info.logo : "", grupo: adulto ? "Adultos +18" : (info.grupo || "Variados").trim(), url, lista });
+          out.push({ nombre: info.nombre, logo: /^https?:/i.test(info.logo) ? info.logo.trim().replace(/ /g, "%20") : "", grupo: adulto ? "Adultos +18" : (info.grupo || "Variados").trim(), url, lista });
         }
       }
       info = null;
@@ -91,7 +138,7 @@ async function cargar() {
   try {
     const cfg = await fetch("config.json", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
     PROXY = String(store.get("proxy", "") || cfg.proxy || "").replace(/\/+$/, "");
-    const [listas, panelCfg] = await Promise.all([listasDelPanel(), configuracion()]);
+    const [listas, panelCfg] = await Promise.all([listasDelPanel(), configuracion(), cargarIndiceLogos()]);
     const excluir = new Set((panelCfg.excluir || []).map(claveNombre));
     const resultados = await Promise.allSettled(listas.map(async (l) =>
       parsearM3U(await textoDeLista(l.url), l.nombre, /xxx|adult|\+18/i.test(l.nombre))));
@@ -105,6 +152,7 @@ async function cargar() {
         vistos.add(c.url); canales.push(c);
       }
     });
+    sinRelleno(canales);
     const col = new Intl.Collator("es", { sensitivity: "base" });
     canales.sort((a, b) => col.compare(a.nombre, b.nombre));
     canales.forEach((c, i) => (c.numero = i + 1));
@@ -167,12 +215,11 @@ function pintar() {
     const b = document.createElement("button");
     b.type = "button"; b.className = "canal";
     const logo = document.createElement("span"); logo.className = "logo";
-    if (c.logo) {
-      const img = new Image(); img.loading = "lazy"; img.alt = ""; img.src = c.logo;
-      img.onerror = () => img.remove(); logo.append(img);
-    }
-    const ini = document.createElement("span"); ini.className = "ini"; ini.textContent = c.nombre.slice(0, 2).toUpperCase();
-    logo.prepend(ini);
+    const img = new Image(); img.loading = "lazy"; img.decoding = "async"; img.alt = "";
+    const intentos = candidatosLogo(c);
+    const siguiente = () => { const u = intentos.shift(); if (u) img.src = u; else { img.onerror = null; img.src = LOGO_SBC; img.className = "propio"; } };
+    img.onerror = siguiente; siguiente();
+    logo.append(img);
     const txt = document.createElement("span"); txt.className = "txt";
     txt.innerHTML = `<b></b><small></small>`;
     txt.firstChild.textContent = c.nombre;

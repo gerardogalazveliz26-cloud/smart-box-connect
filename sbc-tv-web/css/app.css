@@ -73,3 +73,4 @@ main { padding: 0 16px 24px; }
   .reproductor .pbarra { position: absolute; top: 0; left: 0; right: 0; background: linear-gradient(#000c, #0000); }
 }
 .estado:empty { display: none; }
+.logo img.propio { padding: 4px; }
