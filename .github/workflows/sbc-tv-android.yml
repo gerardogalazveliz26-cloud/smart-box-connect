@@ -45,6 +45,34 @@ jobs:
           fi
           echo "SBCTV_KEYSTORE_PATH=$RUNNER_TEMP/sbctv.jks" >> "$GITHUB_ENV"
 
+      - name: Verificar las listas activas con la configuración del APK
+        env:
+          PANEL_PASSWORD: ${{ secrets.SBCTV_CLAVE_PANEL }}
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const password = (process.env.PANEL_PASSWORD || '').trim();
+          function leer(ruta) {
+            const o = JSON.parse(fs.readFileSync(ruta));
+            const bytes = valor => Buffer.from(valor, 'base64');
+            const datos = bytes(o.data);
+            const key = crypto.pbkdf2Sync(password, bytes(o.salt), o.iter || 60000, 32, 'sha256');
+            const aes = crypto.createDecipheriv('aes-256-gcm', key, bytes(o.iv));
+            aes.setAuthTag(datos.subarray(-16));
+            return JSON.parse(Buffer.concat([aes.update(datos.subarray(0,-16)), aes.final()]));
+          }
+          const panel = leer('../updates/sbc-tv-listas.json');
+          const activas = panel.listas.filter(f => f.activa !== false && /^(https?:\/\/|archivo:)/i.test(f.url));
+          if (!activas.length) throw Error('El panel no tiene fuentes activas compatibles');
+          for (const fuente of activas.filter(f => f.url.startsWith('archivo:'))) {
+            const id = fuente.url.slice(8);
+            if (!/^[a-z0-9]+$/i.test(id)) throw Error('Identificador de archivo inválido');
+            if (!leer('../updates/sbc-tv-archivos/' + id + '.json').m3u?.trim()) throw Error('Archivo de lista vacío');
+          }
+          console.log('Lectura del panel verificada. Fuentes activas:', activas.length);
+          JS
+
       - name: Probar y compilar
         env:
           SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
