@@ -2,9 +2,9 @@
 <!-- Barra del canal: vidrio oscuro con aro plateado. Sin gravity/width (no existen antes de Android 6). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item><shape><corners android:radius="16dp" />
-        <gradient android:angle="270" android:startColor="#F0F4FA" android:centerColor="#6A788F" android:endColor="#C3CCD9" /></shape></item>
-    <item android:bottom="1.5dp" android:left="1.5dp" android:right="1.5dp" android:top="1.5dp">
+        <gradient android:angle="270" android:startColor="#8C9BB0" android:centerColor="#2F3A4B" android:endColor="#5A687E" /></shape></item>
+    <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
         <shape><corners android:radius="14.5dp" />
-            <gradient android:angle="270" android:startColor="#F5132A4D" android:centerColor="#F50A1730" android:endColor="#F5040A16" /></shape>
+            <gradient android:angle="270" android:startColor="#F21A2333" android:centerColor="#F20E141F" android:endColor="#F2070A10" /></shape>
     </item>
 </layer-list>

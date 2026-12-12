@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accesos Películas / Series / Deportes (celular): placa de grafito con canto de titanio y brillo
+     superior; enfocada o tocada, azul zafiro. Solo formas XML. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <layer-list>
+            <item><shape><corners android:radius="14dp" /><solid android:color="#B3BDEBFF" /></shape></item>
+            <item android:bottom="2dp" android:left="2dp" android:right="2dp" android:top="2dp">
+                <shape><corners android:radius="12dp" />
+                    <gradient android:angle="270" android:startColor="#3AA9F5" android:centerColor="#1C78D6" android:endColor="#0E4FA8" /></shape></item>
+        </layer-list>
+    </item>
+    <item android:state_pressed="true">
+        <shape><corners android:radius="14dp" />
+            <gradient android:angle="270" android:startColor="#1C78D6" android:endColor="#0C3E86" /></shape>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape><corners android:radius="14dp" />
+                <gradient android:angle="270" android:startColor="#A3B1C4" android:centerColor="#3A4658" android:endColor="#6B7A90" /></shape></item>
+            <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
+                <shape><corners android:radius="13dp" />
+                    <gradient android:angle="270" android:startColor="#263244" android:centerColor="#161E2B" android:endColor="#0B1018" /></shape></item>
+            <item android:bottom="30dp" android:left="2dp" android:right="2dp" android:top="2dp">
+                <shape><corners android:topLeftRadius="12dp" android:topRightRadius="12dp" android:bottomLeftRadius="0dp" android:bottomRightRadius="0dp" />
+                    <gradient android:angle="270" android:startColor="#1FFFFFFF" android:endColor="#00FFFFFF" /></shape></item>
+        </layer-list>
+    </item>
+</selector>

@@ -912,6 +912,7 @@ class MainActivity : AppCompatActivity() {
 
     /** TV/horizontal: Películas y Series en la barra. Celular vertical: en su propia fila. */
     private fun botonesCatalogo(vertical: Boolean) {
+        val dp = resources.displayMetrics.density
         findViewById<View>(R.id.btnTransmitir).visibility = if (modoTv) View.GONE else View.VISIBLE
         findViewById<View>(R.id.filaSecciones).visibility = if (completa) View.GONE else View.VISIBLE
         for (id in listOf(R.id.secPeliculas, R.id.secSeries, R.id.secEventos)) {
@@ -922,6 +923,12 @@ class MainActivity : AppCompatActivity() {
                 else -> R.drawable.ic_cat_deportes
             }
             boton.setCompoundDrawablesRelativeWithIntrinsicBounds(if (vertical) 0 else icono, if (vertical) icono else 0, 0, 0)
+            // Celular: placa metalizada y texto corto para que «Eventos deportivos» no se corte.
+            if (id == R.id.secEventos) boton.setText(if (vertical) R.string.deportes_corto else R.string.eventos_deportivos)
+            boton.setBackgroundResource(if (vertical) R.drawable.fondo_seccion else R.drawable.fondo_categoria)
+            (boton.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.marginEnd = ((if (vertical) 8 else 8) * dp).toInt(); boton.layoutParams = lp
+            }
         }
     }
 
@@ -1733,8 +1740,13 @@ class MainActivity : AppCompatActivity() {
                 text = if (soloIcono) "" else getString(texto)
                 contentDescription = getString(texto)
                 compoundDrawablePadding = if (soloIcono) 0 else (8 * dp).toInt()
-                val h = ((if (vertical) 5 else if (soloIcono) 10 else 16) * dp).toInt()
-                setPadding(h, paddingTop, if (soloIcono) h else (18 * dp).toInt(), paddingBottom)
+                // Solo ícono: círculo perfecto (mismo relleno a los cuatro lados). En celular, más compacto.
+                val v = ((if (vertical) 7 else 9) * dp).toInt()
+                val h = if (soloIcono) v else (16 * dp).toInt()
+                setPadding(h, v, if (soloIcono) v else (18 * dp).toInt(), v)
+                (layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    lp.marginEnd = ((if (vertical) 5 else 8) * dp).toInt(); layoutParams = lp
+                }
             }
         }
         // En vertical el logo ocupa el espacio libre (alineado a la izquierda) y empuja los botones a la derecha.

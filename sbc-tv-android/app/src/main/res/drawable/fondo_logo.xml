@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item><shape><corners android:radius="10dp" />
-        <gradient android:angle="270" android:startColor="#EEF3FA" android:centerColor="#76849B" android:endColor="#C9D2DE" /></shape></item>
-    <item android:bottom="1.5dp" android:left="1.5dp" android:right="1.5dp" android:top="1.5dp">
-        <shape><corners android:radius="8.5dp" />
-            <gradient android:angle="270" android:startColor="#0F2648" android:endColor="#050E1E" /></shape>
+        <gradient android:angle="270" android:startColor="#5E6C82" android:centerColor="#242D3B" android:endColor="#3F4B5E" /></shape></item>
+    <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
+        <shape><corners android:radius="9dp" />
+            <gradient android:angle="270" android:startColor="#1A2230" android:endColor="#0A0E15" /></shape>
     </item>
 </layer-list>

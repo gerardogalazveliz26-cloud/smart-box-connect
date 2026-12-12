@@ -14,9 +14,9 @@
     <item>
         <layer-list>
             <item><shape><corners android:radius="14dp" />
-                <gradient android:angle="270" android:startColor="#C9D3E0" android:centerColor="#4A576D" android:endColor="#8E9AAE" /></shape></item>
-            <item android:bottom="1.5dp" android:left="1.5dp" android:right="1.5dp" android:top="1.5dp">
-                <shape><corners android:radius="12.5dp" /><solid android:color="#0A1730" /></shape></item>
+                <gradient android:angle="270" android:startColor="#8494AA" android:centerColor="#2C3647" android:endColor="#56647A" /></shape></item>
+            <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
+                <shape><corners android:radius="13dp" /><solid android:color="#0E141F" /></shape></item>
         </layer-list>
     </item>
 </selector>
