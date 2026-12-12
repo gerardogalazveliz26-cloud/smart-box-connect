@@ -16,6 +16,10 @@ class CanalesAdapter(
     private val animar: Boolean,
 ) : RecyclerView.Adapter<CanalesAdapter.VH>() {
 
+    /** Modo Voz (baja visión): número y nombre más grandes. */
+    var grande = false
+        set(v) { if (field != v) { field = v; notifyDataSetChanged() } }
+
     var canales: List<Canal> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
 
@@ -69,7 +73,18 @@ class CanalesAdapter(
         h.categoria.text = if (c.esYoutube()) listOf(c.categoria, "YouTube").filter { it.isNotBlank() }.joinToString(" · ") else c.categoria
         h.categoria.visibility = if (h.categoria.text.isNullOrBlank()) View.GONE else View.VISIBLE
         h.estrella.visibility = if (esFavorito(c)) View.VISIBLE else View.GONE
+        h.nombre.textSize = if (grande) 22f else 16f
+        h.num.textSize = if (grande) 20f else 15f
+        h.categoria.textSize = if (grande) 15f else 12f
         Logos.cargar(h.logo, h.logo.parent as View, h.iniciales, c, 176, 112)
+        // Lo que leen el Modo Voz y TalkBack: «Canal 7, TVN, Noticias, favorito, sonando ahora».
+        val ctx = h.itemView.context
+        h.itemView.contentDescription = listOfNotNull(
+            ctx.getString(R.string.voz_item, c.numero, c.nombre),
+            h.categoria.text?.toString()?.takeIf { it.isNotBlank() },
+            if (esFavorito(c)) ctx.getString(R.string.voz_favorito) else null,
+            if (c == sonando) ctx.getString(R.string.voz_sonando) else null,
+        ).joinToString(", ")
     }
 }
 
@@ -139,5 +154,6 @@ class TilesAdapter(private val alElegir: (Categorias.Cat) -> Unit) : RecyclerVie
             else -> ctx.getString(R.string.n_canales, n)
         }
         h.itemView.isActivated = cat.nombre == activa
+        h.itemView.contentDescription = "${cat.nombre}, ${h.cuenta.text}"
     }
 }

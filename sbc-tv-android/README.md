@@ -38,6 +38,18 @@ Los favoritos aparecen en la categoría **★ Favoritos** y con una estrella en 
 
 En el celular: toca un canal para verlo, y toca el video para ponerlo en pantalla completa (gira a horizontal).
 
+## Modo voz (personas ciegas o con baja visión)
+
+Se enciende en **Listas → Modo voz para personas ciegas** (lo deja listo un familiar) y se enciende solo la primera vez si el equipo ya usa TalkBack.
+
+- La app habla en español: el canal que empieza («Canal 7, TVN»), lo que tiene el foco, «Cargando», «Sin señal, reintentando», favoritos, número marcado, pista de audio y los diálogos (opciones y botones). Mientras habla, el volumen del canal baja.
+- Al abrir, va directo al último canal en **pantalla completa**: ▲▼ cambian de canal, **OK** dice qué se está viendo, la categoría, el país y la hora.
+- **Atrás** abre la lista de canales (letras grandes); en la lista, Atrás dos veces para salir (la primera avisa).
+- **Buscar** se hace hablando si el equipo tiene reconocimiento de voz («pon Chilevisión»); con un solo resultado, lo pone de inmediato.
+- Películas y series: dice el título, pausa/reproduciendo y «Minuto 12 de 95» al adelantar o retroceder.
+- Con TalkBack encendido, la app no usa su propia voz (no se escucha doble): manda los avisos a TalkBack.
+- Si el equipo no tiene voz en español, avisa y abre los ajustes de voz: instalar **Servicios de voz de Google** y elegir Español.
+
 ## Formatos
 
 - **M3U**: lee `tvg-logo`, `group-title`, `tvg-chno`, `tvg-name`, `#EXTGRP` y las opciones `#EXTVLCOPT:http-user-agent` / `http-referrer`.

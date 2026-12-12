@@ -208,4 +208,42 @@
     <string name="cast_instalar">Abrir Google Play</string>
     <string name="cast_tienda_no_disponible">Busca Web Video Caster en la tienda de tu celular.</string>
     <string name="eventos_deportivos">Eventos deportivos</string>
+
+    <!-- Modo Voz: personas ciegas o con baja visión -->
+    <string name="voz_menu_activar">Modo voz para personas ciegas: apagado</string>
+    <string name="voz_menu_desactivar">Modo voz para personas ciegas: encendido</string>
+    <string name="voz_menu_ayuda">Escuchar la ayuda del modo voz</string>
+    <string name="voz_activado">Modo voz activado.</string>
+    <string name="voz_desactivado">Modo voz apagado</string>
+    <string name="voz_ayuda">Cómo se usa: viendo un canal, arriba y abajo cambian de canal, y OK te dice qué estás viendo. También puedes marcar el número del canal. Atrás abre la lista de canales: ahí arriba y abajo recorren la lista, OK pone el canal y mantener OK lo guarda en favoritos. La tecla Menú abre las opciones, donde puedes volver a escuchar esta ayuda.</string>
+    <string name="voz_inicio">SBC TV. Cargando canales.</string>
+    <string name="voz_canal">Canal %1$d, %2$s</string>
+    <string name="voz_item">Canal %1$d, %2$s</string>
+    <string name="voz_favorito">favorito</string>
+    <string name="voz_sonando">sonando ahora</string>
+    <string name="voz_viendo">Estás viendo el canal %1$d, %2$s.</string>
+    <string name="voz_de_pais">Categoría %1$s, de %2$s.</string>
+    <string name="voz_de_categoria">Categoría %1$s.</string>
+    <string name="voz_es_favorito">Está en tus favoritos.</string>
+    <string name="voz_hora">Son las %1$d y %2$02d.</string>
+    <string name="voz_cargando">Cargando</string>
+    <string name="voz_sin_senal">Este canal no tiene señal. Reintentando. Puedes cambiar de canal con arriba o abajo.</string>
+    <string name="voz_reconectando">Reconectando</string>
+    <string name="voz_lista">Lista de canales. %1$s, %2$d canales.</string>
+    <string name="voz_categoria">%1$s, %2$d canales</string>
+    <string name="voz_resultados">%1$d resultados para %2$s</string>
+    <string name="voz_lista_lista">Canales listos: %1$d. Usa arriba y abajo para elegir y OK para ver.</string>
+    <string name="voz_salir">Presiona Atrás otra vez para salir de SBC TV.</string>
+    <string name="voz_opciones">%1$d opciones</string>
+    <string name="voz_marcada">%1$s, seleccionada</string>
+    <string name="voz_campo">campo de texto</string>
+    <string name="voz_video">Video del canal</string>
+    <string name="voz_buscar_hablando">Di el nombre del canal</string>
+    <string name="voz_falta_titulo">Falta la voz en español</string>
+    <string name="voz_falta">Este equipo no tiene una voz en español para el modo voz. Instala «Servicios de voz de Google» (Speech Services by Google) desde Play Store o Downloader, elige Español como idioma de voz y vuelve a abrir SBC TV.</string>
+    <string name="voz_falta_ajustes">Abrir ajustes de voz</string>
+    <string name="voz_pausa">Pausa</string>
+    <string name="voz_reproduciendo">Reproduciendo</string>
+    <string name="voz_posicion">Minuto %1$d de %2$d</string>
+    <string name="voz_vod_error">No se pudo reproducir. Presiona Atrás para volver.</string>
 </resources>

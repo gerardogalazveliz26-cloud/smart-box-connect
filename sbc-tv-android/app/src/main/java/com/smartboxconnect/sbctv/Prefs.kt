@@ -32,6 +32,15 @@ class Prefs(ctx: Context) {
         get() = sp.getString("modo", null)
         set(v) = sp.edit().putString("modo", v).apply()
 
+    /** Modo Voz (personas ciegas o con baja visión). null = aún no se decide (se enciende solo si hay TalkBack). */
+    var modoVoz: Boolean?
+        get() = if (sp.contains("modo_voz")) sp.getBoolean("modo_voz", false) else null
+        set(v) {
+            val e = sp.edit()
+            if (v == null) e.remove("modo_voz") else e.putBoolean("modo_voz", v)
+            e.apply()
+        }
+
     /** Actualizaciones: versión que el usuario dejó «para más tarde», hasta cuándo, y última revisión. */
     var actualizacionPospuesta: Int
         get() = sp.getInt("act_pospuesta", 0)

@@ -59,6 +59,7 @@ class ReproductorActivity : AppCompatActivity() {
 
     private val enVivo by lazy { intent.getBooleanExtra("enVivo", false) }
     private lateinit var player: ExoPlayer
+    private lateinit var voz: Voz
     private lateinit var vista: PlayerView
     private lateinit var progreso: Progreso
     private lateinit var tvEstado: TextView
@@ -195,6 +196,13 @@ class ReproductorActivity : AppCompatActivity() {
         urls = intent.getStringArrayListExtra("urls").orEmpty()
         if (urls.isEmpty()) { finish(); return }
 
+        // Modo Voz: dice el título, pausa/reproduciendo, el minuto al adelantar y los errores.
+        voz = Voz(this).apply {
+            this.vista = window.decorView
+            alHablar = { hablando -> if (::player.isInitialized) player.volume = if (hablando) 0.25f else 1f }
+            activo = Prefs(this@ReproductorActivity).modoVoz == true
+            vigilar(window.decorView)
+        }
         vista = findViewById(R.id.vodVideo)
         tvEstado = findViewById(R.id.vodEstado)
         btnSiguiente = findViewById(R.id.vodSiguiente)
@@ -294,6 +302,12 @@ class ReproductorActivity : AppCompatActivity() {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) { nuevoTramo(newPosition.positionMs); ultimoSalto = System.currentTimeMillis() }
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                    voz.anunciar(getString(if (playWhenReady) R.string.voz_reproduciendo else R.string.voz_pausa))
+                }
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) { reconexiones = 0; tvEstado.visibility = View.GONE }
             }
@@ -303,6 +317,8 @@ class ReproductorActivity : AppCompatActivity() {
                 if (error.errorCode in 2000..2999 && reconexiones < MAX_RECONEXIONES) { reconectar(); return }
                 tvEstado.text = getString(R.string.vod_error)
                 tvEstado.visibility = View.VISIBLE
+                voz.tono(Voz.Tono.ERROR)
+                voz.anunciar(getString(R.string.voz_vod_error))
                 vista.showController()
             }
         })
@@ -320,6 +336,7 @@ class ReproductorActivity : AppCompatActivity() {
         nuevoTramo(pos)
         tvEstado.text = getString(R.string.vod_reconectando)
         tvEstado.visibility = View.VISIBLE
+        if (reconexiones == 1) voz.anunciar(getString(R.string.voz_reconectando))
         handler.postDelayed({
             if (isFinishing || isDestroyed) return@postDelayed
             if (!enVivo && pos > 0) player.seekTo(pos)
@@ -337,6 +354,7 @@ class ReproductorActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.vodTitulo).text = titulo
         findViewById<TextView>(R.id.vodSubtitulo).text = nombres.getOrNull(i).orEmpty().takeIf { it != titulo }.orEmpty()
         btnSiguiente.visibility = if (i + 1 < urls.size) View.VISIBLE else View.GONE
+        voz.anunciar(listOf(titulo, nombres.getOrNull(i).orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(". "))
         tvEstado.visibility = View.GONE
         player.setMediaItem(MediaItem.Builder().setUri(urls[i]).apply {
             if (enVivo) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
@@ -345,7 +363,7 @@ class ReproductorActivity : AppCompatActivity() {
         val pos = if (enVivo) 0L else progreso.posicion(urls[i])
         if (pos > 15_000) {
             player.seekTo(pos)
-            Toast.makeText(this, getString(R.string.vod_continuando, tiempo(pos)), Toast.LENGTH_SHORT).show()
+            voz.avisar(this, getString(R.string.vod_continuando, tiempo(pos)))
         }
         player.prepare()
         player.play()
@@ -382,14 +400,21 @@ class ReproductorActivity : AppCompatActivity() {
         // Control remoto: cualquier tecla muestra los controles; izquierda/derecha adelantan o retroceden.
         if (event.action == KeyEvent.ACTION_DOWN && !vista.isControllerFullyVisible) {
             when (event.keyCode) {
-                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { player.seekBack(); vista.showController(); return true }
-                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { player.seekForward(); vista.showController(); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { player.seekBack(); vista.showController(); decirPosicion(); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { player.seekForward(); vista.showController(); decirPosicion(); return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                     vista.showController(); return true
                 }
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Modo Voz: al adelantar o retroceder se dice «Minuto 12 de 95». */
+    private fun decirPosicion() {
+        val dur = player.duration
+        if (enVivo || dur <= 0) return
+        voz.anunciar(getString(R.string.voz_posicion, (player.currentPosition / 60_000).toInt(), (dur / 60_000).toInt()))
     }
 
     override fun onStart() {
@@ -413,10 +438,12 @@ class ReproductorActivity : AppCompatActivity() {
         if (::player.isInitialized) { guardar(); player.pause() }
         handler.removeCallbacks(guardarCada)
         handler.removeCallbacks(vigilante)
+        if (::voz.isInitialized) voz.callar()
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        if (::voz.isInitialized) voz.apagar()
         if (::player.isInitialized) player.release()
         super.onDestroy()
     }
