@@ -1454,16 +1454,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Muestra el teclado en pantalla de la forma más compatible posible (celulares y TV Box). */
-    private fun mostrarTeclado(campo: EditText, ventana: android.view.Window?) {
-        if (!campo.isAttachedToWindow) return
-        campo.requestFocus()
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        ventana?.let { androidx.core.view.WindowCompat.getInsetsController(it, campo).show(androidx.core.view.WindowInsetsCompat.Type.ime()) }
-        if (!imm.showSoftInput(campo, InputMethodManager.SHOW_IMPLICIT)) {
-            @Suppress("DEPRECATION")
-            imm.showSoftInput(campo, InputMethodManager.SHOW_FORCED)
-        }
-    }
+    private fun mostrarTeclado(campo: EditText, ventana: android.view.Window?) = Teclado.mostrar(campo, ventana)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

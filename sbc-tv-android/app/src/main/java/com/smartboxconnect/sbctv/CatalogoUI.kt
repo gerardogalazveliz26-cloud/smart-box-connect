@@ -221,6 +221,8 @@ class PantallaCatalogo(
                 filas.requestFocus(); true
             } else false
         }
+        // TV Box: OK con el control sobre el buscador abre el teclado (muchos equipos no lo abren solos).
+        Teclado.alPulsarOk(buscar, act)
         filas.itemAnimator = null
     }
 
