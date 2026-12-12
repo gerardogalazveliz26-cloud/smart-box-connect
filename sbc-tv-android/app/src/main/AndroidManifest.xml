@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Descargas de películas y capítulos: servicio en primer plano con avance en notificación. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Solo Android 9 o anterior: guardar películas y capítulos descargados en la carpeta Download. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -57,6 +61,11 @@
             android:value="com.smartboxconnect.sbctv.OpcionesCast" />
 
         <!-- Entrega el APK descargado al instalador del sistema (Android 7+). -->
+        <service
+            android:name=".ServicioDescargas"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.archivos"
