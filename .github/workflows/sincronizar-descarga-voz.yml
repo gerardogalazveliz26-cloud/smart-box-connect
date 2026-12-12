@@ -1,0 +1,35 @@
+name: SBC TV Voz - sincronizar el enlace de Downloader con el aviso
+
+# Pone en el enlace fijo de SBC TV Voz (Downloader 1859286) exactamente la APK que anuncia
+# updates/sbc-tv-voz.json (comprobada con su sha256). Así quien la instala recién no ve el aviso de actualizar.
+# Corre cuando cambia este archivo o a mano (Actions › Run workflow). No toca SBC TV normal.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sincronizar-descarga-voz.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copiar la APK anunciada al enlace fijo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url=$(python3 -c "import json;print(json.load(open('updates/sbc-tv-voz.json'))['url'])")
+          sha=$(python3 -c "import json;print(json.load(open('updates/sbc-tv-voz.json'))['sha256'])")
+          tag=$(echo "$url" | sed -E 's#.*/releases/download/([^/]+)/.*#\1#')
+          archivo=$(basename "$url")
+          mkdir -p out
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$archivo" -D out
+          echo "$sha  out/$archivo" | sha256sum -c
+          cp "out/$archivo" out/sbc-tv-voz.apk
+          gh release upload sbc-tv-voz-descarga out/sbc-tv-voz.apk --clobber -R "$GITHUB_REPOSITORY"
+          echo "Enlace fijo = $tag"
