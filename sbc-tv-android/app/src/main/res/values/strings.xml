@@ -144,6 +144,7 @@
     <string name="error_compartir">Compartir</string>
     <string name="cerrar_aviso">Cerrar</string>
     <string name="vod_siguiente">Siguiente ▶</string>
+    <string name="vod_reconectando">Reconectando…</string>
     <string name="vod_error">No se pudo reproducir este video. Prueba de nuevo o elige otro.</string>
     <string name="vod_continuando">Continuando desde %1$s</string>
     <string name="peliculas">Películas</string>

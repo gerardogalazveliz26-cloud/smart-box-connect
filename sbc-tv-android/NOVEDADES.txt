@@ -1,3 +1,3 @@
-• Vuelven las listas del panel: la app las lee otra vez en celular y TV Box.
-• El aviso de actualización aparece apenas se abre la app.
-• Películas, Series y Eventos deportivos con acceso directo, búsqueda con el teclado de la TV y envío al televisor con Web Video Caster.
+• Películas y series más fluidas: carga más video por adelantado y no se pegan cada pocos segundos.
+• Si la conexión se corta o el servidor se queda pegado, se reconecta solo en el mismo minuto.
+• Adelantar y retroceder es más rápido.

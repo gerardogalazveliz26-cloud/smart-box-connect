@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -23,6 +24,8 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
@@ -38,6 +41,8 @@ class ReproductorActivity : AppCompatActivity() {
 
     companion object {
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
+        private const val ATASCO_MS = 12_000L
+        private const val MAX_RECONEXIONES = 6
 
         /** [cola]: este video y los que siguen (capítulos), como pares nombre → dirección. */
         fun abrir(ctx: Context, tituloId: String, titulo: String, cola: List<Pair<String, String>>, ua: String = "", referer: String = "", enVivo: Boolean = false) {
@@ -64,6 +69,27 @@ class ReproductorActivity : AppCompatActivity() {
     private var urls: List<String> = emptyList()
     private var actual = 0
     private lateinit var transmision: Transmision
+
+    /** Reconexiones automáticas seguidas (se reinicia cuando vuelve a reproducir bien). */
+    private var reconexiones = 0
+    /** Desde cuándo está detenido cargando (0 = no está cargando). */
+    private var cargandoDesde = 0L
+    private var posicionAlCargar = 0L
+
+    /**
+     * Vigilante: muchos servidores IPTV dejan la conexión «colgada» sin cortarla. Si el video lleva
+     * [ATASCO_MS] cargando sin avanzar, se reconecta en el mismo punto en vez de esperar indefinidamente.
+     */
+    private val vigilante = object : Runnable {
+        override fun run() {
+            if (::player.isInitialized && player.playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+                val ahora = System.currentTimeMillis()
+                if (cargandoDesde == 0L) { cargandoDesde = ahora; posicionAlCargar = player.currentPosition }
+                else if (ahora - cargandoDesde > ATASCO_MS && player.currentPosition == posicionAlCargar) reconectar()
+            } else cargandoDesde = 0L
+            handler.postDelayed(this, 2_000)
+        }
+    }
 
     private val guardarCada = object : Runnable {
         override fun run() {
@@ -116,28 +142,49 @@ class ReproductorActivity : AppCompatActivity() {
         val gamaBaja = Equipo.gamaBaja(this)
         val cliente = OkHttpClient.Builder()
             .apply { if (enVivo) dns(DnsDeportes.google) }
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            // Si el servidor deja de mandar datos, se corta antes y se reintenta (en vez de quedar pegado 30 s).
+            .readTimeout(if (enVivo) 30 else 15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
         val http = OkHttpDataSource.Factory(cliente).setUserAgent(userAgent)
         if (referer.isNotBlank()) http.setDefaultRequestProperties(mapOf("Referer" to referer))
-        val carga = if (gamaBaja) DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 30_000, 2_000, 4_000)
-            .setTargetBufferBytes(32 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
-        else DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).build()
+        // Películas y series: colchón grande (los servidores IPTV entregan a tirones) y, tras un corte,
+        // se espera a juntar 8 s antes de seguir, para no pegarse cada pocos segundos.
+        // En vivo (deportes) se mantiene el colchón corto de antes.
+        val carga = when {
+            enVivo && gamaBaja -> DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15_000, 30_000, 2_000, 4_000)
+                .setTargetBufferBytes(32 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
+            enVivo -> DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).build()
+            gamaBaja -> DefaultLoadControl.Builder()
+                .setBufferDurationsMs(30_000, 90_000, 2_500, 8_000)
+                .setTargetBufferBytes(48 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
+            else -> DefaultLoadControl.Builder()
+                .setBufferDurationsMs(45_000, 150_000, 2_500, 8_000)
+                .setTargetBufferBytes(96 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
+        }
         val selector = DefaultTrackSelector(this).apply {
             if (gamaBaja) setParameters(buildUponParameters().setMaxVideoSize(1280, 720))
             // Audio y subtítulos en español cuando el video los trae.
             setParameters(buildUponParameters().setPreferredAudioLanguage("es").setPreferredTextLanguage("es"))
         }
         player = ExoPlayer.Builder(this, RenderersConAudio(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))
+                    // Cortes breves de red: se reintenta varias veces antes de dar error.
+                    .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+            )
             .setLoadControl(carga)
             .setTrackSelector(selector)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(30_000)
+            // Mantiene el Wi-Fi despierto mientras se ve (muchos TV Box lo «duermen» y el video se pega).
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        // Adelantar/retroceder salta al cuadro clave más cercano: más rápido y sin quedarse cargando.
+        if (!enVivo) player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         vista.player = player
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -148,7 +195,13 @@ class ReproductorActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) { reconexiones = 0; tvEstado.visibility = View.GONE }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
+                // Corte de red o servidor que no responde: se reconecta solo en el mismo punto.
+                if (error.errorCode in 2000..2999 && reconexiones < MAX_RECONEXIONES) { reconectar(); return }
                 tvEstado.text = getString(R.string.vod_error)
                 tvEstado.visibility = View.VISIBLE
                 vista.showController()
@@ -156,10 +209,29 @@ class ReproductorActivity : AppCompatActivity() {
         })
         pantallaCompleta()
         reproducir(0)
+        handler.postDelayed(vigilante, 2_000)
+    }
+
+    /** Vuelve a conectar el mismo video en el punto donde iba. */
+    private fun reconectar() {
+        if (reconexiones >= MAX_RECONEXIONES) return
+        reconexiones++
+        cargandoDesde = 0L
+        val pos = player.currentPosition
+        tvEstado.text = getString(R.string.vod_reconectando)
+        tvEstado.visibility = View.VISIBLE
+        handler.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            if (!enVivo && pos > 0) player.seekTo(pos)
+            player.prepare()
+            player.play()
+        }, minOf(1_000L * reconexiones, 4_000L))
     }
 
     private fun reproducir(i: Int) {
         actual = i
+        reconexiones = 0
+        cargandoDesde = 0L
         findViewById<TextView>(R.id.vodTitulo).text = titulo
         findViewById<TextView>(R.id.vodSubtitulo).text = nombres.getOrNull(i).orEmpty().takeIf { it != titulo }.orEmpty()
         btnSiguiente.visibility = if (i + 1 < urls.size) View.VISIBLE else View.GONE
@@ -220,6 +292,7 @@ class ReproductorActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (::player.isInitialized) { handler.removeCallbacks(vigilante); handler.postDelayed(vigilante, 2_000) }
         if (::player.isInitialized && !(::transmision.isInitialized && transmision.transmitiendo)) player.play()
     }
 
@@ -237,6 +310,7 @@ class ReproductorActivity : AppCompatActivity() {
         super.onStop()
         if (::player.isInitialized) { guardar(); player.pause() }
         handler.removeCallbacks(guardarCada)
+        handler.removeCallbacks(vigilante)
     }
 
     override fun onDestroy() {
