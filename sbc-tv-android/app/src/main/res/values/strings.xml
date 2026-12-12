@@ -236,6 +236,7 @@
         <item>En la lista, desliza hacia arriba o hacia abajo para ir de canal en canal.</item>
         <item>Para mover la lista rápido, arrástrala con dos dedos.</item>
         <item>Viendo un canal, desliza arriba o abajo para cambiar de canal; un toque te dice qué estás viendo.</item>
+        <item>En Películas y Series: desliza a los lados para recorrer una fila, y arriba o abajo para cambiar de fila.</item>
         <item>Doble toque dejando el dedo apoyado: guardar en favoritos. Atrás del celular vuelve.</item>
     </string-array>
     <string name="voz_ayuda_hablar_titulo">Háblale a SBC TV Voz</string>
@@ -288,8 +289,9 @@
     <string name="voz_posicion">Minuto %1$d de %2$d</string>
     <string name="voz_dentro_peliculas">Estás dentro de Películas. Usa las flechas para elegir una película y OK para abrirla. Atrás vuelve a la TV.</string>
     <string name="voz_dentro_series">Estás dentro de Series. Usa las flechas para elegir una serie y OK para abrirla. Atrás vuelve a la TV.</string>
-    <string name="voz_dentro_peliculas_cel">Estás dentro de Películas. Desliza a la derecha para pasar de una película a otra y toca dos veces para abrirla. Atrás vuelve a la TV.</string>
-    <string name="voz_dentro_series_cel">Estás dentro de Series. Desliza a la derecha para pasar de una serie a otra y toca dos veces para abrirla. Atrás vuelve a la TV.</string>
+    <string name="voz_dentro_peliculas_cel">Estás dentro de Películas. Desliza a la derecha o a la izquierda para recorrer una fila, y hacia arriba o abajo para cambiar de fila. Toca dos veces para abrir la película. Atrás vuelve a la TV.</string>
+    <string name="voz_dentro_series_cel">Estás dentro de Series. Desliza a la derecha o a la izquierda para recorrer una fila, y hacia arriba o abajo para cambiar de fila. Toca dos veces para abrir la serie. Atrás vuelve a la TV.</string>
+    <string name="voz_destacados">Destacados</string>
     <string name="voz_ficha">%1$s. Para verla, elige Ver.</string>
     <string name="voz_volviste_tv">Volviste a la TV.</string>
     <string name="voz_vod_error">No se pudo reproducir. Presiona Atrás para volver.</string>

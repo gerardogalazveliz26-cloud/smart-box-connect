@@ -38,6 +38,9 @@ class ExploradorTactil(
     /** Deslizar arriba (+1) o abajo (−1). Devuelve true si la pantalla lo usó (cambiar de canal, etc.). */
     var alDeslizarVertical: ((paso: Int) -> Boolean)? = null
 
+    /** Deslizar a la derecha (+1) o izquierda (−1). true si la pantalla lo usó (filas de Películas, etc.). */
+    var alDeslizarHorizontal: ((paso: Int) -> Boolean)? = null
+
     /** Toque con dos dedos: hablarle a la app (órdenes de voz). */
     var alDosDedos: (() -> Unit)? = null
 
@@ -141,7 +144,8 @@ class ExploradorTactil(
 
     private fun deslizar(dx: Float, dy: Float) {
         if (abs(dx) > abs(dy)) {
-            mover(if (dx > 0) 1 else -1)
+            val paso = if (dx > 0) 1 else -1
+            if (alDeslizarHorizontal?.invoke(paso) != true) mover(paso)
         } else {
             val paso = if (dy < 0) 1 else -1
             if (alDeslizarVertical?.invoke(paso) != true) mover(paso)
@@ -161,11 +165,11 @@ class ExploradorTactil(
         elegir(todos[n])
     }
 
-    /** Marca la vista, la muestra con el recuadro y la lee. */
-    fun elegir(v: View) {
+    /** Marca la vista, la muestra con el recuadro y la lee (o lee [textoPropio]). */
+    fun elegir(v: View, textoPropio: String? = null) {
         elegido = WeakReference(v)
         mostrarMarco(v)
-        val texto = describirEspecial?.invoke(v) ?: Voz.describir(v)
+        val texto = textoPropio ?: describirEspecial?.invoke(v) ?: Voz.describir(v)
         voz.leer(texto.ifBlank { ctx.getString(R.string.voz_sin_texto) })
     }
 

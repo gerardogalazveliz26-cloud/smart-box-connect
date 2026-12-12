@@ -385,6 +385,7 @@ class MainActivity : AppCompatActivity() {
         // SBC TV Voz: al entrar a Películas o Series se deja la TV (silencio total, sin avisos del canal)
         // y solo se dice dónde se está; al salir, vuelve el canal que se estaba viendo.
         pantallaCatalogo.alAbrir = { series ->
+            ultimaFilaDicha = null
             if (BuildConfig.VOZ) dejarTv()
             voz.anunciar(getString(when {
                 vozModo == VOZ_CELULAR && series -> R.string.voz_dentro_series_cel
@@ -440,6 +441,7 @@ class MainActivity : AppCompatActivity() {
         video.contentDescription = getString(R.string.voz_video)
         prepararGestos()
         explorador.alDeslizarVertical = { paso -> deslizarConVoz(paso) }
+        explorador.alDeslizarHorizontal = { paso -> deslizarEnCatalogo(horizontal = true, paso = paso) }
         explorador.alDosDedos = { escucharOrden() }
         explorador.describirEspecial = { v ->
             // Viendo un canal en pantalla completa, tocar el video dice qué se está viendo.
@@ -2168,7 +2170,8 @@ class MainActivity : AppCompatActivity() {
      * pasa al canal siguiente o anterior (con desplazamiento). false = el lector pasa al siguiente elemento.
      */
     private fun deslizarConVoz(paso: Int): Boolean {
-        if (pantallaCatalogo.visible || panelCategorias.visibility == View.VISIBLE ||
+        if (pantallaCatalogo.visible) return deslizarEnCatalogo(horizontal = false, paso = paso)
+        if (panelCategorias.visibility == View.VISIBLE ||
             panelAyuda.visibility == View.VISIBLE || panelSocial.visibility == View.VISIBLE) return false
         if (completa) {
             if (sonando == null) return false
@@ -2186,6 +2189,79 @@ class MainActivity : AppCompatActivity() {
         lista.post { lista.findViewHolderForAdapterPosition(destino)?.itemView?.let { explorador.elegir(it) } }
         return true
     }
+
+    /**
+     * Modo Voz celular en Películas y Series, como con las flechas del control: a los lados recorre la fila
+     * (aunque la película no se vea todavía) y arriba/abajo cambia de fila, diciendo el nombre de la fila.
+     */
+    private fun deslizarEnCatalogo(horizontal: Boolean, paso: Int): Boolean {
+        if (!pantallaCatalogo.visible || findViewById<View>(R.id.panelDetalle).visibility == View.VISIBLE) return false
+        val filas = findViewById<RecyclerView>(R.id.catFilas)
+        val tarjeta = explorador.elegidoVista()?.takeIf { filaDe(it, filas) != null && it !== filas }
+        if (tarjeta == null) {
+            primeraTarjeta(filas)?.let { explorador.elegir(it, conFila(it, filas)) }
+            return true
+        }
+        val rv = tarjeta.parent as? RecyclerView ?: return false
+        if (rv === filas) {
+            // Resultados de búsqueda (grilla): a los lados de a uno, arriba/abajo de a una fila de portadas.
+            val columnas = (filas.layoutManager as? androidx.recyclerview.widget.GridLayoutManager)?.spanCount ?: 1
+            irATarjeta(filas, filas.getChildAdapterPosition(tarjeta) + if (horizontal) paso else paso * columnas) { it }
+            return true
+        }
+        if (horizontal) {
+            irATarjeta(rv, rv.getChildAdapterPosition(tarjeta) + paso) { it }
+            return true
+        }
+        val fila = filaDe(tarjeta, filas) ?: return false
+        irATarjeta(filas, filas.getChildAdapterPosition(fila) + paso) { f -> primeraTarjeta(f) }
+        return true
+    }
+
+    /** Lleva la lista a [pos] (la desplaza si hace falta) y elige lo que [elegir] devuelva de esa posición. */
+    private fun irATarjeta(rv: RecyclerView, pos: Int, elegir: (View) -> View?) {
+        val n = rv.adapter?.itemCount ?: 0
+        if (pos < 0 || pos >= n) { voz.tono(Voz.Tono.ERROR); return }
+        rv.scrollToPosition(pos)
+        var intentos = 0
+        val buscar = object : Runnable {
+            override fun run() {
+                val v = rv.findViewHolderForAdapterPosition(pos)?.itemView
+                val destino = v?.let(elegir)
+                if (destino != null && destino.isShown) {
+                    explorador.elegir(destino, conFila(destino, findViewById(R.id.catFilas)))
+                } else if (intentos++ < 8) rv.postDelayed(this, 40)
+            }
+        }
+        rv.post(buscar)
+    }
+
+    /** La fila (hijo directo de la lista de filas) que contiene a [v]. */
+    private fun filaDe(v: View, filas: RecyclerView): View? {
+        var x: View? = v
+        while (x != null && x.parent !== filas) x = x.parent as? View
+        return x
+    }
+
+    /** La primera portada que se puede elegir dentro de [raiz]. */
+    private fun primeraTarjeta(raiz: View): View? {
+        if (raiz !== findViewById<View>(R.id.catFilas) && raiz.isClickable && raiz.isShown) return raiz
+        if (raiz is ViewGroup) for (i in 0 until raiz.childCount) primeraTarjeta(raiz.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    /** «Agregadas recientemente. Una pareja más tonta, 2014». */
+    private fun conFila(tarjeta: View, filas: RecyclerView): String {
+        val fila = filaDe(tarjeta, filas)
+        val nombreFila = fila?.findViewById<TextView>(R.id.filaTitulo)?.text?.toString()?.takeIf { it.isNotBlank() }
+            ?: if (fila is RecyclerView && fila !== tarjeta.parent?.parent) getString(R.string.voz_destacados) else null
+        val titulo = Voz.describir(tarjeta)
+        // El nombre de la fila solo se dice al cambiar de fila.
+        val dicho = if (nombreFila != null && nombreFila != ultimaFilaDicha) "$nombreFila. $titulo" else titulo
+        ultimaFilaDicha = nombreFila
+        return dicho
+    }
+    private var ultimaFilaDicha: String? = null
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
