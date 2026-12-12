@@ -110,8 +110,9 @@
       <div><input id="pArchivo" type="file" accept=".kinoplugin,.zip,application/zip"></div>
     </div>
     <div class="btns"><button id="agregarPlugin">Agregar plugin</button></div>
-    <div class="nota">El panel ejecuta el plugin aislado en este navegador, toma sus listas de canales y las suma a la
-      lista principal. Los equipos solo reciben listas: no instalan ni ejecutan el plugin.</div>
+    <div class="nota">El panel ejecuta el plugin aislado en este navegador, toma sus listas de canales y, si trae
+      películas y series, también su catálogo (aparece en Películas y Series de la app). Todo se suma a la
+      lista principal. Para actualizar el catálogo, vuelve a agregar el mismo plugin. Los equipos solo reciben listas: no instalan ni ejecutan el plugin.</div>
 
     <div id="listas"><div class="vacio">Conéctate para ver las listas.</div></div>
     <div class="pendiente" id="pendiente">Hay cambios sin guardar.</div>
@@ -438,24 +439,106 @@ async function pluginDeArchivo(f) {
   return { manifiesto, codigo: dec.decode(entrada), origen: "archivo " + f.name };
 }
 
-/** Ejecuta el plugin en un iframe aislado (origen opaco) y devuelve lo que entrega para «En vivo». */
-function ejecutarPlugin(manifiesto, codigo) {
+/**
+ * Ejecuta el plugin en un iframe aislado (origen opaco) y devuelve lo que entrega para «En vivo» y, si
+ * tiene catálogo, sus películas y series ya con el enlace para reproducir. [alAvanzar] recibe el avance.
+ */
+function ejecutarPlugin(manifiesto, codigo, alAvanzar) {
   return new Promise((resolver, rechazar) => {
     const marco = document.createElement("iframe");
     marco.sandbox = "allow-scripts";
     marco.style.display = "none";
     const cerrar = () => { window.removeEventListener("message", alRecibir); marco.remove(); };
-    const reloj = setTimeout(() => { cerrar(); rechazar(new Error("El plugin no respondió a tiempo.")); }, 25000);
+    // Sin noticias del plugin en 40 s: se da por colgado (el catálogo avisa su avance y reinicia la cuenta).
+    let reloj;
+    const vigilar = () => { clearTimeout(reloj); reloj = setTimeout(() => { cerrar(); rechazar(new Error("El plugin no respondió a tiempo.")); }, 40000); };
+    vigilar();
     function alRecibir(e) {
       if (e.source !== marco.contentWindow) return;
       const d = e.data || {};
       if (d.listo) return marco.contentWindow.postMessage({ manifiesto, codigo }, "*");
+      if (d.avance) { vigilar(); if (alAvanzar) alAvanzar(String(d.avance)); return; }
       clearTimeout(reloj); cerrar();
       d.error ? rechazar(new Error("El plugin falló: " + d.error)) : resolver(d);
     }
     window.addEventListener("message", alRecibir);
     marco.srcdoc = `<!doctype html><meta charset="utf-8"><script type="module">
       const avisar = (d) => parent.postMessage(d, "*");
+      // ---- Catálogo (películas y series): categorías → títulos → capítulos → enlace de reproducción ----
+      const MAX_PELICULAS = 3000, MAX_SERIES = 400, MAX_CAPITULOS = 8000, MAX_CATEGORIAS = 60, PARALELO = 6;
+      const espera = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error("tiempo")), ms))]);
+      const llamar = async (f, ...a) => { try { return await espera(Promise.resolve(f(...a)), 20000); } catch (e) { return null; } };
+      async function enParalelo(lista, n, fn) {
+        let i = 0;
+        await Promise.all(Array.from({ length: Math.min(n, lista.length) }, async () => { while (i < lista.length) { const k = i++; await fn(lista[k], k); } }));
+      }
+      const limpiarGrupo = (t) => String(t || "").replace(/^(pel[ií]culas|movies|series|tv)\\s*[·:|-]\\s*/i, "").trim();
+      const enlace = (r) => (r && (r.url || (r.streams && r.streams[0] && r.streams[0].url) || (r.sources && r.sources[0] && r.sources[0].url))) || "";
+      const cabeceras = (r) => { const h = (r && (r.headers || (r.streams && r.streams[0] && r.streams[0].headers))) || {};
+        const k = (n) => h[n] || h[n.toLowerCase()] || ""; return { ua: k("User-Agent"), referer: k("Referer") || k("Referrer") }; };
+      async function catalogo(m) {
+        // 1) Títulos: de las categorías (con «Ver más» paginado) o, si no hay, de las filas de Inicio.
+        const vistos = new Set(), peliculas = [], series = [];
+        const sumar = (it, grupo) => {
+          if (!it || !it.ref || vistos.has(it.ref)) return;
+          const tipo = it.kind || it.type;
+          if (tipo === "live" || tipo === "channel") return;
+          vistos.add(it.ref);
+          const t = { ref: it.ref, titulo: it.title || it.name || "", poster: it.poster || it.image || "", anio: it.year ? String(it.year) : "",
+            rating: it.rating != null ? String(it.rating) : "", grupo: limpiarGrupo(grupo) };
+          if (tipo === "series" || tipo === "show") { if (series.length < MAX_SERIES) series.push(t); }
+          else if (peliculas.length < MAX_PELICULAS) peliculas.push(t);
+        };
+        let tiles = typeof m.categories === "function" ? ((await llamar(m.categories)) || []) : [];
+        tiles = tiles.filter((c) => c && c.ref && !/^(live|tv)[:·]/i.test(String(c.ref)) && !/^tv\\s*·/i.test(c.title || "")).slice(0, MAX_CATEGORIAS);
+        if (typeof m.browse === "function") {
+          for (const [n, c] of tiles.entries()) {
+            avisar({ avance: "Leyendo categorías (" + (n + 1) + "/" + (tiles.length) + ")…" });
+            let cursor;
+            for (let pagina = 0; pagina < 50; pagina++) {
+              const r = await llamar(m.browse, c.ref, cursor);
+              for (const it of (r && r.items) || []) sumar(it, c.title);
+              cursor = r && r.next;
+              if (!cursor || peliculas.length >= MAX_PELICULAS) break;
+            }
+          }
+        }
+        if (!peliculas.length && !series.length && typeof m.home === "function") {
+          const filas = (await llamar(m.home)) || [];
+          for (const f of Array.isArray(filas) ? filas : (filas.rows || [])) for (const it of (f && f.items) || []) sumar(it, f.title);
+        }
+        // 2) Películas: enlace de reproducción de cada una.
+        const out = [];
+        let hechos = 0;
+        await enParalelo(peliculas, PARALELO, async (p) => {
+          const r = await llamar(m.resolve, p.ref);
+          const url = enlace(r);
+          if (/^https?:\\/\\//i.test(url)) out.push({ tipo: "p", nombre: p.titulo, grupo: p.grupo || "Películas", poster: p.poster, anio: p.anio, rating: p.rating, url, ...cabeceras(r) });
+          if (++hechos % 25 === 0) avisar({ avance: "Películas: " + (hechos) + " de " + (peliculas.length) + "…" });
+        });
+        // 3) Series: capítulos y el enlace de cada uno.
+        let capitulos = 0;
+        if (typeof m.episodes === "function") {
+          for (const [n, s] of series.entries()) {
+            if (capitulos >= MAX_CAPITULOS) break;
+            avisar({ avance: "Series: " + (n + 1) + " de " + (series.length) + " (" + (capitulos) + " capítulos)…" });
+            const r = await llamar(m.episodes, s.ref);
+            const eps = ((r && (r.episodes || r.items)) || []).slice(0, MAX_CAPITULOS - capitulos);
+            const nombre = (r && r.series && r.series.title) || s.titulo;
+            await enParalelo(eps, PARALELO, async (e) => {
+              const rr = e.url ? e : await llamar(m.resolve, e.ref);
+              const url = enlace(rr);
+              if (!/^https?:\\/\\//i.test(url)) return;
+              const t = String(e.season || 1).padStart(2, "0"), c = String(e.number || e.episode || 0).padStart(2, "0");
+              const tituloCap = e.title && !/^episodio\\s*\\d*$/i.test(e.title) ? " " + e.title : "";
+              out.push({ tipo: "e", nombre: (nombre) + " S" + (t) + "E" + (c) + (tituloCap), grupo: s.grupo || "Series", poster: e.still || s.poster,
+                anio: s.anio, rating: s.rating, url, ...cabeceras(rr) });
+              capitulos++;
+            });
+          }
+        }
+        return out;
+      }
       addEventListener("message", async (e) => {
         try {
           const { manifiesto, codigo } = e.data;
@@ -475,8 +558,10 @@ function ejecutarPlugin(manifiesto, codigo) {
             },
           };
           const m = await import(URL.createObjectURL(new Blob([codigo], { type: "text/javascript" })));
-          if (typeof m.liveCategories !== "function") throw new Error("no tiene canales en vivo (liveCategories)");
-          const categorias = (await m.liveCategories()) || [];
+          const tieneVivo = typeof m.liveCategories === "function";
+          const tieneVod = typeof m.resolve === "function" && (typeof m.categories === "function" || typeof m.home === "function");
+          if (!tieneVivo && !tieneVod) throw new Error("no tiene canales en vivo ni películas o series");
+          const categorias = tieneVivo ? ((await m.liveCategories()) || []) : [];
           // Categorías sin lista: se piden sus canales (si el plugin los entrega directamente).
           const canales = [];
           for (const c of categorias) {
@@ -485,7 +570,8 @@ function ejecutarPlugin(manifiesto, codigo) {
             const r = await m.liveChannels(c);
             for (const it of (r && r.items) || []) canales.push({ ...it, _grupo: c.name || c.title || c.id || "" });
           }
-          avisar({ categorias: JSON.parse(JSON.stringify(categorias)), canales: JSON.parse(JSON.stringify(canales)) });
+          const videos = tieneVod ? await catalogo(m) : [];
+          avisar({ categorias: JSON.parse(JSON.stringify(categorias)), canales: JSON.parse(JSON.stringify(canales)), videos });
         } catch (err) { avisar({ error: String((err && err.message) || err) }); }
       });
       avisar({ listo: true });
@@ -506,6 +592,21 @@ function canalesAM3u(canales) {
   return out;
 }
 
+/** Películas y capítulos de un plugin → M3U con las marcas que entiende SBC TV (sbc-tipo, año, nota). */
+function videosAM3u(videos) {
+  const limpio = (t) => String(t || "").replace(/[\r\n",]/g, " ").trim();
+  let out = "#EXTM3U\n";
+  for (const v of videos) {
+    if (!/^https?:\/\//i.test(v.url || "")) continue;
+    out += `#EXTINF:-1 tvg-logo="${limpio(v.poster)}" group-title="${limpio(v.grupo)}" sbc-tipo="${v.tipo === "e" ? "e" : "p"}"` +
+      (v.anio ? ` sbc-anio="${limpio(v.anio)}"` : "") + (v.rating ? ` sbc-rating="${limpio(v.rating)}"` : "") + `,${limpio(v.nombre)}\n`;
+    if (v.ua) out += `#EXTVLCOPT:http-user-agent=${limpio(v.ua)}\n`;
+    if (v.referer) out += `#EXTVLCOPT:http-referrer=${limpio(v.referer)}\n`;
+    out += v.url + "\n";
+  }
+  return out;
+}
+
 $("agregarPlugin").onclick = async () => {
   const msg = $("msgListas");
   if (!conectado) return show(msg, "err", "Primero conéctate (sección 1).");
@@ -519,7 +620,7 @@ $("agregarPlugin").onclick = async () => {
     const nombre = manifiesto.name || manifiesto.id || "Plugin";
     const etiqueta = `${nombre} ${manifiesto.version || ""}`.trim();
     show(msg, "info", `Ejecutando «${etiqueta}» de forma aislada…`);
-    const { categorias, canales } = await ejecutarPlugin(manifiesto, codigo);
+    const { categorias, canales, videos = [] } = await ejecutarPlugin(manifiesto, codigo, (t) => show(msg, "info", `«${etiqueta}»: ${t}`));
     const urls = categorias.map((c) => c && c.playlist && c.playlist.url).filter((u) => /^https?:\/\//i.test(u || ""));
     let agregadas = 0;
     urls.forEach((url, i) => {
@@ -537,12 +638,29 @@ $("agregarPlugin").onclick = async () => {
         agregadas++;
       }
     }
+    let nPeliculas = 0, nCapitulos = 0;
+    if (videos.length) {
+      const texto = videosAM3u(videos);
+      nPeliculas = (texto.match(/sbc-tipo="p"/g) || []).length;
+      nCapitulos = (texto.match(/sbc-tipo="e"/g) || []).length;
+      if (nPeliculas + nCapitulos) {
+        // Si ya estaba (se vuelve a agregar el mismo plugin), se reemplaza: así se actualiza el catálogo.
+        const nombreVod = `${nombre} (películas y series)`;
+        const previa = listas.findIndex((l) => l.nombre === nombreVod && String(l.url).startsWith("archivo:"));
+        const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        archivosNuevos[id] = texto;
+        const lista = { nombre: nombreVod, url: `archivo:${id}`, activa: true, canales: nPeliculas + nCapitulos, plugin: etiqueta, origen };
+        if (previa >= 0) listas[previa] = lista; else listas.push(lista);
+        agregadas++;
+      }
+    }
     if (!agregadas) {
-      return show(msg, "err", urls.length ? "Las listas de ese plugin ya estaban agregadas." : "El plugin no entregó listas ni canales en vivo.");
+      return show(msg, "err", urls.length ? "Las listas de ese plugin ya estaban agregadas." : "El plugin no entregó canales, películas ni series.");
     }
     $("pUrl").value = ""; $("pArchivo").value = "";
     pintar(); marcarCambios(true);
-    show(msg, "info", `Plugin «${etiqueta}»: ${agregadas} lista(s) agregada(s). Pulsa «Guardar cambios» para enviarlas a los equipos.`);
+    const extra = nPeliculas + nCapitulos ? ` Películas: ${nPeliculas} · capítulos de series: ${nCapitulos}.` : "";
+    show(msg, "info", `Plugin «${etiqueta}»: ${agregadas} lista(s) agregada(s).${extra} Pulsa «Guardar cambios» para enviarlas a los equipos.`);
   } catch (e) {
     show(msg, "err", e.message);
   } finally {
