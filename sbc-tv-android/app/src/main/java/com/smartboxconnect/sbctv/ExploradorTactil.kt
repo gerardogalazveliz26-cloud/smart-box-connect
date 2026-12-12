@@ -175,6 +175,15 @@ class ExploradorTactil(
 
     private fun activar() {
         val v = elegidoVista() ?: return
+        // Opción de una lista de diálogo (Listas, Modo voz…): sus filas no son botones, se elige como en la lista.
+        val lista = v.parent as? android.widget.AdapterView<*>
+        if (lista != null) {
+            val pos = lista.getPositionForView(v)
+            if (pos != android.widget.AdapterView.INVALID_POSITION) {
+                lista.performItemClick(v, pos, lista.getItemIdAtPosition(pos))
+                return
+            }
+        }
         if (v is EditText) {
             v.requestFocus()
             (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(v, 0)
@@ -225,7 +234,8 @@ class ExploradorTactil(
         }
     }
 
-    private fun accionable(v: View) = v.isEnabled && (v.isClickable || v.isLongClickable || v is EditText)
+    private fun accionable(v: View) =
+        v.isEnabled && (v.isClickable || v.isLongClickable || v is EditText || v.parent is android.widget.AdapterView<*>)
 
     private fun conTexto(v: View) =
         !v.contentDescription.isNullOrBlank() || (v is TextView && !v.text.isNullOrBlank())
