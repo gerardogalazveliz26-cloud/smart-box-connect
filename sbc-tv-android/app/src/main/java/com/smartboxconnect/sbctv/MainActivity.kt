@@ -407,7 +407,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             // Lista principal = listas del APK (cifradas) + las de updates/sbc-tv-config.json (se pueden
             // cambiar sin reinstalar). El cliente solo ve «Lista principal», nunca sus nombres ni URL.
-            principal = withContext(Dispatchers.IO) { obtenerPrincipal() }
+            // Apertura rápida: si ya hay una copia del panel, se arma la lista con ella al instante (sin esperar
+            // la red) y el panel se revisa enseguida en segundo plano.
+            val rapido = prefs.panelRemoto != null
+            principal = withContext(Dispatchers.IO) { obtenerPrincipal(red = !rapido) }
             migrarVersionAnterior()
             iniciado = true
             // Primera vez: se pregunta dónde se usará (la lista se carga mientras tanto).
@@ -418,6 +421,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 cargarLista()
             }
+            if (rapido) actualizarPrincipalEnSilencio()
         }
     }
 
@@ -426,10 +430,10 @@ class MainActivity : AppCompatActivity() {
      * Lista principal = SOLO lo que se carga desde el panel (panel/sbc-tv.html). La config remota
      * (updates/sbc-tv-config.json) ya no agrega listas: solo ajusta canales excluidos y categorías.
      */
-    private fun obtenerPrincipal(): List<Fuente> {
-        leerConfig()
-        val panel = leerPanel().distinctBy { it.url }
-        limpiarCopias(panel)
+    private fun obtenerPrincipal(red: Boolean = true): List<Fuente> {
+        leerConfig(red)
+        val panel = leerPanel(red).distinctBy { it.url }
+        if (red) limpiarCopias(panel)
         return panel
     }
 
@@ -452,10 +456,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Lee updates/sbc-tv-listas.json (lo escribe el panel). Si no hay internet, usa la última copia. */
-    private fun leerPanel(): List<Fuente> {
+    private fun leerPanel(red: Boolean = true): List<Fuente> {
         val clave = PanelRemoto.clave()
         if (clave.isBlank()) return emptyList()
-        val texto = runCatching {
+        val texto = if (!red) null else runCatching {
             val req = Request.Builder().url(BuildConfig.PANEL_URL).header("Cache-Control", "no-cache").build()
             clienteRapido.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
         }.getOrNull()
@@ -496,13 +500,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Ajustes de updates/sbc-tv-config.json: canales excluidos, canales sumados por nombre y categorías. */
-    private fun leerConfig() {
-        val texto = runCatching {
+    private fun leerConfig(red: Boolean = true) {
+        val texto = (if (!red) null else runCatching {
             val req = Request.Builder().url(BuildConfig.CONFIG_URL).header("Cache-Control", "no-cache").build()
             clienteRapido.newCall(req).execute().use { r ->
                 if (r.isSuccessful) r.body?.string() else null
             }
-        }.getOrNull()?.also { prefs.configRemota = it } ?: prefs.configRemota
+        }.getOrNull()?.also { prefs.configRemota = it }) ?: prefs.configRemota
         // Valores del APK por si el archivo no se puede leer.
         excluir = BuildConfig.EXCLUIR.split("|").map { Lista.clave(it) }.filter { it.isNotEmpty() }.toSet()
         incluir = BuildConfig.INCLUIR.split(";").map { it.trim() }.filter { it.isNotEmpty() }
@@ -837,12 +841,19 @@ class MainActivity : AppCompatActivity() {
             // en segundo plano (sin «Cargando lista…» cada vez que se abre la app).
             if (!silencioso && !actualizandoDesdeCache) {
                 val guardadas = withContext(Dispatchers.IO) {
-                    Logos.cargarIndice(this@MainActivity)
-                    Categorias.cargarIndice(this@MainActivity)
-                    Paises.cargarIndice(this@MainActivity)
-                    origen.fuentes.map { f -> async { leerCache(f.url) } }.awaitAll()
+                    // Índices y copias se leen a la vez (antes uno tras otro).
+                    val indices = listOf(
+                        async { Logos.cargarIndice(this@MainActivity) },
+                        async { Categorias.cargarIndice(this@MainActivity) },
+                        async { Paises.cargarIndice(this@MainActivity) },
+                    )
+                    val copias = origen.fuentes.map { f -> async { leerCache(f.url) } }.awaitAll()
+                    indices.awaitAll()
+                    copias
                 }
-                if (guardadas.all { it != null }) {
+                // Con que haya copia de UNA lista ya se muestran los canales; las que falten llegan solas
+                // con la actualización en segundo plano (antes se esperaba la red si faltaba cualquiera).
+                if (guardadas.any { it != null }) {
                     // Clasificar y ordenar miles de canales va fuera del hilo de la pantalla (gama baja: evita «no responde»).
                     val p = withContext(Dispatchers.Default) { preparar(origen, guardadas.filterNotNull()) }
                     aplicarCatalogo(p.catalogo, p.adultos)

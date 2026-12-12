@@ -151,6 +151,7 @@ class ReproductorActivity : AppCompatActivity() {
         if (referer.isNotBlank()) http.setDefaultRequestProperties(mapOf("Referer" to referer))
         // Películas y series: colchón grande (los servidores IPTV entregan a tirones) y, tras un corte,
         // se espera a juntar 8 s antes de seguir, para no pegarse cada pocos segundos.
+        // Se guardan los últimos segundos vistos: retroceder un poco es instantáneo.
         // En vivo (deportes) se mantiene el colchón corto de antes.
         val carga = when {
             enVivo && gamaBaja -> DefaultLoadControl.Builder()
@@ -158,10 +159,10 @@ class ReproductorActivity : AppCompatActivity() {
                 .setTargetBufferBytes(32 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
             enVivo -> DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).build()
             gamaBaja -> DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30_000, 90_000, 2_500, 8_000)
+                .setBufferDurationsMs(30_000, 90_000, 2_500, 8_000).setBackBuffer(15_000, true)
                 .setTargetBufferBytes(48 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
             else -> DefaultLoadControl.Builder()
-                .setBufferDurationsMs(45_000, 150_000, 2_500, 8_000)
+                .setBufferDurationsMs(45_000, 150_000, 2_500, 8_000).setBackBuffer(30_000, true)
                 .setTargetBufferBytes(96 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
         }
         val selector = DefaultTrackSelector(this).apply {
