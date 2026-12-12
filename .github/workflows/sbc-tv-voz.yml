@@ -1,7 +1,9 @@
 name: SBC TV Voz (compilar APK para personas no videntes)
 
 # App aparte (com.smartboxconnect.sbctv.voz): mismo código que SBC TV, compilado con -Pvoz.
-# No toca SBC TV normal ni anuncia actualizaciones a sus clientes.
+# Canal de publicación propio: SOLO la rama «sbc-tv-voz» publica a los clientes de SBC TV Voz (aviso de
+# actualización y enlace fijo de Downloader). Así un cambio de Voz no pasa por main ni publica SBC TV,
+# y un cambio de SBC TV en main no publica Voz. Las demás ramas (y main) salen como prueba.
 on:
   push:
     paths:
@@ -96,16 +98,17 @@ jobs:
           set -euo pipefail
           tag="sbc-tv-voz-v$NAME-r${{ steps.apk.outputs.code }}-$GITHUB_RUN_ATTEMPT"
           pre=""; titulo="SBC TV Voz $NAME"
-          [ "$GITHUB_REF_NAME" = "main" ] || { pre="--prerelease"; titulo="$titulo (prueba)"; }
+          [ "$GITHUB_REF_NAME" = "sbc-tv-voz" ] || { pre="--prerelease"; titulo="$titulo (prueba)"; }
           notas="SBC TV Voz: versión para personas no videntes o con baja visión. Se instala aparte de SBC TV."
           [ -f NOVEDADES-VOZ.txt ] && notas=$(cat NOVEDADES-VOZ.txt)
           gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false --title "$titulo" --notes "$notas"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      # Igual que SBC TV: cada compilación de main se anuncia en updates/sbc-tv-voz.json; las apps instaladas
-      # lo ven al abrir (y cada 3 horas), muestran el aviso y se actualizan encima. Novedades: NOVEDADES-VOZ.txt.
-      - name: Anunciar actualización a los clientes (solo main)
-        if: github.ref == 'refs/heads/main'
+      # Igual que SBC TV: cada compilación de la rama sbc-tv-voz se anuncia en updates/sbc-tv-voz.json (en main,
+      # que es donde lo leen las apps); las instaladas lo ven al abrir (y cada 3 horas), muestran el aviso y se
+      # actualizan encima. Novedades: NOVEDADES-VOZ.txt.
+      - name: Anunciar actualización a los clientes (solo rama sbc-tv-voz)
+        if: github.ref == 'refs/heads/sbc-tv-voz'
         env:
           NAME: ${{ steps.apk.outputs.name }}
           CODE: ${{ steps.apk.outputs.code }}
@@ -123,7 +126,8 @@ jobs:
           notas=""
           [ -f NOVEDADES-VOZ.txt ] && notas=$(cat NOVEDADES-VOZ.txt)
           cd "$GITHUB_WORKSPACE"
-          git pull --ff-only origin main
+          git fetch --depth=1 origin main
+          git checkout -q -B anuncio-voz origin/main
           python3 - "$CODE" "$NAME" "$url" "$sha" "$notas" "$GITHUB_REPOSITORY" <<'PY'
           import json, os, sys
           code, name, url, sha, notas, repo = sys.argv[1:]
@@ -142,9 +146,10 @@ jobs:
           git add updates/sbc-tv-voz.json
           git diff --cached --quiet || { git commit -m "Anunciar SBC TV Voz $NAME ($CODE)"; git push origin HEAD:main; }
 
-      # Enlace fijo (para Downloader, web o WhatsApp): siempre la última SBC TV Voz compilada.
+      # Enlace fijo (para Downloader 1859286, web o WhatsApp): siempre la última SBC TV Voz publicada.
       # https://github.com/<repo>/releases/download/sbc-tv-voz-descarga/sbc-tv-voz.apk
-      - name: Enlace fijo de descarga
+      - name: Enlace fijo de descarga (solo rama sbc-tv-voz)
+        if: github.ref == 'refs/heads/sbc-tv-voz'
         env:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ steps.apk.outputs.name }}
