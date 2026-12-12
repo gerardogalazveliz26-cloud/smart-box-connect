@@ -47,6 +47,8 @@ class DescargaParalela private constructor(
         private val LIMITE = setOf(401, 403, 406, 429, 451, 456, 458, 503, 509)
         /** Conexiones en uso por la última descarga (para el medidor de prueba). */
         @Volatile var conexiones = 0
+        /** Por qué quedó en una sola conexión (para el medidor de prueba). */
+        @Volatile var motivo = ""
     }
 
     private val oyentes = ArrayList<TransferListener>()
@@ -83,7 +85,8 @@ class DescargaParalela private constructor(
         host = dataSpec.uri.host.orEmpty()
         inicio = dataSpec.position
         val esHttp = dataSpec.uri.scheme?.startsWith("http", ignoreCase = true) == true
-        if (!esHttp || hilos <= 1 || host in soloUna) return abrirSimple(dataSpec)
+        if (!esHttp || hilos <= 1) { motivo = "no http"; return abrirSimple(dataSpec) }
+        if (host in soloUna) { motivo = "servidor recordado"; return abrirSimple(dataSpec) }
 
         // Primer trozo: confirma que el servidor acepta trozos (206 + Content-Range) y da el tamaño total.
         val p = nuevo()
@@ -92,6 +95,7 @@ class DescargaParalela private constructor(
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
             runCatching { p.close() }
             if (e.responseCode == 416) throw e
+            motivo = "HTTP ${e.responseCode} al pedir trozo"
             return abrirSimple(dataSpec)
         } catch (e: IOException) {
             runCatching { p.close() }
@@ -104,6 +108,7 @@ class DescargaParalela private constructor(
             // No acepta trozos: una sola conexión desde ya.
             runCatching { p.close() }
             soloUna += host
+            motivo = if (rango == null) "sin Content-Range" else "tamaño desconocido"
             return abrirSimple(dataSpec)
         }
         fin = if (dataSpec.length != C.LENGTH_UNSET.toLong()) min(total, inicio + dataSpec.length) else total
@@ -204,6 +209,8 @@ class DescargaParalela private constructor(
                 } catch (e: ExecutionException) {
                     // Este servidor no aguanta varias conexiones: una sola desde aquí y en adelante.
                     soloUna += host
+                    val c = e.cause
+                    motivo = "trozo falló: " + (if (c is HttpDataSource.InvalidResponseCodeException) "HTTP ${c.responseCode}" else c?.javaClass?.simpleName.orEmpty())
                     return pasarASimple(inicioDe(actual), buffer, offset, length)
                 }
                 buf = datos

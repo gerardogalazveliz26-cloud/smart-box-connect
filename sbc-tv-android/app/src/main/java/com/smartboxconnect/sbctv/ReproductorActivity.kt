@@ -106,6 +106,7 @@ class ReproductorActivity : AppCompatActivity() {
     /** Solo en versiones de prueba: velocidad del servidor, peso del video, colchón y cortes. */
     private var medidorVisible: TextView? = null
     private var cortes = 0
+    private var ultimoSalto = 0L
     private var estabaCargando = false
 
     private fun mostrarMedidor(cargando: Boolean) {
@@ -118,13 +119,15 @@ class ReproductorActivity : AppCompatActivity() {
                 android.view.Gravity.BOTTOM or android.view.Gravity.START).apply { setMargins(24, 0, 0, 120) })
             medidorVisible = this
         }
-        if (cargando && !estabaCargando && player.currentPosition > 0) cortes++
+        // Solo cuenta los cortes de verdad (no la carga tras adelantar o retroceder).
+        if (cargando && !estabaCargando && player.currentPosition > 0 && System.currentTimeMillis() - ultimoSalto > 3_000) cortes++
         estabaCargando = cargando
         val mbps = { v: Long -> if (v <= 0) "?" else "%.1f".format(v / 1_000_000.0) }
         val colchon = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
         val necesario = (carga?.necesarioUs(true) ?: 0) / 1_000_000
         tv.text = "Servidor ${mbps(carga?.velocidad ?: 0)} Mbps · Video ${mbps(carga?.tasaVideo ?: 0)} Mbps\n" +
             "Colchón ${colchon}s (pide ${necesario}s) · Cortes $cortes · Conexiones ${DescargaParalela.conexiones}" +
+            (if (DescargaParalela.conexiones == 1 && DescargaParalela.motivo.isNotEmpty()) " (${DescargaParalela.motivo})" else "") +
             (player.videoFormat?.let { "\n${it.sampleMimeType?.substringAfter('/')} ${it.width}x${it.height}" } ?: "")
     }
 
@@ -288,7 +291,7 @@ class ReproductorActivity : AppCompatActivity() {
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 // Al adelantar o retroceder se mide de nuevo desde ese punto.
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) nuevoTramo(newPosition.positionMs)
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) { nuevoTramo(newPosition.positionMs); ultimoSalto = System.currentTimeMillis() }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
