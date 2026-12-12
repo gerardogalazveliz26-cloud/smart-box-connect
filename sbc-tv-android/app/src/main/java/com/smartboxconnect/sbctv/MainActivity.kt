@@ -105,7 +105,7 @@ class MainActivity : AppCompatActivity() {
     private val buscarHablando = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         val dicho = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         // Si se canceló (Atrás) no se hace nada: la persona sigue donde estaba.
-        if (r.resultCode == RESULT_OK && !dicho.isNullOrBlank()) buscarDicho(dicho)
+        if (r.resultCode == RESULT_OK && !dicho.isNullOrBlank()) ejecutarOrden(dicho)
     }
     private lateinit var player: ExoPlayer
     private lateinit var http: OkHttpDataSource.Factory
@@ -409,6 +409,7 @@ class MainActivity : AppCompatActivity() {
         video.contentDescription = getString(R.string.voz_video)
         prepararGestos()
         explorador.alDeslizarVertical = { paso -> deslizarConVoz(paso) }
+        explorador.alDosDedos = { escucharOrden() }
         explorador.describirEspecial = { v ->
             // Viendo un canal en pantalla completa, tocar el video dice qué se está viendo.
             val c = sonando
@@ -1477,18 +1478,72 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Buscador ---------------- */
 
     private fun abrirBuscador() {
-        // Modo Voz: se busca hablando (si el equipo reconoce voz); si no, con el teclado de siempre.
-        if (voz.activo) {
-            val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-CL")
-                .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.voz_buscar_hablando))
-            if (i.resolveActivity(packageManager) != null) {
-                voz.callar()
-                try { buscarHablando.launch(i); return } catch (_: Exception) { }
+        // Modo Voz: en vez de escribir, se le habla a la app (si el equipo reconoce voz).
+        if (voz.activo && escucharOrden()) return
+        abrirBuscadorTexto()
+    }
+
+    /**
+     * Modo Voz: escucha una orden hablada («pon el canal trece», «siguiente», «¿qué estoy viendo?»).
+     * TV Box: botón del micrófono del control o mantener OK. Celular: tocar con dos dedos.
+     * false si el equipo no tiene reconocimiento de voz.
+     */
+    private fun escucharOrden(): Boolean {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-CL")
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.voz_buscar_hablando))
+        if (i.resolveActivity(packageManager) != null) {
+            voz.callar()
+            try { buscarHablando.launch(i); return true } catch (_: Exception) { }
+        }
+        voz.anunciar(getString(R.string.voz_sin_reconocimiento))
+        return false
+    }
+
+    /** Cumple la orden hablada; si no es una orden conocida, busca el canal por su nombre. */
+    private fun ejecutarOrden(dicho: String) {
+        when (val o = Comandos.interpretar(dicho)) {
+            is Comandos.Orden.Canal -> {
+                val c = canales.firstOrNull { it.numero == o.numero && !esAdulto(it) }
+                if (c == null) { buscarDicho(o.dicho); return } // «Canal 13» también es un nombre
+                reproducir(c)
+                visibles.indexOf(c).takeIf { it >= 0 }?.let { foco = it }
+                if (voz.activo && !completa) pantallaCompleta(true)
+            }
+            is Comandos.Orden.Buscar -> buscarDicho(o.texto)
+            Comandos.Orden.Siguiente -> zapping(1)
+            Comandos.Orden.Anterior -> zapping(-1)
+            Comandos.Orden.QueVeo -> sonando?.let { decirQueSeVe(it) } ?: voz.anunciar(getString(R.string.voz_nada_sonando))
+            Comandos.Orden.Hora -> Calendar.getInstance().let {
+                voz.anunciar(getString(R.string.voz_hora, it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE)))
+            }
+            Comandos.Orden.Favorito -> sonando?.let { alternarFavorito(it) } ?: voz.anunciar(getString(R.string.voz_nada_sonando))
+            Comandos.Orden.AbrirFavoritos -> {
+                abrirFavoritos()
+                voz.anunciar(getString(R.string.voz_categoria, FAVORITOS, visibles.size))
+            }
+            Comandos.Orden.SubirVolumen -> volumen(android.media.AudioManager.ADJUST_RAISE)
+            Comandos.Orden.BajarVolumen -> volumen(android.media.AudioManager.ADJUST_LOWER)
+            Comandos.Orden.Silencio -> volumen(android.media.AudioManager.ADJUST_TOGGLE_MUTE)
+            Comandos.Orden.Pausa -> player.pause()
+            Comandos.Orden.Seguir -> { if (sonando != null) { player.prepare(); player.play() } }
+            Comandos.Orden.Lista -> if (completa) pantallaCompleta(false) else abrirTodos()
+            Comandos.Orden.PantallaCompleta -> if (sonando != null && !completa) pantallaCompleta(true)
+            Comandos.Orden.Ayuda -> voz.anunciar(getString(R.string.voz_ordenes))
+            Comandos.Orden.NoEntendi -> voz.anunciar(getString(R.string.voz_no_entendi, dicho))
+        }
+    }
+
+    /** Volumen del equipo (tres pasos por orden, para que se note). */
+    private fun volumen(direccion: Int) {
+        val audio = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val veces = if (direccion == android.media.AudioManager.ADJUST_TOGGLE_MUTE) 1 else 3
+        repeat(veces) {
+            runCatching {
+                audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direccion, android.media.AudioManager.FLAG_SHOW_UI)
             }
         }
-        abrirBuscadorTexto()
     }
 
     /** Lo dicho en voz alta: «pon Chilevisión» busca «Chilevisión»; si hay un solo canal, se pone de inmediato. */
@@ -2104,8 +2159,10 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_DOWN -> { zapping(-1); return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    // Mantener la tecla no repite el aviso.
+                    // Mantener la tecla no repite el aviso. Modo Voz: mantener OK = hablarle a la app.
+                    val ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER
                     if (e.repeatCount == 0) sonando?.let { mostrarInfo(it); decirQueSeVe(it) }
+                    else if (e.repeatCount == 1 && ok && voz.activo) escucharOrden()
                     return true
                 }
             }

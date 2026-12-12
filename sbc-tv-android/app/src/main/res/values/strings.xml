@@ -217,11 +217,11 @@
     <string name="voz_modo_celular">Celular (pantalla táctil)</string>
     <string name="voz_opcion_apagado">Apagado</string>
     <string name="voz_sin_texto">Sin texto</string>
-    <string name="voz_ayuda_celular">Cómo se usa en el celular: toca la pantalla para escuchar lo que hay debajo del dedo, o arrastra el dedo despacio para explorar. Toca dos veces rápido para abrir lo elegido, y toca dos veces dejando el dedo apoyado para guardar un canal en favoritos. Desliza a la derecha o a la izquierda para pasar al siguiente o al anterior. Viendo un canal, desliza hacia arriba o hacia abajo para cambiar de canal y toca una vez para saber qué estás viendo. En la lista, deslizar arriba o abajo recorre los canales. El botón Atrás del celular vuelve. Para apagar el modo voz: botón Listas, Modo voz, Apagado.</string>
+    <string name="voz_ayuda_celular">Cómo se usa en el celular: toca la pantalla para escuchar lo que hay debajo del dedo, o arrastra el dedo despacio para explorar. Toca dos veces rápido para abrir lo elegido, y toca dos veces dejando el dedo apoyado para guardar un canal en favoritos. Desliza a la derecha o a la izquierda para pasar al siguiente o al anterior. Viendo un canal, desliza hacia arriba o hacia abajo para cambiar de canal y toca una vez para saber qué estás viendo. En la lista, deslizar arriba o abajo recorre los canales. El botón Atrás del celular vuelve. Para hablarle a SBC TV, toca la pantalla con dos dedos a la vez y di por ejemplo: pon el canal trece, pon TVN, siguiente o qué estoy viendo. Para apagar el modo voz: botón Listas, Modo voz, Apagado.</string>
     <string name="voz_menu_ayuda">Escuchar la ayuda del modo voz</string>
     <string name="voz_activado">Modo voz activado.</string>
     <string name="voz_desactivado">Modo voz apagado</string>
-    <string name="voz_ayuda">Cómo se usa: viendo un canal, arriba y abajo cambian de canal, y OK te dice qué estás viendo. También puedes marcar el número del canal. Atrás abre la lista de canales: ahí arriba y abajo recorren la lista, OK pone el canal y mantener OK lo guarda en favoritos. La tecla Menú abre las opciones, donde puedes volver a escuchar esta ayuda.</string>
+    <string name="voz_ayuda">Cómo se usa: viendo un canal, arriba y abajo cambian de canal, y OK te dice qué estás viendo. También puedes marcar el número del canal. Atrás abre la lista de canales: ahí arriba y abajo recorren la lista, OK pone el canal y mantener OK lo guarda en favoritos. Para hablarle a SBC TV, aprieta el botón del micrófono del control, o mantén OK viendo un canal, y di por ejemplo: pon el canal trece, pon TVN o qué estoy viendo. La tecla Menú abre las opciones, donde puedes volver a escuchar esta ayuda.</string>
     <string name="voz_inicio">SBC TV. Cargando canales.</string>
     <string name="voz_canal">Canal %1$d, %2$s</string>
     <string name="voz_item">Canal %1$d, %2$s</string>
@@ -244,7 +244,11 @@
     <string name="voz_marcada">%1$s, seleccionada</string>
     <string name="voz_campo">campo de texto</string>
     <string name="voz_video">Video del canal</string>
-    <string name="voz_buscar_hablando">Di el nombre del canal</string>
+    <string name="voz_buscar_hablando">¿Qué quieres ver?</string>
+    <string name="voz_sin_reconocimiento">Este equipo no tiene reconocimiento de voz. Instala la app Google o los servicios de voz de Google para hablarle a SBC TV.</string>
+    <string name="voz_no_entendi">No entendí «%1$s». Puedes decir, por ejemplo: canal trece, pon TVN, siguiente, qué estoy viendo o ayuda.</string>
+    <string name="voz_nada_sonando">No hay ningún canal sonando.</string>
+    <string name="voz_ordenes">Puedes decirme: canal trece, pon TVN o el nombre de cualquier canal, siguiente, anterior, qué estoy viendo, qué hora es, súbele o bájale el volumen, silencio, guárdalo en favoritos, mis favoritos, la lista de canales o pantalla completa.</string>
     <string name="voz_falta_titulo">Falta la voz en español</string>
     <string name="voz_falta">Este equipo no tiene una voz en español para el modo voz. Instala «Servicios de voz de Google» (Speech Services by Google) desde Play Store o Downloader, elige Español como idioma de voz y vuelve a abrir SBC TV.</string>
     <string name="voz_falta_ajustes">Abrir ajustes de voz</string>

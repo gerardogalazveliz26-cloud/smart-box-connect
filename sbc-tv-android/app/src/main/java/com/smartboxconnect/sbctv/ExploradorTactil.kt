@@ -36,6 +36,9 @@ class ExploradorTactil(
     /** Deslizar arriba (+1) o abajo (−1). Devuelve true si la pantalla lo usó (cambiar de canal, etc.). */
     var alDeslizarVertical: ((paso: Int) -> Boolean)? = null
 
+    /** Toque con dos dedos: hablarle a la app (órdenes de voz). */
+    var alDosDedos: (() -> Unit)? = null
+
     /** Texto propio para algunas vistas (por ejemplo, el video: «Estás viendo el canal 7…»). */
     var describirEspecial: ((View) -> String?)? = null
 
@@ -52,6 +55,7 @@ class ExploradorTactil(
     private var segundoToque = false
     private var mantenido = false
     private var ultimoToque = 0L
+    private var dosDedos = false
     private val mantener = Runnable {
         mantenido = true
         elegidoVista()?.let { it.performLongClick() }
@@ -69,12 +73,18 @@ class ExploradorTactil(
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 x0 = e.x; y0 = e.y; t0 = e.eventTime
+                dosDedos = false
                 explorando = false
                 mantenido = false
                 segundoToque = e.eventTime - ultimoToque < 320
                 if (segundoToque) handler.postDelayed(mantener, 550)
             }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (e.pointerCount == 2 && e.eventTime - t0 < 300) dosDedos = true
+                handler.removeCallbacks(mantener)
+            }
             MotionEvent.ACTION_MOVE -> {
+                if (dosDedos) return true
                 val d = hypot(e.x - x0, e.y - y0)
                 if (d > quieto) handler.removeCallbacks(mantener)
                 // Movimiento lento: se explora (un deslizamiento rápido es un gesto y se ve al soltar).
@@ -83,6 +93,12 @@ class ExploradorTactil(
             }
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(mantener)
+                if (dosDedos) {
+                    dosDedos = false
+                    ultimoToque = 0L
+                    if (e.eventTime - t0 < 600) alDosDedos?.invoke()
+                    return true
+                }
                 val dx = e.x - x0
                 val dy = e.y - y0
                 val d = hypot(dx, dy)

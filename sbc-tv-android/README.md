@@ -48,7 +48,7 @@ Se enciende **solo desde la app**: **Listas → Modo voz para personas ciegas**,
 - La app habla en español: el canal que empieza («Canal 7, TVN»), lo que tiene el foco, «Cargando», «Sin señal, reintentando», favoritos, número marcado, pista de audio y los diálogos (opciones y botones). Mientras habla, el volumen del canal baja.
 - Al abrir, va directo al último canal en **pantalla completa**: ▲▼ cambian de canal, **OK** dice qué se está viendo, la categoría, el país y la hora.
 - **Atrás** abre la lista de canales (letras grandes); en la lista, Atrás dos veces para salir (la primera avisa).
-- **Buscar** se hace hablando si el equipo tiene reconocimiento de voz («pon Chilevisión»); con un solo resultado, lo pone de inmediato.
+- **Manejo por voz** (si el equipo tiene reconocimiento de voz): en TV Box, botón del micrófono del control (o Buscar, o mantener OK viendo un canal); en celular, tocar la pantalla con dos dedos. Entiende frases naturales: «pon el canal trece», «pon TVN», «cámbiale», «el anterior», «¿qué estoy viendo?», «¿qué hora es?», «súbele/bájale el volumen», «silencio», «guárdalo en favoritos», «mis favoritos», «la lista de canales», «pantalla completa», «ayuda». Si no es una orden, busca el canal por su nombre (con un solo resultado, lo pone de inmediato). La interpretación está en `Comandos.kt` (sin costo ni servidor).
 - Películas y series: dice el título, pausa/reproduciendo y «Minuto 12 de 95» al adelantar o retroceder.
 - Con TalkBack encendido, la app no usa su propia voz (no se escucha doble): manda los avisos a TalkBack.
 - Si el equipo no tiene voz en español, avisa y abre los ajustes de voz: instalar **Servicios de voz de Google** y elegir Español.
