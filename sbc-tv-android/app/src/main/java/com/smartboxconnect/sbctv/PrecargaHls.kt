@@ -68,6 +68,8 @@ class PrecargaHls private constructor(
         private const val TROZOS = 5
         private const val MAX_TROZO = 12L * 1024 * 1024
         private const val MAX_LISTA = 2 * 1024 * 1024
+        /** Bytes recibidos de la red por el reproductor de canales (medidor de prueba). */
+        val recibidos = java.util.concurrent.atomic.AtomicLong()
     }
 
     private val oyentes = ArrayList<TransferListener>()
@@ -122,6 +124,7 @@ class PrecargaHls private constructor(
             return n
         }
         val n = arriba?.read(buffer, offset, length) ?: return C.RESULT_END_OF_INPUT
+        if (n > 0) recibidos.addAndGet(n.toLong())
         copiaLista?.let { c -> if (n > 0 && c.size() < MAX_LISTA) c.write(buffer, offset, n) }
         return n
     }
@@ -174,6 +177,7 @@ class PrecargaHls private constructor(
                 val n = s.read(buf, 0, buf.size)
                 if (n == C.RESULT_END_OF_INPUT) break
                 out.write(buf, 0, n)
+                recibidos.addAndGet(n.toLong())
                 if (out.size() > MAX_TROZO) return null
             }
             return out.toByteArray()

@@ -584,12 +584,13 @@ class MainActivity : AppCompatActivity() {
                 val colchon = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
                 val atraso = if (player.isCurrentMediaItemLive) "${player.currentLiveOffset.coerceAtLeast(0) / 1000}s" else "—"
                 val ahora = System.currentTimeMillis()
-                muestrasRed.addLast(ahora to medidorRed.bytes.get())
+                muestrasRed.addLast(ahora to PrecargaHls.recibidos.get())
                 while (muestrasRed.size > 2 && ahora - muestrasRed.first().first > 10_000) muestrasRed.removeFirst()
                 val (t0, b0) = muestrasRed.first()
                 val mbps = if (ahora - t0 >= 2_000) (muestrasRed.last().second - b0) * 8.0 / (ahora - t0) / 1000 else 0.0
                 val canal = player.videoFormat?.bitrate?.takeIf { it > 0 }?.let { "%.1f".format(it / 1_000_000.0) } ?: "?"
-                tv.text = "Llega %.1f Mbps · Canal $canal Mbps\nColchón ${colchon}s · Atraso $atraso · Cortes $cortesVivo".format(mbps)
+                val tipo = if (probandoHls) "HLS" else if (sonando?.url?.contains("m3u8", true) == true) "HLS" else "TS"
+                tv.text = "$tipo · Llega %.1f Mbps · Canal $canal Mbps\nColchón ${colchon}s · Atraso $atraso · Cortes $cortesVivo".format(mbps)
             }
             handler.postDelayed(this, 1_000)
         }
@@ -858,7 +859,7 @@ class MainActivity : AppCompatActivity() {
         )
         // Canal Xtream en .ts: se pide primero en HLS (colchón y trozos en paralelo); si el servidor no lo
         // entrega, se vuelve solo al .ts (ver onPlayerError) y ese servidor queda recordado.
-        val enHls = urlAlternativa[c.url] == null && Xtream.hls(c.url)?.takeIf { Uri.parse(it).host !in sinHls }
+        val enHls = if (urlAlternativa[c.url] != null) null else Xtream.hls(c.url)?.takeIf { Uri.parse(it).host !in sinHls }
         val urlReal = urlAlternativa[c.url] ?: enHls ?: c.url
         probandoHls = enHls != null
         val item = MediaItem.Builder().setUri(urlReal).apply {
