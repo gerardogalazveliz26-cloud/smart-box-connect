@@ -555,6 +555,11 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- Reproductor ---------------- */
 
+    /** Bytes recibidos (para medir la velocidad real del servidor del canal). */
+    private val medidorRed = Medidor()
+    private val precarga by lazy { PrecargaHls.Compartido(hilos = if (gamaBaja) 3 else 4, maxBytes = (if (gamaBaja) 24L else 48L) * 1024 * 1024) }
+    private val muestrasRed = ArrayDeque<Pair<Long, Long>>()
+
     /** Solo versiones de prueba: colchón del canal, atraso respecto del vivo y cortes. */
     private var medidorTexto: TextView? = null
     private var cortesVivo = 0
@@ -575,14 +580,20 @@ class MainActivity : AppCompatActivity() {
                 cargandoAntes = cargando
                 val colchon = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
                 val atraso = if (player.isCurrentMediaItemLive) "${player.currentLiveOffset.coerceAtLeast(0) / 1000}s" else "—"
-                tv.text = "Colchón ${colchon}s · Atraso $atraso · Cortes $cortesVivo"
+                val ahora = System.currentTimeMillis()
+                muestrasRed.addLast(ahora to medidorRed.bytes.get())
+                while (muestrasRed.size > 2 && ahora - muestrasRed.first().first > 10_000) muestrasRed.removeFirst()
+                val (t0, b0) = muestrasRed.first()
+                val mbps = if (ahora - t0 >= 2_000) (muestrasRed.last().second - b0) * 8.0 / (ahora - t0) / 1000 else 0.0
+                val canal = player.videoFormat?.bitrate?.takeIf { it > 0 }?.let { "%.1f".format(it / 1_000_000.0) } ?: "?"
+                tv.text = "Llega %.1f Mbps · Canal $canal Mbps\nColchón ${colchon}s · Atraso $atraso · Cortes $cortesVivo".format(mbps)
             }
             handler.postDelayed(this, 1_000)
         }
     }
 
     private fun crearPlayer() {
-        http = OkHttpDataSource.Factory(cliente).setUserAgent(UA)
+        http = OkHttpDataSource.Factory(cliente).setUserAgent(UA).setTransferListener(medidorRed)
         val extractores = DefaultExtractorsFactory().setTsExtractorFlags(
             DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
                 DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
@@ -610,7 +621,8 @@ class MainActivity : AppCompatActivity() {
         }
         player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractores)
+                // Canales HLS: los trozos que vienen se bajan varios a la vez (si el servidor limita cada conexión).
+                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, PrecargaHls.Factory(http, precarga)), extractores)
                     // Fallas breves (un trozo que no llega a tiempo): se reintenta varias veces antes de dar error.
                     .setLoadErrorHandlingPolicy(androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(6))
             )
@@ -749,7 +761,7 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(vigilarCarga)
         handler.removeCallbacks(vigilarVideo)
         primerCuadro = false
-        if (!esReintento) cortesVivo = 0
+        if (!esReintento) { cortesVivo = 0; precarga.vaciar() }
         decodificadorVideo = ""
         usarVideoSoftware = c.url in videoSoftware
         val anterior = sonando

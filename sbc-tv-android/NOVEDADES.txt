@@ -1,4 +1,4 @@
-• Canales en vivo más estables: se ven con unos segundos de colchón para que los tirones del servidor no corten la imagen.
+• Canales en vivo más estables: los trozos del canal se bajan varios a la vez y con unos segundos de colchón, para que los servidores lentos no corten la imagen.
 • Si un canal se queda pegado, se reconecta solo más rápido y reintenta antes de mostrar «sin señal».
 • Las series vuelven a aparecer aunque el servidor esté lento, y el catálogo ya no se pierde por una descarga incompleta.
 • El Wi-Fi no se duerme mientras ves un canal.
