@@ -309,7 +309,9 @@ class PantallaCatalogo(
             vacio.text = act.getString(R.string.cat_sin_resultados, buscar.text.toString().trim())
             return
         }
-        vacio.visibility = View.GONE
+        // Sin títulos: aviso claro (antes quedaba la pantalla en blanco).
+        vacio.visibility = if (todos.isEmpty()) View.VISIBLE else View.GONE
+        if (todos.isEmpty()) vacio.setText(if (series) R.string.cat_vacio_series else R.string.cat_vacio_peliculas)
         val salida = ArrayList<FilasAdapter.Fila>()
         val recientes = todos.filter { it.agregado > 0 }.sortedByDescending { it.agregado }
         val destacados = (recientes.ifEmpty { todos }).filter { it.poster.isNotBlank() }.take(10)

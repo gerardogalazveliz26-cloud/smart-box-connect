@@ -179,6 +179,8 @@
     <string name="desc_sin_permiso">Sin permiso de almacenamiento no se puede guardar en Download.</string>
     <string name="cat_mi_lista">＋ Mi lista</string>
     <string name="cat_en_mi_lista">✓ En mi lista</string>
+    <string name="cat_vacio_series">Las series se están cargando. Vuelve a entrar en unos minutos.</string>
+    <string name="cat_vacio_peliculas">Las películas se están cargando. Vuelve a entrar en unos minutos.</string>
     <string name="cat_seguir_viendo">Seguir viendo</string>
     <string name="cat_fila_mi_lista">Mi lista</string>
     <string name="cat_recientes">Agregadas recientemente</string>

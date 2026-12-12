@@ -776,10 +776,28 @@ class MainActivity : AppCompatActivity() {
             runCatching {
                 val vivo = m3uDeCuenta(c)
                 val vod = runCatching { Xtream.m3uVod(cliente, c, UA, if (gamaBaja) 2_500 else 12_000) }.getOrDefault("")
-                return vivo + vod
+                // Si esta vez no llegaron las películas o las series (servidor lento), se conservan las de la
+                // copia anterior: nunca se pierde el catálogo por una descarga incompleta.
+                return vivo + vod + vodAnterior(url, faltaPeliculas = "sbc-tipo=\"p\"" !in vod, faltaSeries = "sbc-tipo=\"s\"" !in vod)
             }
         }
         return Descargas.texto(cliente, url, UA)
+    }
+
+    /** Entradas de películas («p») y/o series («s») guardadas en la copia anterior de la lista [url]. */
+    private fun vodAnterior(url: String, faltaPeliculas: Boolean, faltaSeries: Boolean): String {
+        if (!faltaPeliculas && !faltaSeries) return ""
+        val previo = runCatching { archivoCache(url).readText() }.getOrNull() ?: return ""
+        val sb = StringBuilder()
+        val lineas = previo.lines()
+        var i = 0
+        while (i < lineas.size) {
+            val l = lineas[i]
+            val tomar = l.startsWith("#EXTINF") &&
+                ((faltaPeliculas && "sbc-tipo=\"p\"" in l) || (faltaSeries && "sbc-tipo=\"s\"" in l))
+            if (tomar && i + 1 < lineas.size) { sb.append(l).append('\n').append(lineas[i + 1]).append('\n'); i += 2 } else i++
+        }
+        return sb.toString()
     }
 
     /** Canales en vivo de una cuenta Xtream; se recuerda unos minutos para no pedirla una vez por canal. */

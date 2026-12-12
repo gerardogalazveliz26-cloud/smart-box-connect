@@ -24,10 +24,13 @@ object Descargas {
     private const val TAMANO_MAX = 40L * 1024 * 1024
     private const val TIEMPO_MAX_S = 90L
 
-    fun texto(cliente: OkHttpClient, url: String, ua: String): String {
+    fun texto(
+        cliente: OkHttpClient, url: String, ua: String,
+        tiempoMaxS: Long = TIEMPO_MAX_S, tamanoMax: Long = TAMANO_MAX,
+    ): String {
         val req = Request.Builder().url(url).header("User-Agent", ua).build()
         val llamada = cliente.newCall(req)
-        llamada.timeout().timeout(TIEMPO_MAX_S, TimeUnit.SECONDS)
+        llamada.timeout().timeout(tiempoMaxS, TimeUnit.SECONDS)
         llamada.execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val fuente = r.body?.source() ?: return ""
@@ -37,7 +40,7 @@ object Descargas {
             val todo = Buffer()
             while (!fuente.exhausted()) {
                 fuente.read(todo, 64 * 1024)
-                if (todo.size > TAMANO_MAX) throw IOException("lista demasiado grande")
+                if (todo.size > tamanoMax) throw IOException("lista demasiado grande")
             }
             val t = todo.readUtf8()
             if (esStreamHls(t)) throw NoEsLista()
@@ -226,6 +229,23 @@ object Xtream {
         }.getOrDefault(emptyMap())
 
     /**
+     * Todas las películas (o series) de una cuenta. Primero de una vez, con más tiempo y tamaño (en
+     * servidores lentos el catálogo completo pesa decenas de MB); si no llega, categoría por categoría
+     * (pedidos chicos que sí llegan), hasta [max]. Null si no se pudo nada.
+     */
+    private fun todos(cliente: OkHttpClient, api: String, accion: String, categorias: Collection<String>, ua: String, max: Int): List<JSONObject>? {
+        fun lista(texto: String) = JSONArray(texto).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+        runCatching { return lista(Descargas.texto(cliente, "$api&action=$accion", ua, tiempoMaxS = 240, tamanoMax = 120L * 1024 * 1024)) }
+        if (categorias.isEmpty()) return null
+        val out = ArrayList<JSONObject>()
+        for (id in categorias) {
+            if (out.size >= max * 2) break
+            runCatching { out += lista(Descargas.texto(cliente, "$api&action=$accion&category_id=${Uri.encode(id)}", ua, tiempoMaxS = 60)) }
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
+
+    /**
      * Películas y series de la cuenta, como M3U marcado para la app (sbc-tipo="p" película, "s" serie).
      * Las más recientes primero y hasta [max] de cada una (menos en equipos de gama baja). Los capítulos
      * de cada serie se piden recién al abrirla (Xtream.capitulos).
@@ -235,8 +255,7 @@ object Xtream {
         val sb = StringBuilder()
         runCatching {
             val cats = categoriasDe(cliente, api, "get_vod_categories", ua)
-            val arr = JSONArray(Descargas.texto(cliente, "$api&action=get_vod_streams", ua))
-            val items = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            val items = (todos(cliente, api, "get_vod_streams", cats.keys, ua, max) ?: return@runCatching)
                 .sortedByDescending { it.optString("added").toLongOrNull() ?: 0 }.take(max)
             for (o in items) {
                 val id = o.optString("stream_id")
@@ -253,8 +272,7 @@ object Xtream {
         }
         runCatching {
             val cats = categoriasDe(cliente, api, "get_series_categories", ua)
-            val arr = JSONArray(Descargas.texto(cliente, "$api&action=get_series", ua))
-            val items = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            val items = (todos(cliente, api, "get_series", cats.keys, ua, max) ?: return@runCatching)
                 .sortedByDescending { it.optString("last_modified").toLongOrNull() ?: 0 }.take(max / 2)
             for (o in items) {
                 val id = o.optString("series_id")
