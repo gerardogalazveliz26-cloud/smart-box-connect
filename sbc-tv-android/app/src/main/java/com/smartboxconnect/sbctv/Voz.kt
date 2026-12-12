@@ -18,7 +18,7 @@ import androidx.appcompat.app.AlertDialog
 import java.util.Locale
 
 /**
- * Modo Voz: SBC TV para personas ciegas o con baja visión.
+ * Modo Voz: SBC TV para personas no videntes o con baja visión.
  *
  * - Con el Modo Voz encendido, la app habla con su propia voz (TextToSpeech en español): lo que tiene el
  *   foco, el canal que empieza a sonar, «cargando», «sin señal», favoritos, etc. Mientras habla, el audio

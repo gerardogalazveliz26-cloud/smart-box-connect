@@ -36,7 +36,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("modo", v).apply()
 
     /**
-     * Modo Voz (personas ciegas o con baja visión): [VOZ_TV] (control remoto), [VOZ_CELULAR] (pantalla táctil,
+     * Modo Voz (personas no videntes o con baja visión): [VOZ_TV] (control remoto), [VOZ_CELULAR] (pantalla táctil,
      * con el lector táctil propio) o null = apagado. Solo se activa desde la app (Listas → Modo voz).
      */
     var vozModo: String?

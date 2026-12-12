@@ -277,7 +277,7 @@ class ExploradorTactil(
     }
 
     companion object {
-        /** Diálogos: su ventana también pasa por el lector (si no, se tocarían a ciegas). */
+        /** Diálogos: su ventana también pasa por el lector (si no, se tocarían sin saber qué hay). */
         fun instalar(ventana: Window, voz: Voz, activo: () -> Boolean): ExploradorTactil {
             val original = ventana.callback
             val e = ExploradorTactil(ventana.decorView, voz, activo)

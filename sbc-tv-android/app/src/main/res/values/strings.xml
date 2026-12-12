@@ -209,16 +209,16 @@
     <string name="cast_tienda_no_disponible">Busca Web Video Caster en la tienda de tu celular.</string>
     <string name="eventos_deportivos">Eventos deportivos</string>
 
-    <!-- Modo Voz: personas ciegas o con baja visión -->
-    <string name="voz_menu">Modo voz para personas ciegas: %1$s</string>
-    <string name="voz_titulo">Modo voz para personas ciegas</string>
+    <!-- Modo Voz: personas no videntes o con baja visión -->
+    <string name="voz_menu">Modo voz para personas no videntes: %1$s</string>
+    <string name="voz_titulo">Modo voz para personas no videntes</string>
     <string name="voz_apagado">apagado</string>
     <string name="voz_modo_tv">TV Box (control remoto)</string>
     <string name="voz_modo_celular">Celular (pantalla táctil)</string>
     <string name="voz_opcion_apagado">Apagado (solo para pruebas, vuelve al abrir)</string>
     <string name="voz_sin_texto">Sin texto</string>
     <string name="voz_ayuda_panel_titulo">¿Cómo se usa SBC TV Voz?</string>
-    <string name="voz_ayuda_panel_sub">Para personas ciegas o con baja visión: todo se escucha.</string>
+    <string name="voz_ayuda_panel_sub">Para personas no videntes o con baja percepción visual: todo se escucha.</string>
     <string name="voz_ayuda_tv_titulo">Con el control remoto (TV Box)</string>
     <string-array name="voz_ayuda_tv">
         <item>Al abrir, suena el último canal en pantalla completa.</item>
@@ -253,6 +253,7 @@
     <string name="voz_desactivado">Modo voz apagado</string>
     <string name="voz_ayuda">Cómo se usa: viendo un canal, arriba y abajo cambian de canal, y OK te dice qué estás viendo. También puedes marcar el número del canal. Atrás abre la lista de canales: ahí arriba y abajo recorren la lista, OK pone el canal y mantener OK lo guarda en favoritos. Para hablarle a SBC TV, aprieta el botón del micrófono del control, o mantén OK viendo un canal, y di por ejemplo: pon el canal trece, pon TVN o qué estoy viendo. La tecla Menú abre las opciones, donde puedes volver a escuchar esta ayuda.</string>
     <string name="voz_inicio">SBC TV. Cargando canales.</string>
+    <string name="voz_bienvenida">Bienvenido a SBC TV Voz. Es una aplicación en desarrollo, pensada para personas no videntes o con baja percepción visual. Ayúdanos a mejorarla: tú, mejor que nadie, puedes decirnos qué podemos mejorar.</string>
     <string name="voz_canal">Canal %1$d, %2$s</string>
     <string name="voz_item">Canal %1$d, %2$s</string>
     <string name="voz_favorito">favorito</string>

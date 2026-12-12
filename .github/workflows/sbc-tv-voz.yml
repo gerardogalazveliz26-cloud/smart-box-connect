@@ -1,4 +1,4 @@
-name: SBC TV Voz (compilar APK para personas ciegas)
+name: SBC TV Voz (compilar APK para personas no videntes)
 
 # App aparte (com.smartboxconnect.sbctv.voz): mismo código que SBC TV, compilado con -Pvoz.
 # No toca SBC TV normal ni anuncia actualizaciones a sus clientes.
@@ -85,7 +85,7 @@ jobs:
           name: sbc-tv-voz-apk
           path: sbc-tv-android/out/*.apk
 
-      # Siempre como versión de prueba (pre-release) mientras se valida con personas ciegas.
+      # Siempre como versión de prueba (pre-release) mientras se valida con personas no videntes.
       - name: Publicar en Releases (prueba)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,4 +96,4 @@ jobs:
           tag="sbc-tv-voz-v$NAME-r${{ steps.apk.outputs.code }}-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "SBC TV Voz $NAME (prueba)" \
-            --notes "SBC TV Voz: versión para personas ciegas o con baja visión. Se instala aparte de SBC TV."
+            --notes "SBC TV Voz: versión para personas no videntes o con baja visión. Se instala aparte de SBC TV."

@@ -11,7 +11,7 @@ if (conCapturas) {
     apply(plugin = "app.cash.paparazzi")
 }
 
-// SBC TV Voz (app aparte, solo para personas ciegas o con baja visión): se compila con -Pvoz.
+// SBC TV Voz (app aparte, solo para personas no videntes o con baja visión): se compila con -Pvoz.
 // Mismo código, otro paquete (se instala junto a SBC TV) y su propia versión.
 val versionVoz = project.hasProperty("voz")
 val VERSION_VOZ = "1.0.0"
@@ -108,6 +108,11 @@ android {
     }
     if (conCapturas) {
         sourceSets["test"].java.srcDir("src/capturas/java")
+    }
+    // SBC TV Voz: pantalla de apertura propia (Boxi en modo inclusión), con los mismos nombres de imagen.
+    if (versionVoz) {
+        sourceSets["release"].res.srcDir("src/voz/res")
+        sourceSets["debug"].res.srcDir("src/voz/res")
     }
     lint {
         checkReleaseBuilds = false

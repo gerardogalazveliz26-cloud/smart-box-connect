@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var prefs: Prefs
-    /** Modo Voz (personas ciegas o con baja visión) y avisos para TalkBack. */
+    /** Modo Voz (personas no videntes o con baja visión) y avisos para TalkBack. */
     private lateinit var voz: Voz
     /** Modo Voz elegido: VOZ_TV, VOZ_CELULAR o null (apagado). */
     private var vozModo: String? = null
@@ -96,6 +96,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var explorador: ExploradorTactil
     /** Modo Voz: Atrás dos veces para salir (se avisa la primera vez). */
     private var ultimoAtras = 0L
+    /** El primer canal al abrir se dice después de la bienvenida (no la interrumpe). */
+    private var primerCanal = true
     /** Ya se dijo «sin señal» para este canal (no se repite en cada reintento). */
     private var avisadoSinSenal = false
     private val avisoCargando = Runnable {
@@ -270,7 +272,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         voz = Voz(this)
-        // SBC TV Voz (app aparte para personas ciegas): siempre con voz; el modo (TV Box o celular) se elige
+        // SBC TV Voz (app aparte para personas no videntes): siempre con voz; el modo (TV Box o celular) se elige
         // solo según el equipo y se puede cambiar en Listas. SBC TV normal: sin modo voz.
         vozModo = if (BuildConfig.VOZ) {
             prefs.vozModo ?: (if (Equipo.pareceTv(this)) VOZ_TV else VOZ_CELULAR).also { prefs.vozModo = it }
@@ -284,7 +286,13 @@ class MainActivity : AppCompatActivity() {
         voz.vigilar(window.decorView)
         // Con TalkBack del sistema encendido, el lector táctil propio se aparta (TalkBack ya maneja los toques).
         explorador = ExploradorTactil(window.decorView, voz) { vozModo == VOZ_CELULAR && !voz.lectorActivo() }
-        voz.anunciar(if (voz.activo) getString(R.string.voz_inicio) else null)
+        // SBC TV Voz: al abrir se presenta (app en desarrollo, pedimos ayuda para mejorarla). El primer canal
+        // se dice después, sin cortar la bienvenida (el canal suena bajito mientras tanto).
+        voz.anunciar(when {
+            !voz.activo -> null
+            BuildConfig.VOZ -> getString(R.string.voz_bienvenida)
+            else -> getString(R.string.voz_inicio)
+        })
         videoSoftware = prefs.videoSoftware
         senal.putAll(prefs.senal)
         gamaBaja = Equipo.gamaBaja(this)
@@ -783,7 +791,8 @@ class MainActivity : AppCompatActivity() {
             mostrarInfo(c)
             prefs.ultimoCanal = c.numero
             avisadoSinSenal = false
-            voz.anunciar(getString(R.string.voz_canal, c.numero, c.nombre))
+            voz.anunciar(getString(R.string.voz_canal, c.numero, c.nombre), interrumpir = !primerCanal)
+            primerCanal = false
         }
         estado(null)
         pbCargando.visibility = View.VISIBLE
@@ -1391,7 +1400,7 @@ class MainActivity : AppCompatActivity() {
         cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         if (cont.childCount == 0) {
             findViewById<ImageView>(R.id.ayudaMascota).load(R.drawable.mascota) { crossfade(false) }
-            // SBC TV Voz: la ayuda es solo para personas ciegas (control remoto, dedo y voz).
+            // SBC TV Voz: la ayuda es solo para personas no videntes (control remoto, dedo y voz).
             if (BuildConfig.VOZ) {
                 findViewById<TextView>(R.id.ayudaPanelTitulo).setText(R.string.voz_ayuda_panel_titulo)
                 findViewById<TextView>(R.id.ayudaPanelSub).setText(R.string.voz_ayuda_panel_sub)

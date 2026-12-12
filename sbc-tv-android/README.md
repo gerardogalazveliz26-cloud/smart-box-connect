@@ -38,11 +38,11 @@ Los favoritos aparecen en la categoría **★ Favoritos** y con una estrella en 
 
 En el celular: toca un canal para verlo, y toca el video para ponerlo en pantalla completa (gira a horizontal).
 
-## SBC TV Voz 1.0 (app aparte para personas ciegas o con baja visión)
+## SBC TV Voz 1.0 (app aparte para personas no videntes o con baja visión)
 
 Mismo código, compilado con `-Pvoz` por el workflow `.github/workflows/sbc-tv-voz.yml`: paquete `com.smartboxconnect.sbctv.voz` (se instala junto a SBC TV), nombre **SBC TV Voz**, versión propia (`VERSION_VOZ` en `app/build.gradle.kts`), mismas listas del panel, y sale solo como versión de prueba (no anuncia actualizaciones). SBC TV normal no muestra nada de esto (solo mejora los avisos para quien usa TalkBack).
 
-En SBC TV Voz la voz está siempre encendida y el modo se elige solo según el equipo (se cambia en **Listas → Modo voz**; *Apagado* es solo para pruebas y vuelve al abrir). La interfaz es más simple (sin Comunidad, +18, Transmitir ni Eventos deportivos, letras grandes) y la ayuda **¿Cómo se usa SBC TV Voz?** es solo para personas ciegas. Nada cambia en el sistema: al salir de la app, el equipo queda igual.
+En SBC TV Voz la voz está siempre encendida y el modo se elige solo según el equipo (se cambia en **Listas → Modo voz**; *Apagado* es solo para pruebas y vuelve al abrir). La interfaz es más simple (sin Comunidad, +18, Transmitir ni Eventos deportivos, letras grandes) y la ayuda **¿Cómo se usa SBC TV Voz?** es solo para personas no videntes. Nada cambia en el sistema: al salir de la app, el equipo queda igual.
 
 - **TV Box (control remoto):** lee lo que tiene el foco al moverse con ▲▼◀▶.
 - **Celular (pantalla táctil):** lector táctil propio, como TalkBack pero solo dentro de SBC TV. Tocar lee lo que hay debajo del dedo (con un recuadro azul) y arrastrar despacio explora; doble toque abre lo marcado; doble toque manteniendo el dedo = favorito; deslizar ◀▶ pasa al anterior/siguiente; deslizar ▲▼ cambia de canal en pantalla completa o recorre la lista de a un canal; **arrastrar con dos dedos** mueve la lista rápido y al soltar lee el primer canal visible.
