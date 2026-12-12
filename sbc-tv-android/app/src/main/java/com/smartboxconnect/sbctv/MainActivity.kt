@@ -1490,12 +1490,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageView>(R.id.bienvenidaMascota).load(R.drawable.mascota) { crossfade(false) }
         findViewById<ImageView>(R.id.infoMascota).load(R.drawable.mascota) { crossfade(false); size(80, 120) }
         val arte = findViewById<ImageView>(R.id.splashArte)
-        if (esVertical()) {
-            // Celular vertical: el arte completo (16:9) centrado sobre el fondo de luces.
-            arte.scaleType = ImageView.ScaleType.FIT_CENTER
-            if (!gamaBaja) findViewById<View>(R.id.splashFondo).visibility = View.VISIBLE
-        }
-        arte.load(R.drawable.splash_arte) { crossfade(false) }
+        // Pantalla vertical: arte propio en 9:16 a pantalla completa (sin franjas). Horizontal/TV: el 16:9.
+        // Se decodifica al tamaño de la pantalla (poca memoria en equipos de gama baja).
+        val vertical = esVertical()
+        arte.scaleType = ImageView.ScaleType.CENTER_CROP
+        findViewById<View>(R.id.splashFondo).visibility = View.GONE
+        arte.load(if (vertical) R.drawable.splash_vertical else R.drawable.splash_arte) { crossfade(false) }
         if (!gamaBaja) {
             arte.alpha = 0f; arte.scaleX = 1.06f; arte.scaleY = 1.06f
             arte.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).start()
