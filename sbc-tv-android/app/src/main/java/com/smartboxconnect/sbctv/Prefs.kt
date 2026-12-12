@@ -6,6 +6,9 @@ import org.json.JSONObject
 
 data class Fuente(val nombre: String, val url: String)
 
+const val VOZ_TV = "tv"
+const val VOZ_CELULAR = "celular"
+
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("sbctv", Context.MODE_PRIVATE)
 
@@ -31,6 +34,14 @@ class Prefs(ctx: Context) {
     var modo: String?
         get() = sp.getString("modo", null)
         set(v) = sp.edit().putString("modo", v).apply()
+
+    /**
+     * Modo Voz (personas no videntes o con baja visión): [VOZ_TV] (control remoto), [VOZ_CELULAR] (pantalla táctil,
+     * con el lector táctil propio) o null = apagado. Solo se activa desde la app (Listas → Modo voz).
+     */
+    var vozModo: String?
+        get() = sp.getString("voz_modo", null)?.takeIf { it == VOZ_TV || it == VOZ_CELULAR }
+        set(v) = sp.edit().putString("voz_modo", v).apply()
 
     /** Actualizaciones: versión que el usuario dejó «para más tarde», hasta cuándo, y última revisión. */
     var actualizacionPospuesta: Int

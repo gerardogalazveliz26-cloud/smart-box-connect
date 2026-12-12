@@ -1,0 +1,160 @@
+name: SBC TV Voz (compilar APK para personas no videntes)
+
+# App aparte (com.smartboxconnect.sbctv.voz): mismo código que SBC TV, compilado con -Pvoz.
+# No toca SBC TV normal ni anuncia actualizaciones a sus clientes.
+on:
+  push:
+    paths:
+      - 'sbc-tv-android/**'
+      - '.github/workflows/sbc-tv-voz.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sbc-tv-voz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sbc-tv-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Preparar la firma
+        env:
+          KEYSTORE_B64: ${{ secrets.SBCTV_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sbctv.jks"
+          else
+            cp "$GITHUB_WORKSPACE/.github/firma/sbctv.jks" "$RUNNER_TEMP/sbctv.jks"
+          fi
+          echo "SBCTV_KEYSTORE_PATH=$RUNNER_TEMP/sbctv.jks" >> "$GITHUB_ENV"
+
+      # Las mismas listas del panel que SBC TV.
+      - name: Clave del panel (comprobada con las listas)
+        env:
+          SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
+        run: |
+          python3 -m pip install --quiet cryptography
+          python3 herramientas/clave_panel.py elegir
+
+      - name: Probar y compilar SBC TV Voz
+        env:
+          SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+          SBCTV_KEY_ALIAS: ${{ secrets.SBCTV_KEY_ALIAS || 'sbctv' }}
+          SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace -Pvoz testReleaseUnitTest assembleRelease
+          aapt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt"
+          "$aapt" dump badging app/build/outputs/apk/release/app-release.apk | head -3
+          "$aapt" dump badging app/build/outputs/apk/release/app-release.apk | grep -q "package: name='com.smartboxconnect.sbctv.voz'" \
+            || { echo "El paquete no es com.smartboxconnect.sbctv.voz"; exit 1; }
+
+      - name: Verificar que la APK lee las listas del panel
+        run: python3 herramientas/clave_panel.py verificar app/build/outputs/apk/release/app-release.apk
+
+      - name: Preparar el APK
+        id: apk
+        run: |
+          set -euo pipefail
+          name=$(grep -oP 'VERSION_VOZ\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          code=$((1001 + GITHUB_RUN_NUMBER))
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/sbc-tv-voz-$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "file=sbc-tv-voz-$name.apk" >> "$GITHUB_OUTPUT"
+          sha256sum "out/sbc-tv-voz-$name.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbc-tv-voz-apk
+          path: sbc-tv-android/out/*.apk
+
+      # Ramas de trabajo: versión de prueba (pre-release). main: versión para los clientes.
+      - name: Publicar en Releases
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.apk.outputs.name }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag="sbc-tv-voz-v$NAME-r${{ steps.apk.outputs.code }}-$GITHUB_RUN_ATTEMPT"
+          pre=""; titulo="SBC TV Voz $NAME"
+          [ "$GITHUB_REF_NAME" = "main" ] || { pre="--prerelease"; titulo="$titulo (prueba)"; }
+          notas="SBC TV Voz: versión para personas no videntes o con baja visión. Se instala aparte de SBC TV."
+          [ -f NOVEDADES-VOZ.txt ] && notas=$(cat NOVEDADES-VOZ.txt)
+          gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false --title "$titulo" --notes "$notas"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # Igual que SBC TV: cada compilación de main se anuncia en updates/sbc-tv-voz.json; las apps instaladas
+      # lo ven al abrir (y cada 3 horas), muestran el aviso y se actualizan encima. Novedades: NOVEDADES-VOZ.txt.
+      - name: Anunciar actualización a los clientes (solo main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+          CODE: ${{ steps.apk.outputs.code }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          sha=$(sha256sum "out/$FILE" | cut -d' ' -f1)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/${{ steps.release.outputs.tag }}/$FILE"
+          for i in 1 2 3 4 5; do
+            remoto=$(curl -sfL "$url" | sha256sum | cut -d' ' -f1 || true)
+            [ "$remoto" = "$sha" ] && break
+            sleep 10
+          done
+          [ "$remoto" = "$sha" ] || { echo "El APK publicado no coincide"; exit 1; }
+          notas=""
+          [ -f NOVEDADES-VOZ.txt ] && notas=$(cat NOVEDADES-VOZ.txt)
+          cd "$GITHUB_WORKSPACE"
+          git pull --ff-only origin main
+          python3 - "$CODE" "$NAME" "$url" "$sha" "$notas" "$GITHUB_REPOSITORY" <<'PY'
+          import json, os, sys
+          code, name, url, sha, notas, repo = sys.argv[1:]
+          cartel = ""
+          for f in ("sbc-tv-voz-cartel.jpg", "sbc-tv-voz-cartel.png", "sbc-tv-voz-cartel.webp"):
+              if os.path.exists("updates/" + f):
+                  cartel = f"https://raw.githubusercontent.com/{repo}/main/updates/{f}?v={code}"
+                  break
+          data = {"enabled": True, "versionCode": int(code), "versionName": name, "url": url,
+                  "sha256": sha, "notes": notas.strip(), "cartel": cartel}
+          open("updates/sbc-tv-voz.json", "w").write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+          PY
+          cat updates/sbc-tv-voz.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add updates/sbc-tv-voz.json
+          git diff --cached --quiet || { git commit -m "Anunciar SBC TV Voz $NAME ($CODE)"; git push origin HEAD:main; }
+
+      # Enlace fijo (para Downloader, web o WhatsApp): siempre la última SBC TV Voz compilada.
+      # https://github.com/<repo>/releases/download/sbc-tv-voz-descarga/sbc-tv-voz.apk
+      - name: Enlace fijo de descarga
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.apk.outputs.name }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag="sbc-tv-voz-descarga"
+          cp "out/$FILE" out/sbc-tv-voz.apk
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "SBC TV Voz: descarga (siempre la última versión)" \
+            --notes "Enlace fijo: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/sbc-tv-voz.apk"
+          gh release upload "$tag" out/sbc-tv-voz.apk --clobber
+          gh release edit "$tag" --notes "SBC TV Voz $NAME (en desarrollo). Enlace fijo: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/sbc-tv-voz.apk"

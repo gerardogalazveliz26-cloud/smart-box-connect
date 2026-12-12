@@ -88,6 +88,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var prefs: Prefs
+    /** Modo Voz (personas no videntes o con baja visión) y avisos para TalkBack. */
+    private lateinit var voz: Voz
+    /** Modo Voz elegido: VOZ_TV, VOZ_CELULAR o null (apagado). */
+    private var vozModo: String? = null
+    /** Lector táctil propio (Modo Voz celular): como TalkBack, pero solo dentro de SBC TV. */
+    private lateinit var explorador: ExploradorTactil
+    /** Modo Voz: Atrás dos veces para salir (se avisa la primera vez). */
+    private var ultimoAtras = 0L
+    /** El primer canal al abrir se dice después de la bienvenida (no la interrumpe). */
+    private var primerCanal = true
+    /** Ya se dijo «sin señal» para este canal (no se repite en cada reintento). */
+    private var avisadoSinSenal = false
+    private val avisoCargando = Runnable {
+        if (::player.isInitialized && player.playbackState == Player.STATE_BUFFERING) voz.anunciar(getString(R.string.voz_cargando))
+    }
+    /** Buscar hablando (Modo Voz): «Chilevisión», «TVN»… */
+    private val buscarHablando = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val dicho = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        // Si se canceló (Atrás) no se hace nada: la persona sigue donde estaba.
+        if (r.resultCode == RESULT_OK && !dicho.isNullOrBlank()) ejecutarOrden(dicho)
+    }
     private lateinit var player: ExoPlayer
     private lateinit var http: OkHttpDataSource.Factory
     private val clienteRapido = OkHttpClient.Builder()
@@ -250,6 +271,28 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
+        voz = Voz(this)
+        // SBC TV Voz (app aparte para personas no videntes): siempre con voz; el modo (TV Box o celular) se elige
+        // solo según el equipo y se puede cambiar en Listas. SBC TV normal: sin modo voz.
+        vozModo = if (BuildConfig.VOZ) {
+            prefs.vozModo ?: (if (Equipo.pareceTv(this)) VOZ_TV else VOZ_CELULAR).also { prefs.vozModo = it }
+        } else null
+        // Sin la pregunta «¿Dónde vas a usar SBC TV?» (no se puede contestar sin ver la pantalla).
+        if (BuildConfig.VOZ && prefs.modo == null) prefs.modo = if (vozModo == VOZ_TV) MODO_TV else MODO_CELULAR
+        voz.vista = window.decorView
+        voz.alHablar = { hablando -> if (::player.isInitialized) player.volume = if (hablando) 0.25f else 1f }
+        voz.alFaltarVoz = { mostrarFaltaVoz() }
+        voz.activo = vozModo != null
+        voz.vigilar(window.decorView)
+        // Con TalkBack del sistema encendido, el lector táctil propio se aparta (TalkBack ya maneja los toques).
+        explorador = ExploradorTactil(window.decorView, voz) { vozModo == VOZ_CELULAR && !voz.lectorActivo() }
+        // SBC TV Voz: al abrir se presenta (app en desarrollo, pedimos ayuda para mejorarla). El primer canal
+        // se dice después, sin cortar la bienvenida (el canal suena bajito mientras tanto).
+        voz.anunciar(when {
+            !voz.activo -> null
+            BuildConfig.VOZ -> getString(R.string.voz_bienvenida)
+            else -> getString(R.string.voz_inicio)
+        })
         videoSoftware = prefs.videoSoftware
         senal.putAll(prefs.senal)
         gamaBaja = Equipo.gamaBaja(this)
@@ -297,6 +340,7 @@ class MainActivity : AppCompatActivity() {
             esFavorito = { c -> c.url in favUrls },
             animar = !gamaBaja,
         )
+        adCanales.grande = voz.activo
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adCanales
         lista.itemAnimator = null
@@ -338,6 +382,25 @@ class MainActivity : AppCompatActivity() {
             // Al salir del catálogo +18 se vuelve a pedir la clave (salvo que se esté en los canales +18).
             if (eraAdultos && categorias.getOrNull(catActual) != ADULTOS) adultosDesbloqueado = false
         }
+        // SBC TV Voz: al entrar a Películas o Series se deja la TV (silencio total, sin avisos del canal)
+        // y solo se dice dónde se está; al salir, vuelve el canal que se estaba viendo.
+        pantallaCatalogo.alAbrir = { series ->
+            ultimaFilaDicha = null
+            if (BuildConfig.VOZ) dejarTv()
+            voz.anunciar(getString(when {
+                vozModo == VOZ_CELULAR && series -> R.string.voz_dentro_series_cel
+                vozModo == VOZ_CELULAR -> R.string.voz_dentro_peliculas_cel
+                series -> R.string.voz_dentro_series
+                else -> R.string.voz_dentro_peliculas
+            }))
+        }
+        pantallaCatalogo.alSalir = {
+            if (BuildConfig.VOZ) volverATv()
+        }
+        pantallaCatalogo.alAbrirFicha = { t ->
+            val datos = listOf(t.nombre, t.anio, t.categoria).filter { it.isNotBlank() }.joinToString(", ")
+            voz.anunciar(getString(R.string.voz_ficha, datos))
+        }
         findViewById<View>(R.id.secPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
         transmision = Transmision(
             this, findViewById(R.id.botonCast),
@@ -375,7 +438,16 @@ class MainActivity : AppCompatActivity() {
             } else false
         }
         pantalla.setOnClickListener { if (sonando != null) pantallaCompleta(!completa) }
+        video.contentDescription = getString(R.string.voz_video)
         prepararGestos()
+        explorador.alDeslizarVertical = { paso -> deslizarConVoz(paso) }
+        explorador.alDeslizarHorizontal = { paso -> deslizarEnCatalogo(horizontal = true, paso = paso) }
+        explorador.alDosDedos = { escucharOrden() }
+        explorador.describirEspecial = { v ->
+            // Viendo un canal en pantalla completa, tocar el video dice qué se está viendo.
+            val c = sonando
+            if (completa && c != null && (v === pantalla || v === video)) textoQueSeVe(c) else null
+        }
 
         crearPlayer()
 
@@ -387,6 +459,11 @@ class MainActivity : AppCompatActivity() {
                 panelAyuda.visibility == View.VISIBLE -> cerrarAyuda()
                 completa -> pantallaCompleta(false)
                 etBuscar.visibility == View.VISIBLE -> cerrarBuscador()
+                // Modo Voz: salir por accidente deja a la persona sin saber dónde está; se confirma con otro Atrás.
+                voz.activo && System.currentTimeMillis() - ultimoAtras > 3_000 -> {
+                    ultimoAtras = System.currentTimeMillis()
+                    voz.anunciar(getString(R.string.voz_salir))
+                }
                 else -> finish()
             }
         }
@@ -603,8 +680,14 @@ class MainActivity : AppCompatActivity() {
                         estado(null)
                         handler.removeCallbacks(vigilarCarga)
                         handler.postDelayed(vigilarCarga, CARGA_MAX_MS)
+                        // Modo Voz: si tarda, se dice «Cargando» (así no queda en silencio sin saber qué pasa).
+                        handler.removeCallbacks(avisoCargando)
+                        handler.postDelayed(avisoCargando, 3_500)
                     }
                     Player.STATE_READY -> {
+                        handler.removeCallbacks(avisoCargando)
+                        if (avisadoSinSenal) voz.anunciar(getString(R.string.voz_reproduciendo))
+                        avisadoSinSenal = false
                         handler.removeCallbacks(vigilarCarga)
                         handler.removeCallbacks(reintentar)
                         if (!primerCuadro) {
@@ -621,6 +704,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onRenderedFirstFrame() {
+                if (!primerCuadro) voz.tono(Voz.Tono.LISTO)
                 primerCuadro = true
                 sonando?.let { marcarSenal(it, true) }
                 handler.removeCallbacks(vigilarVideo)
@@ -650,6 +734,12 @@ class MainActivity : AppCompatActivity() {
                 pbCargando.visibility = View.GONE
                 marcaAgua.visibility = View.VISIBLE
                 estado(getString(R.string.sin_senal))
+                handler.removeCallbacks(avisoCargando)
+                if (!avisadoSinSenal) {
+                    avisadoSinSenal = true
+                    voz.tono(Voz.Tono.ERROR)
+                    voz.anunciar(getString(R.string.voz_sin_senal), interrumpir = false)
+                }
                 programarReintento()
             }
         })
@@ -696,9 +786,9 @@ class MainActivity : AppCompatActivity() {
     private fun abrirYoutube(c: Canal) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            Toast.makeText(this, getString(R.string.abriendo_youtube, c.nombre), Toast.LENGTH_SHORT).show()
+            voz.avisar(this, getString(R.string.abriendo_youtube, c.nombre))
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.sin_youtube, Toast.LENGTH_LONG).show()
+            voz.avisar(this, getString(R.string.sin_youtube), largo = true)
         }
     }
 
@@ -720,6 +810,9 @@ class MainActivity : AppCompatActivity() {
         if (!esReintento) {
             mostrarInfo(c)
             prefs.ultimoCanal = c.numero
+            avisadoSinSenal = false
+            voz.anunciar(getString(R.string.voz_canal, c.numero, c.nombre), interrumpir = !primerCanal)
+            primerCanal = false
         }
         estado(null)
         pbCargando.visibility = View.VISIBLE
@@ -951,10 +1044,14 @@ class MainActivity : AppCompatActivity() {
             estado(getString(R.string.elige_canal))
             ocultarSplash()
 
-            canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() && !esAdulto(it) }?.let { c ->
+            val ultimo = canales.firstOrNull { it.numero == prefs.ultimoCanal && !it.esYoutube() && !esAdulto(it) }
+            ultimo?.let { c ->
                 visibles.indexOf(c).takeIf { it >= 0 }?.let { enfocar(it) }
                 reproducir(c)
+                // Modo Voz: directo a pantalla completa, donde arriba/abajo cambian de canal (sin menús).
+                if (voz.activo && !completa) pantallaCompleta(true)
             }
+            if (ultimo == null) voz.anunciar(getString(R.string.voz_lista_lista, visibles.size))
         }
     }
 
@@ -1063,7 +1160,11 @@ class MainActivity : AppCompatActivity() {
         catActual = (i + categorias.size) % categorias.size
         pintarChips()
         prefs.ultimaCategoria = categorias[catActual]
-        mostrarCategoria(enfocar = lista.hasFocus() || !rvCategorias.hasFocus())
+        mostrarCategoria(enfocar = false)
+        voz.anunciar(getString(R.string.voz_categoria, categorias[catActual], visibles.size))
+        if ((lista.hasFocus() || !rvCategorias.hasFocus()) && visibles.isNotEmpty()) {
+            enfocar(sonando?.let { visibles.indexOf(it) }?.takeIf { it >= 0 } ?: 0)
+        }
     }
 
     private fun enfocar(pos: Int) {
@@ -1103,6 +1204,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun marcar(digito: Int) {
         marcado = (marcado + digito).takeLast(4)
+        voz.anunciar(digito.toString())
         tvMarcado.text = marcado
         tvMarcado.visibility = View.VISIBLE
         handler.removeCallbacks(irAMarcado)
@@ -1118,7 +1220,7 @@ class MainActivity : AppCompatActivity() {
         val c = (if (enFavoritos) favoritos.firstOrNull { it.numero == n && !esAdulto(it) } else null)
             ?: (if (enAdultos) adultosConSenal() else canales.filter { !esAdulto(it) }).firstOrNull { it.numero == n }
         if (c == null) {
-            Toast.makeText(this, getString(R.string.no_existe, n ?: 0), Toast.LENGTH_SHORT).show()
+            voz.avisar(this, getString(R.string.no_existe, n ?: 0))
             return
         }
         reproducir(c)
@@ -1129,18 +1231,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun alternarFavorito(c: Canal) {
         if (esAdulto(c)) {
-            Toast.makeText(this, R.string.adultos_no_favoritos, Toast.LENGTH_SHORT).show()
+            voz.avisar(this, getString(R.string.adultos_no_favoritos))
             return
         }
         val agregar = c.url !in favUrls
         favoritos = if (agregar) favoritos + c else favoritos.filter { it.url != c.url }
         favUrls = favoritos.map { it.url }.toSet()
         prefs.favoritos = favoritos
-        Toast.makeText(
-            this,
-            getString(if (agregar) R.string.fav_agregado else R.string.fav_quitado, c.nombre),
-            Toast.LENGTH_SHORT,
-        ).show()
+        voz.avisar(this, getString(if (agregar) R.string.fav_agregado else R.string.fav_quitado, c.nombre))
         if (categorias.getOrNull(catActual) == FAVORITOS && busqueda.isEmpty()) {
             val f = foco
             mostrarCategoria(enfocar = false)
@@ -1164,7 +1262,7 @@ class MainActivity : AppCompatActivity() {
         val i = categorias.indexOf(ADULTOS)
         val hayCatalogo = !pantallaCatalogo.adultos.vacio
         if (i < 0 && !hayCatalogo) {
-            Toast.makeText(this, R.string.sin_adultos, Toast.LENGTH_SHORT).show()
+            voz.avisar(this, getString(R.string.sin_adultos))
             return
         }
         // Con catálogo +18: primero la clave, luego elegir canales o películas y videos.
@@ -1184,7 +1282,14 @@ class MainActivity : AppCompatActivity() {
         abrirCanalesAdultos(i)
     }
 
+    /** Modo Voz / TalkBack: el diálogo se lee al abrirse y se lee cada opción o botón que recibe el foco. */
+    private fun AlertDialog.conVoz(): AlertDialog = also { d ->
+        voz.vigilar(d)
+        d.window?.let { w -> ExploradorTactil.instalar(w, voz) { vozModo == VOZ_CELULAR && !voz.lectorActivo() } }
+    }
+
     private fun AlertDialog.marcarOpcion(indice: Int) {
+        conVoz()
         listView.setSelector(R.drawable.foco_dialogo)
         if (modoTv) {
             listView.requestFocus()
@@ -1209,6 +1314,7 @@ class MainActivity : AppCompatActivity() {
             }
             .show().apply {
                 if (modoTv) getButton(AlertDialog.BUTTON_POSITIVE).requestFocus()
+                conVoz()
             }
     }
 
@@ -1238,10 +1344,11 @@ class MainActivity : AppCompatActivity() {
             campo.requestFocus()
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (campo.text.toString() == CLAVE_ADULTOS) { d.dismiss(); alAcertar() }
-                else { campo.text.clear(); campo.error = getString(R.string.clave_incorrecta) }
+                else { campo.text.clear(); campo.error = getString(R.string.clave_incorrecta); voz.anunciar(getString(R.string.clave_incorrecta)) }
             }
         }
         d.show()
+        d.conVoz()
     }
 
     /** Apartado de favoritos: botón ★ de arriba. */
@@ -1260,7 +1367,7 @@ class MainActivity : AppCompatActivity() {
         val pistas = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
             .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
         if (pistas.size < 2) {
-            Toast.makeText(this, R.string.una_pista_audio, Toast.LENGTH_SHORT).show()
+            voz.avisar(this, getString(R.string.una_pista_audio))
             return
         }
         val actual = pistas.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
@@ -1271,7 +1378,7 @@ class MainActivity : AppCompatActivity() {
         val f = g.getTrackFormat(i)
         val nombre = f.label ?: f.language?.let { java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() } }
             ?: getString(R.string.pista_n, n + 1)
-        Toast.makeText(this, getString(R.string.audio_pista, nombre, n + 1, pistas.size), Toast.LENGTH_SHORT).show()
+        voz.avisar(this, getString(R.string.audio_pista, nombre, n + 1, pistas.size))
     }
 
     /* ---------------- Categorías ---------------- */
@@ -1286,7 +1393,7 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         val conteo = canales.groupingBy { it.categoria }.eachCount()
         adTiles.activa = categorias.getOrNull(catActual)
-        adTiles.items = listOf(Categorias.eventos to null) + Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
+        adTiles.items = (if (BuildConfig.VOZ) emptyList() else listOf(Categorias.eventos to null)) + Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
         val vertical = esVertical()
         val grid = findViewById<RecyclerView>(R.id.gridCategorias)
         grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, if (vertical) 1 else 3)
@@ -1313,11 +1420,21 @@ class MainActivity : AppCompatActivity() {
         cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         if (cont.childCount == 0) {
             findViewById<ImageView>(R.id.ayudaMascota).load(R.drawable.mascota) { crossfade(false) }
-            listOf(
+            // SBC TV Voz: la ayuda es solo para personas no videntes (control remoto, dedo y voz).
+            if (BuildConfig.VOZ) {
+                findViewById<TextView>(R.id.ayudaPanelTitulo).setText(R.string.voz_ayuda_panel_titulo)
+                findViewById<TextView>(R.id.ayudaPanelSub).setText(R.string.voz_ayuda_panel_sub)
+            }
+            val tarjetas = if (BuildConfig.VOZ) listOf(
+                Triple(R.string.voz_ayuda_tv_titulo, R.array.voz_ayuda_tv, Triple(R.drawable.ic_cat_series, 0xFF2FA8FF.toInt(), 0xFF1565D8.toInt())),
+                Triple(R.string.voz_ayuda_cel_titulo, R.array.voz_ayuda_cel, Triple(R.drawable.ic_celular, 0xFFEC4899.toInt(), 0xFF9D174D.toInt())),
+                Triple(R.string.voz_ayuda_hablar_titulo, R.array.voz_ayuda_hablar, Triple(R.drawable.ic_cat_entretenimiento, 0xFF22C55E.toInt(), 0xFF15803D.toInt())),
+            ) else listOf(
                 Triple(R.string.ayuda_tv_titulo, R.array.ayuda_tv, Triple(R.drawable.ic_cat_series, 0xFF2FA8FF.toInt(), 0xFF1565D8.toInt())),
                 Triple(R.string.ayuda_celular_titulo, R.array.ayuda_celular, Triple(R.drawable.ic_celular, 0xFFEC4899.toInt(), 0xFF9D174D.toInt())),
                 Triple(R.string.ayuda_trucos_titulo, R.array.ayuda_trucos, Triple(R.drawable.ic_cat_entretenimiento, 0xFF22C55E.toInt(), 0xFF15803D.toInt())),
-            ).forEach { (titulo, pasos, estilo) ->
+            )
+            tarjetas.forEach { (titulo, pasos, estilo) ->
                 val t = LayoutInflater.from(this).inflate(R.layout.tarjeta_ayuda, cont, false)
                 val (icono, c1, c2) = estilo
                 t.findViewById<ImageView>(R.id.ayudaIcono).apply {
@@ -1350,6 +1467,8 @@ class MainActivity : AppCompatActivity() {
         (cont.parent as View).setPadding(pad, ((if (vertical) 64 else 16) * resources.displayMetrics.density).toInt(), pad, pad)
         panelAyuda.visibility = View.VISIBLE
         if (!gamaBaja) { panelAyuda.alpha = 0f; panelAyuda.animate().alpha(1f).setDuration(200).start() }
+        // Con voz: se lee la ayuda completa del modo en uso (Atrás la cierra).
+        if (voz.activo) voz.anunciar(ayudaVoz())
         findViewById<View>(R.id.scrollAyuda).requestFocus()
     }
 
@@ -1405,6 +1524,91 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- Buscador ---------------- */
 
     private fun abrirBuscador() {
+        // Modo Voz: en vez de escribir, se le habla a la app (si el equipo reconoce voz).
+        if (voz.activo && escucharOrden()) return
+        abrirBuscadorTexto()
+    }
+
+    /**
+     * Modo Voz: escucha una orden hablada («pon el canal trece», «siguiente», «¿qué estoy viendo?»).
+     * TV Box: botón del micrófono del control o mantener OK. Celular: tocar con dos dedos.
+     * false si el equipo no tiene reconocimiento de voz.
+     */
+    private fun escucharOrden(): Boolean {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-CL")
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, getString(R.string.voz_buscar_hablando))
+        if (i.resolveActivity(packageManager) != null) {
+            voz.callar()
+            try { buscarHablando.launch(i); return true } catch (_: Exception) { }
+        }
+        voz.anunciar(getString(R.string.voz_sin_reconocimiento))
+        return false
+    }
+
+    /** Cumple la orden hablada; si no es una orden conocida, busca el canal por su nombre. */
+    private fun ejecutarOrden(dicho: String) {
+        when (val o = Comandos.interpretar(dicho)) {
+            is Comandos.Orden.Canal -> {
+                val c = canales.firstOrNull { it.numero == o.numero && !esAdulto(it) }
+                if (c == null) { buscarDicho(o.dicho); return } // «Canal 13» también es un nombre
+                reproducir(c)
+                visibles.indexOf(c).takeIf { it >= 0 }?.let { foco = it }
+                if (voz.activo && !completa) pantallaCompleta(true)
+            }
+            is Comandos.Orden.Buscar -> buscarDicho(o.texto)
+            Comandos.Orden.Siguiente -> zapping(1)
+            Comandos.Orden.Anterior -> zapping(-1)
+            Comandos.Orden.QueVeo -> sonando?.let { decirQueSeVe(it) } ?: voz.anunciar(getString(R.string.voz_nada_sonando))
+            Comandos.Orden.Hora -> Calendar.getInstance().let {
+                voz.anunciar(getString(R.string.voz_hora, it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE)))
+            }
+            Comandos.Orden.Favorito -> sonando?.let { alternarFavorito(it) } ?: voz.anunciar(getString(R.string.voz_nada_sonando))
+            Comandos.Orden.AbrirFavoritos -> {
+                abrirFavoritos()
+                voz.anunciar(getString(R.string.voz_categoria, FAVORITOS, visibles.size))
+            }
+            Comandos.Orden.SubirVolumen -> volumen(android.media.AudioManager.ADJUST_RAISE)
+            Comandos.Orden.BajarVolumen -> volumen(android.media.AudioManager.ADJUST_LOWER)
+            Comandos.Orden.Silencio -> volumen(android.media.AudioManager.ADJUST_TOGGLE_MUTE)
+            Comandos.Orden.Pausa -> player.pause()
+            Comandos.Orden.Seguir -> { if (sonando != null) { player.prepare(); player.play() } }
+            Comandos.Orden.Lista -> if (completa) pantallaCompleta(false) else abrirTodos()
+            Comandos.Orden.PantallaCompleta -> if (sonando != null && !completa) pantallaCompleta(true)
+            Comandos.Orden.Ayuda -> voz.anunciar(getString(R.string.voz_ordenes))
+            Comandos.Orden.NoEntendi -> voz.anunciar(getString(R.string.voz_no_entendi, dicho))
+        }
+    }
+
+    /** Volumen del equipo (tres pasos por orden, para que se note). */
+    private fun volumen(direccion: Int) {
+        val audio = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val veces = if (direccion == android.media.AudioManager.ADJUST_TOGGLE_MUTE) 1 else 3
+        repeat(veces) {
+            runCatching {
+                audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direccion, android.media.AudioManager.FLAG_SHOW_UI)
+            }
+        }
+    }
+
+    /** Lo dicho en voz alta: «pon Chilevisión» busca «Chilevisión»; si hay un solo canal, se pone de inmediato. */
+    private fun buscarDicho(dicho: String) {
+        val q = Voz.sinOrden(dicho)
+        if (completa) pantallaCompleta(false)
+        etBuscar.setText(q)
+        etBuscar.visibility = if (q.isEmpty()) View.GONE else View.VISIBLE
+        val solo = visibles.singleOrNull()
+        if (solo != null && !solo.esYoutube()) {
+            reproducir(solo)
+            if (voz.activo) pantallaCompleta(true)
+            return
+        }
+        voz.anunciar(getString(R.string.voz_resultados, visibles.size, q))
+        if (visibles.isNotEmpty()) enfocar(0)
+    }
+
+    private fun abrirBuscadorTexto() {
         if (modoTv) {
             if (completa) pantallaCompleta(false)
             val campo = EditText(this).apply {
@@ -1445,6 +1649,7 @@ class MainActivity : AppCompatActivity() {
                 enviar
             }
             dialogo.show()
+            dialogo.conVoz()
             return
         }
         if (completa) pantallaCompleta(false)
@@ -1603,6 +1808,7 @@ class MainActivity : AppCompatActivity() {
             v.findViewById<View>(if (inicial) R.id.modoTv else R.id.modoCelular).requestFocus()
         }
         d.show()
+        d.conVoz()
     }
 
     /** Celular: en pantalla completa, deslizar hacia arriba/abajo cambia de canal; un toque sale/entra. */
@@ -1635,7 +1841,95 @@ class MainActivity : AppCompatActivity() {
             aplicarOrientacion()
         }
         aplicarDisposicion()
-        if (!si) enfocar(foco.coerceIn(0, (visibles.size - 1).coerceAtLeast(0)))
+        if (!si) {
+            voz.anunciar(getString(R.string.voz_lista, categorias.getOrNull(catActual) ?: TODAS, visibles.size))
+            enfocar(foco.coerceIn(0, (visibles.size - 1).coerceAtLeast(0)))
+        }
+    }
+
+    /** SBC TV Voz: deja la TV en vivo (Películas y Series): sin sonido del canal ni avisos de carga o señal. */
+    private fun dejarTv() {
+        handler.removeCallbacks(reintentar)
+        handler.removeCallbacks(vigilarCarga)
+        handler.removeCallbacks(vigilarVideo)
+        handler.removeCallbacks(avisoCargando)
+        avisadoSinSenal = false
+        player.stop()
+        pbCargando.visibility = View.GONE
+    }
+
+    /** Al salir de Películas o Series vuelve el canal que se estaba viendo. */
+    private fun volverATv() {
+        val c = sonando
+        if (c == null) { voz.anunciar(getString(R.string.voz_volviste_tv)); return }
+        voz.anunciar(getString(R.string.voz_volviste_tv) + " " + getString(R.string.voz_canal, c.numero, c.nombre))
+        reproducir(c, esReintento = true)
+    }
+
+    /** «¿Qué estoy viendo?»: canal, categoría, país, si es favorito y la hora. */
+    private fun decirQueSeVe(c: Canal) = voz.anunciar(textoQueSeVe(c))
+
+    private fun textoQueSeVe(c: Canal): String {
+        val pais = Paises.de(c)
+        val hora = Calendar.getInstance()
+        val partes = listOfNotNull(
+            getString(R.string.voz_viendo, c.numero, c.nombre),
+            c.categoria.takeIf { it.isNotBlank() }?.let { cat ->
+                if (pais != null) getString(R.string.voz_de_pais, cat, pais.nombre) else getString(R.string.voz_de_categoria, cat)
+            },
+            if (c.url in favUrls) getString(R.string.voz_es_favorito) else null,
+            getString(R.string.voz_hora, hora.get(Calendar.HOUR_OF_DAY), hora.get(Calendar.MINUTE)),
+        )
+        return partes.joinToString(" ")
+    }
+
+    private fun ayudaVoz() = getString(if (vozModo == VOZ_CELULAR) R.string.voz_ayuda_celular else R.string.voz_ayuda)
+
+    /** Modo voz: Apagado, TV Box (control remoto) o Celular (pantalla táctil). */
+    private fun elegirModoVoz() {
+        val modos = listOf(VOZ_TV, VOZ_CELULAR, null)
+        val nombres = arrayOf(getString(R.string.voz_modo_tv), getString(R.string.voz_modo_celular), getString(R.string.voz_opcion_apagado))
+        val actual = modos.indexOf(vozModo).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.voz_titulo)
+            .setItems(nombres.mapIndexed { i, n -> if (i == actual) "✓ $n" else "    $n" }.toTypedArray()) { _, i ->
+                cambiarModoVoz(modos[i])
+            }
+            .show().marcarOpcion(actual)
+    }
+
+    private fun cambiarModoVoz(modo: String?) {
+        vozModo = modo
+        // «Apagado» es solo para probar: SBC TV Voz vuelve a encenderse al abrirla de nuevo.
+        if (modo != null) prefs.vozModo = modo
+        voz.activo = modo != null
+        adCanales.grande = modo != null
+        if (modo == null) explorador.ocultarMarco()
+        if (modo != null) {
+            voz.anunciar(getString(R.string.voz_activado) + " " + ayudaVoz())
+        } else {
+            Toast.makeText(this, R.string.voz_desactivado, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** El equipo no tiene voz en español: se explica cómo instalarla (lo hace un familiar una sola vez). */
+    private fun mostrarFaltaVoz() {
+        if (isFinishing || !voz.activo || voz.lectorActivo()) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.voz_falta_titulo)
+            .setMessage(R.string.voz_falta)
+            .setPositiveButton(R.string.voz_falta_ajustes) { _, _ ->
+                val intentos = listOf(
+                    Intent("com.android.settings.TTS_SETTINGS"),
+                    Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
+                    Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                )
+                for (i in intentos) {
+                    try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); break } catch (_: Exception) { }
+                }
+            }
+            .setNegativeButton(R.string.cerrar_aviso, null)
+            .show()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -1761,6 +2055,12 @@ class MainActivity : AppCompatActivity() {
             if (vertical) 0 else (58 * dp).toInt(), ((if (vertical) 48 else 58) * dp).toInt(), if (vertical) 1f else 0f,
         )
         findViewById<View>(R.id.divisorReloj).visibility = if (vertical) View.GONE else View.VISIBLE
+        // SBC TV Voz: solo lo que se puede usar sin ver (fuera Comunidad, +18, Transmitir y Eventos deportivos,
+        // que es una página web).
+        if (BuildConfig.VOZ) {
+            listOf(R.id.btnComunidad, R.id.btnAdultos, R.id.btnTransmitir, R.id.secEventos)
+                .forEach { findViewById<View>(it).visibility = View.GONE }
+        }
     }
 
     /* ---------------- Listas (fuentes) ---------------- */
@@ -1783,6 +2083,13 @@ class MainActivity : AppCompatActivity() {
         opciones += getString(R.string.modo_actual, getString(if (modoTv) R.string.modo_tv else R.string.modo_celular)) to {
             elegirModo(primeraVez = false)
         }
+        // Modo Voz: lo enciende un familiar (o se enciende solo si el equipo usa TalkBack).
+        if (BuildConfig.VOZ) opciones += getString(R.string.voz_menu, getString(when (vozModo) {
+            VOZ_TV -> R.string.voz_modo_tv
+            VOZ_CELULAR -> R.string.voz_modo_celular
+            else -> R.string.voz_apagado
+        })) to { elegirModoVoz() }
+        if (voz.activo) opciones += getString(R.string.voz_menu_ayuda) to { voz.anunciar(ayudaVoz()) }
         opciones += getString(R.string.act_buscar, BuildConfig.VERSION_NAME) to { revisarActualizacion(manual = true) }
         if (actual != null) opciones += getString(R.string.actualizar_lista) to { cargarLista() }
         // La lista principal no se puede borrar.
@@ -1823,6 +2130,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         d.show()
+        d.conVoz()
     }
 
     private fun confirmarBorrar() {
@@ -1846,10 +2154,114 @@ class MainActivity : AppCompatActivity() {
                 } else cargarLista()
             }
             .setNegativeButton(R.string.cancelar, null)
-            .show()
+            .show().conVoz()
     }
 
     /* ---------------- Control remoto ---------------- */
+
+    /** Modo Voz celular: los toques pasan primero por el lector táctil propio. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (::explorador.isInitialized && explorador.tocar(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * Modo Voz celular, deslizar arriba (+1) o abajo (−1): en pantalla completa cambia de canal; en la lista
+     * pasa al canal siguiente o anterior (con desplazamiento). false = el lector pasa al siguiente elemento.
+     */
+    private fun deslizarConVoz(paso: Int): Boolean {
+        if (pantallaCatalogo.visible) return deslizarEnCatalogo(horizontal = false, paso = paso)
+        if (panelCategorias.visibility == View.VISIBLE ||
+            panelAyuda.visibility == View.VISIBLE || panelSocial.visibility == View.VISIBLE) return false
+        if (completa) {
+            if (sonando == null) return false
+            zapping(paso)
+            return true
+        }
+        if (visibles.isEmpty() || listaWrap.visibility != View.VISIBLE) return false
+        val actual = explorador.elegidoVista()?.takeIf { it.parent === lista }?.let { lista.getChildAdapterPosition(it) }
+            ?.takeIf { it >= 0 } ?: foco
+        // Deslizar hacia arriba = canal siguiente (más abajo en la lista), igual que en pantalla completa.
+        val destino = actual + paso
+        if (destino !in visibles.indices) { voz.tono(Voz.Tono.ERROR); return true }
+        foco = destino
+        lista.scrollToPosition(destino)
+        lista.post { lista.findViewHolderForAdapterPosition(destino)?.itemView?.let { explorador.elegir(it) } }
+        return true
+    }
+
+    /**
+     * Modo Voz celular en Películas y Series, como con las flechas del control: a los lados recorre la fila
+     * (aunque la película no se vea todavía) y arriba/abajo cambia de fila, diciendo el nombre de la fila.
+     */
+    private fun deslizarEnCatalogo(horizontal: Boolean, paso: Int): Boolean {
+        if (!pantallaCatalogo.visible || findViewById<View>(R.id.panelDetalle).visibility == View.VISIBLE) return false
+        val filas = findViewById<RecyclerView>(R.id.catFilas)
+        val tarjeta = explorador.elegidoVista()?.takeIf { filaDe(it, filas) != null && it !== filas }
+        if (tarjeta == null) {
+            primeraTarjeta(filas)?.let { explorador.elegir(it, conFila(it, filas)) }
+            return true
+        }
+        val rv = tarjeta.parent as? RecyclerView ?: return false
+        if (rv === filas) {
+            // Resultados de búsqueda (grilla): a los lados de a uno, arriba/abajo de a una fila de portadas.
+            val columnas = (filas.layoutManager as? androidx.recyclerview.widget.GridLayoutManager)?.spanCount ?: 1
+            irATarjeta(filas, filas.getChildAdapterPosition(tarjeta) + if (horizontal) paso else paso * columnas) { it }
+            return true
+        }
+        if (horizontal) {
+            irATarjeta(rv, rv.getChildAdapterPosition(tarjeta) + paso) { it }
+            return true
+        }
+        val fila = filaDe(tarjeta, filas) ?: return false
+        irATarjeta(filas, filas.getChildAdapterPosition(fila) + paso) { f -> primeraTarjeta(f) }
+        return true
+    }
+
+    /** Lleva la lista a [pos] (la desplaza si hace falta) y elige lo que [elegir] devuelva de esa posición. */
+    private fun irATarjeta(rv: RecyclerView, pos: Int, elegir: (View) -> View?) {
+        val n = rv.adapter?.itemCount ?: 0
+        if (pos < 0 || pos >= n) { voz.tono(Voz.Tono.ERROR); return }
+        rv.scrollToPosition(pos)
+        var intentos = 0
+        val buscar = object : Runnable {
+            override fun run() {
+                val v = rv.findViewHolderForAdapterPosition(pos)?.itemView
+                val destino = v?.let(elegir)
+                if (destino != null && destino.isShown) {
+                    explorador.elegir(destino, conFila(destino, findViewById(R.id.catFilas)))
+                } else if (intentos++ < 8) rv.postDelayed(this, 40)
+            }
+        }
+        rv.post(buscar)
+    }
+
+    /** La fila (hijo directo de la lista de filas) que contiene a [v]. */
+    private fun filaDe(v: View, filas: RecyclerView): View? {
+        var x: View? = v
+        while (x != null && x.parent !== filas) x = x.parent as? View
+        return x
+    }
+
+    /** La primera portada que se puede elegir dentro de [raiz]. */
+    private fun primeraTarjeta(raiz: View): View? {
+        if (raiz !== findViewById<View>(R.id.catFilas) && raiz.isClickable && raiz.isShown) return raiz
+        if (raiz is ViewGroup) for (i in 0 until raiz.childCount) primeraTarjeta(raiz.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    /** «Agregadas recientemente. Una pareja más tonta, 2014». */
+    private fun conFila(tarjeta: View, filas: RecyclerView): String {
+        val fila = filaDe(tarjeta, filas)
+        val nombreFila = fila?.findViewById<TextView>(R.id.filaTitulo)?.text?.toString()?.takeIf { it.isNotBlank() }
+            ?: if (fila is RecyclerView && fila !== tarjeta.parent?.parent) getString(R.string.voz_destacados) else null
+        val titulo = Voz.describir(tarjeta)
+        // El nombre de la fila solo se dice al cambiar de fila.
+        val dicho = if (nombreFila != null && nombreFila != ultimaFilaDicha) "$nombreFila. $titulo" else titulo
+        ultimaFilaDicha = nombreFila
+        return dicho
+    }
+    private var ultimaFilaDicha: String? = null
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
@@ -1874,11 +2286,12 @@ class MainActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> {
                 sonando?.let {
                     mostrarInfo(it)
-                    Toast.makeText(this, infoTecnica(), Toast.LENGTH_LONG).show()
+                    if (voz.activo) decirQueSeVe(it)
+                    else Toast.makeText(this, infoTecnica(), Toast.LENGTH_LONG).show()
                 }
                 return true
             }
-            KeyEvent.KEYCODE_SEARCH -> { abrirBuscador(); return true }
+            KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_VOICE_ASSIST -> { abrirBuscador(); return true }
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_GREEN -> { cambiarAudio(); return true }
             KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_BOOKMARK -> {
                 val c = if (completa) sonando else visibles.getOrNull(foco) ?: sonando
@@ -1891,7 +2304,13 @@ class MainActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_UP -> { zapping(1); return true }
                 KeyEvent.KEYCODE_DPAD_DOWN -> { zapping(-1); return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { sonando?.let { mostrarInfo(it) }; return true }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    // Mantener la tecla no repite el aviso. Modo Voz: mantener OK = hablarle a la app.
+                    val ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER
+                    if (e.repeatCount == 0) sonando?.let { mostrarInfo(it); decirQueSeVe(it) }
+                    else if (e.repeatCount == 1 && ok && voz.activo) escucharOrden()
+                    return true
+                }
             }
         }
         return super.dispatchKeyEvent(e)
@@ -1926,7 +2345,7 @@ class MainActivity : AppCompatActivity() {
                 try { startActivity(Intent.createChooser(i, getString(R.string.error_compartir))) } catch (_: Exception) { }
             }
             .setNegativeButton(R.string.cerrar_aviso, null)
-            .show()
+            .show().conVoz()
     }
 
     private fun programarRevisionActualizacion(espera: Long) {
@@ -1942,11 +2361,11 @@ class MainActivity : AppCompatActivity() {
             val v = r.getOrNull()
             when {
                 isFinishing -> Unit
-                v == null && manual -> Toast.makeText(
+                v == null && manual -> voz.avisar(
                     this@MainActivity,
                     if (r.isSuccess) getString(R.string.act_al_dia, BuildConfig.VERSION_NAME) else getString(R.string.act_sin_conexion),
-                    Toast.LENGTH_LONG,
-                ).show()
+                    largo = true,
+                )
                 v == null -> Unit
                 !manual && pospuestaEnSesion == v.codigo -> Unit
                 else -> mostrarActualizacion(v)
@@ -1994,13 +2413,18 @@ class MainActivity : AppCompatActivity() {
                 val r = withContext(Dispatchers.IO) {
                     runCatching {
                         Actualizador.descargar(this@MainActivity, cliente, v) { p ->
-                            runOnUiThread { avance.progress = p; estadoAct.text = getString(R.string.act_descargando, p) }
+                            runOnUiThread {
+                                // Modo Voz: el avance se dice cada 25 %.
+                                if (p / 25 != avance.progress / 25) voz.anunciar(getString(R.string.act_descargando, p))
+                                avance.progress = p; estadoAct.text = getString(R.string.act_descargando, p)
+                            }
                         }
                     }
                 }
                 d.setCancelable(true)
                 r.onSuccess { apk ->
                     estadoAct.text = getString(R.string.act_instalando)
+                    voz.anunciar(estadoAct.text.toString())
                     instalar(apk)
                     botones.visibility = View.VISIBLE
                     avance.visibility = View.GONE
@@ -2008,6 +2432,7 @@ class MainActivity : AppCompatActivity() {
                     ahora.requestFocus()
                 }.onFailure { e ->
                     estadoAct.text = getString(R.string.act_error, e.message ?: e.javaClass.simpleName)
+                    voz.anunciar(estadoAct.text.toString())
                     avance.visibility = View.GONE
                     botones.visibility = View.VISIBLE
                     ahora.setText(R.string.act_reintentar)
@@ -2017,20 +2442,22 @@ class MainActivity : AppCompatActivity() {
         }
         d.setOnShowListener { ahora.requestFocus() }
         d.show()
+        d.conVoz()
+        voz.anunciar(listOf(getString(R.string.act_titulo, v.nombre), v.notas).filter { it.isNotBlank() }.joinToString(". "), interrumpir = false)
     }
 
     private fun instalar(apk: File) {
         if (!Actualizador.puedeInstalar(this)) {
             // Android 8+: primero hay que permitir que SBC TV instale apps (una sola vez).
             apkPendiente = apk
-            Toast.makeText(this, R.string.act_permiso, Toast.LENGTH_LONG).show()
+            voz.avisar(this, getString(R.string.act_permiso), largo = true)
             try { startActivity(Actualizador.intentPermiso(this)); return } catch (_: Exception) { }
         }
         apkPendiente = null
         try {
             startActivity(Actualizador.intentInstalar(this, apk))
         } catch (e: Exception) {
-            Toast.makeText(this, getString(R.string.act_error, e.message ?: ""), Toast.LENGTH_LONG).show()
+            voz.avisar(this, getString(R.string.act_error, e.message ?: ""), largo = true)
         }
     }
 
@@ -2047,7 +2474,9 @@ class MainActivity : AppCompatActivity() {
         alAbrir = true
         programarRevisionActualizacion(2_500)
         // Mientras se transmite a la TV, el celular no reproduce.
-        if (sonando != null && !(::transmision.isInitialized && transmision.transmitiendo)) { player.prepare(); player.play() }
+        // SBC TV Voz: al volver de una película a Películas/Series, la TV sigue en silencio hasta salir.
+        val enCatalogo = BuildConfig.VOZ && ::pantallaCatalogo.isInitialized && pantallaCatalogo.visible
+        if (sonando != null && !enCatalogo && !(::transmision.isInitialized && transmision.transmitiendo)) { player.prepare(); player.play() }
         // Al volver a la app se revisa el panel; luego cada 15 minutos.
         handler.removeCallbacks(revisarPanel)
         if (iniciado) revisarPanel.run() else handler.postDelayed(revisarPanel, REVISAR_PANEL_MS)
@@ -2065,6 +2494,8 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(vigilarVideo)
         handler.removeCallbacks(revisarPanel)
         handler.removeCallbacks(revisarActualizacionAuto)
+        handler.removeCallbacks(avisoCargando)
+        voz.callar()
         // stop (no solo pausa): libera el búfer del canal en vivo mientras se ve una película.
         player.stop()
     }
@@ -2078,6 +2509,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        voz.apagar()
         player.release()
         super.onDestroy()
     }
