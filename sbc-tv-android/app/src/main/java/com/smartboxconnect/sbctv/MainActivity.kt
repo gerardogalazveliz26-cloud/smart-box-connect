@@ -1425,8 +1425,12 @@ class MainActivity : AppCompatActivity() {
             dialogo.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
             dialogo.setOnShowListener {
                 campo.requestFocus()
-                campo.post { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(campo, InputMethodManager.SHOW_IMPLICIT) }
+                // En muchos TV Box el teclado no sale solo: se pide de varias formas y se reintenta.
+                for (ms in longArrayOf(120, 450, 900)) campo.postDelayed({ mostrarTeclado(campo, dialogo.window) }, ms)
             }
+            // Si aun así no sale, OK sobre el campo lo abre.
+            campo.setOnClickListener { mostrarTeclado(campo, dialogo.window) }
+            campo.setOnFocusChangeListener { v, foco -> if (foco) v.post { mostrarTeclado(campo, dialogo.window) } }
             campo.setOnKeyListener { _, tecla, evento ->
                 if (tecla != KeyEvent.KEYCODE_ENTER && tecla != KeyEvent.KEYCODE_NUMPAD_ENTER) false
                 else {
@@ -1446,8 +1450,19 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         etBuscar.visibility = View.VISIBLE
         etBuscar.requestFocus()
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
-            .showSoftInput(etBuscar, InputMethodManager.SHOW_IMPLICIT)
+        for (ms in longArrayOf(0, 300)) etBuscar.postDelayed({ mostrarTeclado(etBuscar, window) }, ms)
+    }
+
+    /** Muestra el teclado en pantalla de la forma más compatible posible (celulares y TV Box). */
+    private fun mostrarTeclado(campo: EditText, ventana: android.view.Window?) {
+        if (!campo.isAttachedToWindow) return
+        campo.requestFocus()
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        ventana?.let { androidx.core.view.WindowCompat.getInsetsController(it, campo).show(androidx.core.view.WindowInsetsCompat.Type.ime()) }
+        if (!imm.showSoftInput(campo, InputMethodManager.SHOW_IMPLICIT)) {
+            @Suppress("DEPRECATION")
+            imm.showSoftInput(campo, InputMethodManager.SHOW_FORCED)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
