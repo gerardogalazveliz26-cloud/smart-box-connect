@@ -1,5 +1,6 @@
-• Nuevo diseño metalizado: grafito y titanio con detalles en azul zafiro, más sobrio y elegante.
-• Descarga películas y temporadas completas a la carpeta Download/SBC TV.
-• Películas y series de corrido: varias conexiones a la vez y carga justa para no cortarse.
-• Si la conexión se corta, se reconecta solo en el mismo minuto.
-• La lista de canales aparece al instante al abrir la app.
+• Corregido: las películas y series ya no se pegan. La app mide la velocidad del servidor y carga lo justo para verlas de corrido; si la conexión se corta, se reconecta sola en el mismo minuto.
+• Más rápido al abrir: la lista de canales aparece al instante y se actualiza sola en segundo plano.
+• Nuevo diseño premium: tonos grafito y titanio con detalles azul zafiro, botones redondos y parejos, accesos a Películas, Series y Deportes más elegantes, lista de canales más limpia y marco del video renovado.
+• Pantalla de inicio a pantalla completa en celulares verticales.
+• Descarga películas y temporadas completas a la carpeta Download/SBC TV para verlas sin internet.
+• Adelantar y retroceder es más rápido.
