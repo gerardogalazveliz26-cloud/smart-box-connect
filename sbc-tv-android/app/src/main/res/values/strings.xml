@@ -146,6 +146,7 @@
     <string name="vod_siguiente">Siguiente ▶</string>
     <string name="vod_reconectando">Reconectando…</string>
     <string name="vod_cargando">Cargando…</string>
+    <string name="vod_servidor_lento">El servidor de este video está lento (%1$.1f de %2$.1f Mbps). Puede demorar en cargar.</string>
     <string name="vod_cargando_pct">Cargando para verla de corrido… %1$d %%</string>
     <string name="vod_error">No se pudo reproducir este video. Prueba de nuevo o elige otro.</string>
     <string name="vod_continuando">Continuando desde %1$s</string>

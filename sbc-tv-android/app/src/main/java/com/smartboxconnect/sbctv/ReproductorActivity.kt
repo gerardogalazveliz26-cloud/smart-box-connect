@@ -124,8 +124,21 @@ class ReproductorActivity : AppCompatActivity() {
         val colchon = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
         val necesario = (carga?.necesarioUs(true) ?: 0) / 1_000_000
         tv.text = "Servidor ${mbps(carga?.velocidad ?: 0)} Mbps · Video ${mbps(carga?.tasaVideo ?: 0)} Mbps\n" +
-            "Colchón ${colchon}s (pide ${necesario}s) · Cortes $cortes" +
+            "Colchón ${colchon}s (pide ${necesario}s) · Cortes $cortes · Conexiones ${DescargaParalela.conexiones}" +
             (player.videoFormat?.let { "\n${it.sampleMimeType?.substringAfter('/')} ${it.width}x${it.height}" } ?: "")
+    }
+
+    private var avisoLento = false
+
+    /** Una vez por video: si el servidor entrega mucho menos de lo que pesa el video, se avisa con claridad. */
+    private fun avisarSiServidorLento(cargando: Boolean, ahora: Long) {
+        val c = carga ?: return
+        if (avisoLento || !cargando || cargandoDesde == 0L || ahora - cargandoDesde < 8_000) return
+        val v = c.velocidad
+        val b = c.tasaVideo
+        if (v <= 0 || b <= 0 || v * 10 >= b * 6) return
+        avisoLento = true
+        Toast.makeText(this, getString(R.string.vod_servidor_lento, v / 1_000_000.0, b / 1_000_000.0), Toast.LENGTH_LONG).show()
     }
 
     private fun medir() {
@@ -148,6 +161,7 @@ class ReproductorActivity : AppCompatActivity() {
 
         val cargando = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
         mostrarMedidor(cargando)
+        avisarSiServidorLento(cargando, ahora)
         if (cargando) {
             if (cargandoDesde == 0L) cargandoDesde = ahora
             val sinDatos = ahora - max(ultimoByteCuando, cargandoDesde)
@@ -232,11 +246,11 @@ class ReproductorActivity : AppCompatActivity() {
             enVivo -> DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).build()
             gamaBaja -> CargaInteligente(
                 minBufferMs = 30_000, maxBufferMs = 120_000, backBufferMs = 15_000, maxBytes = bytesColchon,
-                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 60_000_000,
+                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 40_000_000,
             ).also { this@ReproductorActivity.carga = it }
             else -> CargaInteligente(
                 minBufferMs = 50_000, maxBufferMs = 240_000, backBufferMs = 30_000, maxBytes = bytesColchon,
-                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 90_000_000,
+                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 60_000_000,
             ).also { this@ReproductorActivity.carga = it }
         }
         val selector = DefaultTrackSelector(this).apply {
@@ -246,7 +260,9 @@ class ReproductorActivity : AppCompatActivity() {
         }
         player = ExoPlayer.Builder(this, RenderersConAudio(this))
             .setMediaSourceFactory(
-                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))
+                // Películas y series: varias conexiones a la vez (muchos servidores limitan cada conexión).
+                DefaultMediaSourceFactory(DefaultDataSource.Factory(this,
+                    if (enVivo) http else DescargaParalela.Factory(http, hilos = if (gamaBaja) 4 else 6, trozo = 2 * 1024 * 1024)))
                     // Cortes breves de red: se reintenta varias veces antes de dar error.
                     .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
             )
@@ -313,6 +329,7 @@ class ReproductorActivity : AppCompatActivity() {
         actual = i
         reconexiones = 0
         cargandoDesde = 0L
+        avisoLento = false
         nuevoTramo(0)
         findViewById<TextView>(R.id.vodTitulo).text = titulo
         findViewById<TextView>(R.id.vodSubtitulo).text = nombres.getOrNull(i).orEmpty().takeIf { it != titulo }.orEmpty()

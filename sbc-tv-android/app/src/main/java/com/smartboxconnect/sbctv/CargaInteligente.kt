@@ -30,7 +30,7 @@ class Medidor : TransferListener {
  *
  * Mide cuánto entrega el servidor ([velocidad], bits/s) y cuánto pesa el video ([tasaVideo], bits/s):
  *  - si el servidor es más rápido que el video, empieza casi al instante (2,5 s) como siempre;
- *  - si es más lento o justo, junta antes el colchón necesario para ver ~10 minutos de corrido, en vez
+ *  - si es más lento o justo, junta antes el colchón necesario para ver ~5 minutos de corrido, en vez
  *    de reproducir 3 segundos y quedar «Cargando» una y otra vez.
  * El resto (cuánto cargar por adelantado, memoria) lo hace DefaultLoadControl, del que hereda.
  */
@@ -64,8 +64,8 @@ class CargaInteligente(
         if (v <= 0 || b <= 0) return minimo
         val razon = v.toDouble() / b
         if (razon >= 1.2) return minimo
-        // Falta (1,2 - razón) de velocidad: se adelanta lo que se gastaría en los próximos 10 minutos.
-        val deficitUs = (600_000_000.0 * (1.2 - razon)).toLong()
+        // Falta (1,2 - razón) de velocidad: se adelanta lo que se gastaría en los próximos 5 minutos.
+        val deficitUs = (300_000_000.0 * (1.2 - razon)).toLong()
         // Nunca más de lo que cabe en memoria (si no, no empezaría nunca).
         val cabeUs = (maxBytes * 8.0 / b * 1_000_000 * 0.8).toLong()
         return max(minimo, min(deficitUs, min(maxEsperaUs, cabeUs)))
