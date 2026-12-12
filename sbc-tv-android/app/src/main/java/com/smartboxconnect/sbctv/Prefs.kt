@@ -63,6 +63,11 @@ class Prefs(ctx: Context) {
         get() = sp.getStringSet("video_software", emptySet())?.toSet() ?: emptySet()
         set(v) = sp.edit().putStringSet("video_software", HashSet(v)).apply()
 
+    /** Canales que se ven dibujando el video en TextureView (equipos donde la pantalla normal queda negra). */
+    var videoTextura: Set<String>
+        get() = sp.getStringSet("video_textura", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("video_textura", HashSet(v)).apply()
+
     /** Resultado de la auditoría de señal: URL → (da señal, cuándo se probó). */
     var senal: Map<String, Pair<Boolean, Long>>
         get() = runCatching {

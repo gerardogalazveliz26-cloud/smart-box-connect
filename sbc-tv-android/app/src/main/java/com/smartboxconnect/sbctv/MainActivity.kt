@@ -16,6 +16,7 @@ import android.view.inputmethod.InputMethodManager
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.TextureView
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
@@ -254,6 +255,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         videoSoftware = prefs.videoSoftware
+        videoTextura = prefs.videoTextura
         senal.putAll(prefs.senal)
         gamaBaja = Equipo.gamaBaja(this)
         modoTv = prefs.modo?.let { it == MODO_TV } ?: Equipo.pareceTv(this)
@@ -669,6 +671,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { ajustarTextura() }
+
             override fun onRenderedFirstFrame() {
                 primerCuadro = true
                 sonando?.let { marcarSenal(it, true) }
@@ -713,8 +717,64 @@ class MainActivity : AppCompatActivity() {
         if (primerCuadro || !player.isPlaying) return
         val hayVideo = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
         if (!hayVideo) return // radio o canal solo de audio
-        if (c.url !in videoSoftware) activarVideoSoftware(c)
-        else estado(getString(R.string.video_no_compatible) + "\n" + infoTecnica())
+        when {
+            // 1) Decodificador del equipo → 2) FFmpeg (software) → 3) otra forma de dibujar en pantalla.
+            c.url !in videoSoftware -> activarVideoSoftware(c)
+            c.url !in videoTextura -> {
+                videoTextura = videoTextura + c.url
+                prefs.videoTextura = videoTextura
+                reproducir(c, esReintento = true)
+            }
+            else -> estado(getString(R.string.video_no_compatible) + "\n" + infoTecnica())
+        }
+    }
+
+    /** Canales que se dibujan en TextureView (se recuerdan entre sesiones). */
+    private var videoTextura: Set<String> = emptySet()
+    private var textura: TextureView? = null
+
+    /**
+     * Dibuja el video en una TextureView encima del reproductor, o vuelve a la superficie normal.
+     * En algunos TV Box la superficie normal (SurfaceView) queda negra aunque el video se decodifica bien
+     * (se escucha pero no se ve); TextureView funciona en todos.
+     */
+    private fun usarTextura(activar: Boolean) {
+        if (!activar) {
+            val t = textura?.takeIf { it.visibility == View.VISIBLE } ?: return
+            player.clearVideoTextureView(t)
+            t.visibility = View.GONE
+            // Se vuelve a conectar la superficie normal del reproductor.
+            video.player = null
+            video.player = player
+            return
+        }
+        val contenedor = video.parent as ViewGroup
+        val tv = textura ?: TextureView(this).also { t ->
+            contenedor.addView(t, contenedor.indexOfChild(video) + 1,
+                android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER))
+            contenedor.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> ajustarTextura() }
+            textura = t
+        }
+        tv.visibility = View.VISIBLE
+        player.setVideoTextureView(tv)
+        ajustarTextura()
+    }
+
+    /** Mantiene la proporción del video dentro del recuadro (como RESIZE_MODE_FIT). */
+    private fun ajustarTextura() {
+        val tv = textura?.takeIf { it.visibility == View.VISIBLE } ?: return
+        val contenedor = tv.parent as? ViewGroup ?: return
+        val vs = player.videoSize
+        val anchoC = contenedor.width - contenedor.paddingLeft - contenedor.paddingRight
+        val altoC = contenedor.height - contenedor.paddingTop - contenedor.paddingBottom
+        if (anchoC <= 0 || altoC <= 0) return
+        var w = anchoC; var h = altoC
+        if (vs.width > 0 && vs.height > 0) {
+            val r = vs.width * vs.pixelWidthHeightRatio / vs.height
+            if (anchoC.toFloat() / altoC > r) w = (altoC * r).toInt() else h = (anchoC / r).toInt()
+        }
+        val lp = tv.layoutParams as android.widget.FrameLayout.LayoutParams
+        if (lp.width != w || lp.height != h) { lp.width = w; lp.height = h; lp.gravity = android.view.Gravity.CENTER; tv.layoutParams = lp }
     }
 
     /** Formato de video del canal y decodificador en uso (tecla INFO, para diagnosticar). */
@@ -764,6 +824,7 @@ class MainActivity : AppCompatActivity() {
         if (!esReintento) { cortesVivo = 0; precarga.vaciar() }
         decodificadorVideo = ""
         usarVideoSoftware = c.url in videoSoftware
+        usarTextura(c.url in videoTextura)
         val anterior = sonando
         sonando = c
         adCanales.sonando = c
