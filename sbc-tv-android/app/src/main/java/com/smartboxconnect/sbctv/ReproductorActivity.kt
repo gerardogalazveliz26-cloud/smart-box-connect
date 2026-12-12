@@ -231,16 +231,12 @@ class ReproductorActivity : AppCompatActivity() {
                 .setTargetBufferBytes(32 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
             enVivo -> DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).build()
             gamaBaja -> CargaInteligente(
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(30_000, 120_000, 2_000, 2_000).setBackBuffer(15_000, true)
-                    .setTargetBufferBytes(bytesColchon.toInt()).setPrioritizeTimeOverSizeThresholds(false).build(),
-                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 60_000_000, maxBytes = bytesColchon,
+                minBufferMs = 30_000, maxBufferMs = 120_000, backBufferMs = 15_000, maxBytes = bytesColchon,
+                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 60_000_000,
             ).also { this@ReproductorActivity.carga = it }
             else -> CargaInteligente(
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(50_000, 240_000, 2_000, 2_000).setBackBuffer(30_000, true)
-                    .setTargetBufferBytes(bytesColchon.toInt()).setPrioritizeTimeOverSizeThresholds(false).build(),
-                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 90_000_000, maxBytes = bytesColchon,
+                minBufferMs = 50_000, maxBufferMs = 240_000, backBufferMs = 30_000, maxBytes = bytesColchon,
+                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 90_000_000,
             ).also { this@ReproductorActivity.carga = it }
         }
         val selector = DefaultTrackSelector(this).apply {

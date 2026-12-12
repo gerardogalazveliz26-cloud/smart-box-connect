@@ -7,6 +7,8 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.upstream.DefaultAllocator
+import androidx.media3.common.C
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.min
@@ -30,18 +32,24 @@ class Medidor : TransferListener {
  *  - si el servidor es más rápido que el video, empieza casi al instante (2,5 s) como siempre;
  *  - si es más lento o justo, junta antes el colchón necesario para ver ~10 minutos de corrido, en vez
  *    de reproducir 3 segundos y quedar «Cargando» una y otra vez.
- * El resto (cuánto cargar por adelantado, memoria) lo decide [base].
+ * El resto (cuánto cargar por adelantado, memoria) lo hace DefaultLoadControl, del que hereda.
  */
 @OptIn(UnstableApi::class)
 class CargaInteligente(
-    private val base: DefaultLoadControl,
+    minBufferMs: Int,
+    maxBufferMs: Int,
+    backBufferMs: Int,
+    /** Bytes que caben en el colchón. */
+    private val maxBytes: Long,
     private val inicioUs: Long,
     private val reanudarUs: Long,
-    /** Lo máximo que se hace esperar (debe caber en el colchón de [base]). */
+    /** Lo máximo que se hace esperar (debe caber en el colchón). */
     private val maxEsperaUs: Long,
-    /** Bytes que caben en el colchón de [base]. */
-    private val maxBytes: Long,
-) : LoadControl by base {
+) : DefaultLoadControl(
+    DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+    minBufferMs, maxBufferMs, (inicioUs / 1000).toInt(), (reanudarUs / 1000).toInt(),
+    maxBytes.toInt(), false, backBufferMs, true,
+) {
 
     @Volatile var velocidad = 0L
     @Volatile var tasaVideo = 0L
@@ -70,7 +78,7 @@ class CargaInteligente(
         progreso = (cargadoUs * 100 / necesario.coerceAtLeast(1)).toInt().coerceIn(0, 100)
         if (cargadoUs >= necesario) return true
         // Si el colchón se llenó y la carga se detuvo, se empieza igual (nunca se queda esperando para siempre).
-        return necesario > inicioUs && base.shouldStartPlayback(parameters) &&
+        return necesario > inicioUs && super.shouldStartPlayback(parameters) &&
             parameters.bufferedDurationUs >= min(necesario, maxEsperaUs) * 9 / 10
     }
 }
