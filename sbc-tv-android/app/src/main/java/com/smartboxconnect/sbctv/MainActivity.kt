@@ -1660,7 +1660,7 @@ class MainActivity : AppCompatActivity() {
         // Marco plateado con luces solo en TV/horizontal; en pantalla completa o vertical, video de borde a borde.
         val conMarco = !completa && !vertical
         pantalla.setBackgroundResource(if (conMarco) R.drawable.marco_video else R.color.negro)
-        val pad = if (conMarco) (10 * dp).toInt() else 0
+        val pad = if (conMarco) (8 * dp).toInt() else 0
         pantalla.setPadding(pad, pad, pad, pad)
         findViewById<View>(R.id.luzArriba).visibility = if (conMarco) View.VISIBLE else View.GONE
         findViewById<View>(R.id.luzAbajo).visibility = if (conMarco) View.VISIBLE else View.GONE

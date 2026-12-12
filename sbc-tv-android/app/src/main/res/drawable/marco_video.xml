@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Marco del video (TV/horizontal): bisel de titanio oscuro con canto fino, sin aro blanco brillante. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape><corners android:radius="34dp" /><solid android:color="#401EA0FF" /></shape></item>
+    <item><shape><corners android:radius="26dp" /><solid android:color="#261EA0FF" /></shape></item>
+    <item android:bottom="2dp" android:left="2dp" android:right="2dp" android:top="2dp">
+        <shape><corners android:radius="24dp" />
+            <gradient android:angle="270" android:startColor="#9AA8BC" android:centerColor="#3A4558" android:endColor="#66758B" /></shape>
+    </item>
     <item android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp">
-        <shape><corners android:radius="31dp" />
-            <gradient android:angle="270" android:startColor="#F4F7FC" android:centerColor="#7D899E" android:endColor="#D3DBE8" /></shape>
+        <shape><corners android:radius="23dp" />
+            <gradient android:angle="270" android:startColor="#252E3D" android:endColor="#0D1118" /></shape>
     </item>
-    <item android:bottom="6dp" android:left="6dp" android:right="6dp" android:top="6dp">
-        <shape><corners android:radius="28dp" />
-            <gradient android:angle="270" android:startColor="#3A4558" android:endColor="#151B26" /></shape>
-    </item>
-    <item android:bottom="9dp" android:left="9dp" android:right="9dp" android:top="9dp">
-        <shape><corners android:radius="24dp" /><solid android:color="#000000" />
-            <stroke android:width="1dp" android:color="#2C6FD0" /></shape>
+    <item android:bottom="7dp" android:left="7dp" android:right="7dp" android:top="7dp">
+        <shape><corners android:radius="19dp" /><solid android:color="#000000" />
+            <stroke android:width="1dp" android:color="#22FFFFFF" /></shape>
     </item>
 </layer-list>
