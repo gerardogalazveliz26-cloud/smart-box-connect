@@ -97,3 +97,20 @@ jobs:
           gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "SBC TV Voz $NAME (prueba)" \
             --notes "SBC TV Voz: versión para personas no videntes o con baja visión. Se instala aparte de SBC TV."
+
+      # Enlace fijo (para Downloader, web o WhatsApp): siempre la última SBC TV Voz compilada.
+      # https://github.com/<repo>/releases/download/sbc-tv-voz-descarga/sbc-tv-voz.apk
+      - name: Enlace fijo de descarga
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.apk.outputs.name }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag="sbc-tv-voz-descarga"
+          cp "out/$FILE" out/sbc-tv-voz.apk
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "SBC TV Voz: descarga (siempre la última versión)" \
+            --notes "Enlace fijo: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/sbc-tv-voz.apk"
+          gh release upload "$tag" out/sbc-tv-voz.apk --clobber
+          gh release edit "$tag" --notes "SBC TV Voz $NAME (en desarrollo). Enlace fijo: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/sbc-tv-voz.apk"
