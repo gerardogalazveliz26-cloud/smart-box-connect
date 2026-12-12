@@ -1,3 +1,4 @@
+• Mejor compatibilidad con TalkBack: la app avisa en voz alta el canal, si está cargando o sin señal, y los favoritos.
 • Corregido: las películas y series ya no se pegan. La app mide la velocidad del servidor y carga lo justo para verlas de corrido; si la conexión se corta, se reconecta sola en el mismo minuto.
 • Más rápido al abrir: la lista de canales aparece al instante y se actualiza sola en segundo plano.
 • Nuevo diseño premium: tonos grafito y titanio con detalles azul zafiro, botones redondos y parejos, accesos a Películas, Series y Deportes más elegantes, lista de canales más limpia y marco del video renovado.
