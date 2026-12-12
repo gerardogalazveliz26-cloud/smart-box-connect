@@ -27,6 +27,8 @@ import kotlin.math.hypot
  * - Doble toque manteniendo el dedo: pulsación larga (favoritos).
  * - Deslizar a la derecha / izquierda: siguiente / anterior en la pantalla.
  * - Deslizar arriba / abajo: lo decide la pantalla ([alDeslizarVertical]); si no, siguiente / anterior.
+ * - Arrastrar con dos dedos: mueve la lista (como TalkBack) y al soltar lee el primer canal visible.
+ * - Tocar con dos dedos sin moverlos: [alDosDedos] (hablarle a la app).
  */
 class ExploradorTactil(
     private val raiz: View,
@@ -56,6 +58,10 @@ class ExploradorTactil(
     private var mantenido = false
     private var ultimoToque = 0L
     private var dosDedos = false
+    private var moviendoDos = false
+    private var yDos = 0f
+    private var yDosInicio = 0f
+    private var desplazable: View? = null
     private val mantener = Runnable {
         mantenido = true
         elegidoVista()?.let { it.performLongClick() }
@@ -80,11 +86,25 @@ class ExploradorTactil(
                 if (segundoToque) handler.postDelayed(mantener, 550)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
-                if (e.pointerCount == 2 && e.eventTime - t0 < 300) dosDedos = true
                 handler.removeCallbacks(mantener)
+                if (e.pointerCount == 2 && !explorando) {
+                    dosDedos = true
+                    moviendoDos = false
+                    yDos = (e.getY(0) + e.getY(1)) / 2
+                    yDosInicio = yDos
+                    desplazable = buscarDesplazable(((e.getX(0) + e.getX(1)) / 2).toInt(), yDos.toInt())
+                }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (dosDedos) return true
+                if (dosDedos) {
+                    if (e.pointerCount >= 2) {
+                        val y = (e.getY(0) + e.getY(1)) / 2
+                        if (abs(y - yDosInicio) > quieto) moviendoDos = true
+                        if (moviendoDos) desplazable?.scrollBy(0, (yDos - y).toInt())
+                        yDos = y
+                    }
+                    return true
+                }
                 val d = hypot(e.x - x0, e.y - y0)
                 if (d > quieto) handler.removeCallbacks(mantener)
                 // Movimiento lento: se explora (un deslizamiento rápido es un gesto y se ve al soltar).
@@ -96,7 +116,9 @@ class ExploradorTactil(
                 if (dosDedos) {
                     dosDedos = false
                     ultimoToque = 0L
-                    if (e.eventTime - t0 < 600) alDosDedos?.invoke()
+                    if (moviendoDos) leerPrimeroVisible()
+                    else if (e.eventTime - t0 < 600) alDosDedos?.invoke()
+                    desplazable = null
                     return true
                 }
                 val dx = e.x - x0
@@ -176,6 +198,27 @@ class ExploradorTactil(
             for (i in v.childCount - 1 downTo 0) buscar(v.getChildAt(i), x, y)?.let { return it }
         }
         return v
+    }
+
+    /** La lista (o lo que se pueda desplazar) que está debajo de los dos dedos. */
+    private fun buscarDesplazable(x: Int, y: Int): View? {
+        var v: View? = buscar(raiz, x, y)
+        while (v != null && !(v.canScrollVertically(1) || v.canScrollVertically(-1))) v = v.parent as? View
+        return v
+    }
+
+    /** Después de mover la lista con dos dedos: lee el primer elemento que quedó a la vista. */
+    private fun leerPrimeroVisible() {
+        val g = desplazable as? ViewGroup ?: return
+        val zona = Rect()
+        if (!g.getGlobalVisibleRect(zona)) return
+        handler.post {
+            for (i in 0 until g.childCount) {
+                val h = g.getChildAt(i)
+                val rh = Rect()
+                if (h.isShown && h.getGlobalVisibleRect(rh) && rh.top >= zona.top && accionable(h)) { elegir(h); return@post }
+            }
+        }
     }
 
     private fun accionable(v: View) = v.isEnabled && (v.isClickable || v.isLongClickable || v is EditText)

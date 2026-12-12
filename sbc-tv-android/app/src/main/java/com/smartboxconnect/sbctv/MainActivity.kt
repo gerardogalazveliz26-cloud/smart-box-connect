@@ -270,8 +270,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         voz = Voz(this)
-        // El Modo Voz solo se enciende desde la app (Listas → Modo voz); nunca solo.
-        vozModo = prefs.vozModo
+        // SBC TV Voz (app aparte para personas ciegas): siempre con voz; el modo (TV Box o celular) se elige
+        // solo según el equipo y se puede cambiar en Listas. SBC TV normal: sin modo voz.
+        vozModo = if (BuildConfig.VOZ) {
+            prefs.vozModo ?: (if (Equipo.pareceTv(this)) VOZ_TV else VOZ_CELULAR).also { prefs.vozModo = it }
+        } else null
+        // Sin la pregunta «¿Dónde vas a usar SBC TV?» (no se puede contestar sin ver la pantalla).
+        if (BuildConfig.VOZ && prefs.modo == null) prefs.modo = if (vozModo == VOZ_TV) MODO_TV else MODO_CELULAR
         voz.vista = window.decorView
         voz.alHablar = { hablando -> if (::player.isInitialized) player.volume = if (hablando) 0.25f else 1f }
         voz.alFaltarVoz = { mostrarFaltaVoz() }
@@ -1359,7 +1364,7 @@ class MainActivity : AppCompatActivity() {
         if (completa) pantallaCompleta(false)
         val conteo = canales.groupingBy { it.categoria }.eachCount()
         adTiles.activa = categorias.getOrNull(catActual)
-        adTiles.items = listOf(Categorias.eventos to null) + Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
+        adTiles.items = (if (BuildConfig.VOZ) emptyList() else listOf(Categorias.eventos to null)) + Categorias.todas.filter { it.nombre != ADULTOS }.mapNotNull { c -> conteo[c.nombre]?.let { c to it } }
         val vertical = esVertical()
         val grid = findViewById<RecyclerView>(R.id.gridCategorias)
         grid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, if (vertical) 1 else 3)
@@ -1386,11 +1391,21 @@ class MainActivity : AppCompatActivity() {
         cont.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         if (cont.childCount == 0) {
             findViewById<ImageView>(R.id.ayudaMascota).load(R.drawable.mascota) { crossfade(false) }
-            listOf(
+            // SBC TV Voz: la ayuda es solo para personas ciegas (control remoto, dedo y voz).
+            if (BuildConfig.VOZ) {
+                findViewById<TextView>(R.id.ayudaPanelTitulo).setText(R.string.voz_ayuda_panel_titulo)
+                findViewById<TextView>(R.id.ayudaPanelSub).setText(R.string.voz_ayuda_panel_sub)
+            }
+            val tarjetas = if (BuildConfig.VOZ) listOf(
+                Triple(R.string.voz_ayuda_tv_titulo, R.array.voz_ayuda_tv, Triple(R.drawable.ic_cat_series, 0xFF2FA8FF.toInt(), 0xFF1565D8.toInt())),
+                Triple(R.string.voz_ayuda_cel_titulo, R.array.voz_ayuda_cel, Triple(R.drawable.ic_celular, 0xFFEC4899.toInt(), 0xFF9D174D.toInt())),
+                Triple(R.string.voz_ayuda_hablar_titulo, R.array.voz_ayuda_hablar, Triple(R.drawable.ic_cat_entretenimiento, 0xFF22C55E.toInt(), 0xFF15803D.toInt())),
+            ) else listOf(
                 Triple(R.string.ayuda_tv_titulo, R.array.ayuda_tv, Triple(R.drawable.ic_cat_series, 0xFF2FA8FF.toInt(), 0xFF1565D8.toInt())),
                 Triple(R.string.ayuda_celular_titulo, R.array.ayuda_celular, Triple(R.drawable.ic_celular, 0xFFEC4899.toInt(), 0xFF9D174D.toInt())),
                 Triple(R.string.ayuda_trucos_titulo, R.array.ayuda_trucos, Triple(R.drawable.ic_cat_entretenimiento, 0xFF22C55E.toInt(), 0xFF15803D.toInt())),
-            ).forEach { (titulo, pasos, estilo) ->
+            )
+            tarjetas.forEach { (titulo, pasos, estilo) ->
                 val t = LayoutInflater.from(this).inflate(R.layout.tarjeta_ayuda, cont, false)
                 val (icono, c1, c2) = estilo
                 t.findViewById<ImageView>(R.id.ayudaIcono).apply {
@@ -1423,6 +1438,8 @@ class MainActivity : AppCompatActivity() {
         (cont.parent as View).setPadding(pad, ((if (vertical) 64 else 16) * resources.displayMetrics.density).toInt(), pad, pad)
         panelAyuda.visibility = View.VISIBLE
         if (!gamaBaja) { panelAyuda.alpha = 0f; panelAyuda.animate().alpha(1f).setDuration(200).start() }
+        // Con voz: se lee la ayuda completa del modo en uso (Atrás la cierra).
+        if (voz.activo) voz.anunciar(ayudaVoz())
         findViewById<View>(R.id.scrollAyuda).requestFocus()
     }
 
@@ -1822,8 +1839,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Modo voz: Apagado, TV Box (control remoto) o Celular (pantalla táctil). */
     private fun elegirModoVoz() {
-        val modos = listOf(null, VOZ_TV, VOZ_CELULAR)
-        val nombres = arrayOf(getString(R.string.voz_opcion_apagado), getString(R.string.voz_modo_tv), getString(R.string.voz_modo_celular))
+        val modos = listOf(VOZ_TV, VOZ_CELULAR, null)
+        val nombres = arrayOf(getString(R.string.voz_modo_tv), getString(R.string.voz_modo_celular), getString(R.string.voz_opcion_apagado))
         val actual = modos.indexOf(vozModo).coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle(R.string.voz_titulo)
@@ -1835,7 +1852,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun cambiarModoVoz(modo: String?) {
         vozModo = modo
-        prefs.vozModo = modo
+        // «Apagado» es solo para probar: SBC TV Voz vuelve a encenderse al abrirla de nuevo.
+        if (modo != null) prefs.vozModo = modo
         voz.activo = modo != null
         adCanales.grande = modo != null
         if (modo == null) explorador.ocultarMarco()
@@ -1989,6 +2007,12 @@ class MainActivity : AppCompatActivity() {
             if (vertical) 0 else (58 * dp).toInt(), ((if (vertical) 48 else 58) * dp).toInt(), if (vertical) 1f else 0f,
         )
         findViewById<View>(R.id.divisorReloj).visibility = if (vertical) View.GONE else View.VISIBLE
+        // SBC TV Voz: solo lo que se puede usar sin ver (fuera Comunidad, +18, Transmitir y Eventos deportivos,
+        // que es una página web).
+        if (BuildConfig.VOZ) {
+            listOf(R.id.btnComunidad, R.id.btnAdultos, R.id.btnTransmitir, R.id.secEventos)
+                .forEach { findViewById<View>(it).visibility = View.GONE }
+        }
     }
 
     /* ---------------- Listas (fuentes) ---------------- */
@@ -2012,7 +2036,7 @@ class MainActivity : AppCompatActivity() {
             elegirModo(primeraVez = false)
         }
         // Modo Voz: lo enciende un familiar (o se enciende solo si el equipo usa TalkBack).
-        opciones += getString(R.string.voz_menu, getString(when (vozModo) {
+        if (BuildConfig.VOZ) opciones += getString(R.string.voz_menu, getString(when (vozModo) {
             VOZ_TV -> R.string.voz_modo_tv
             VOZ_CELULAR -> R.string.voz_modo_celular
             else -> R.string.voz_apagado

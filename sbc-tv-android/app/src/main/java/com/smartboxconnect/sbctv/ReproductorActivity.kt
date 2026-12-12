@@ -201,10 +201,10 @@ class ReproductorActivity : AppCompatActivity() {
         voz = Voz(this).apply {
             this.vista = window.decorView
             alHablar = { hablando -> if (::player.isInitialized) player.volume = if (hablando) 0.25f else 1f }
-            activo = Prefs(this@ReproductorActivity).vozModo != null
+            activo = BuildConfig.VOZ && Prefs(this@ReproductorActivity).vozModo != null
             vigilar(window.decorView)
         }
-        val vozCelular = Prefs(this).vozModo == VOZ_CELULAR
+        val vozCelular = BuildConfig.VOZ && Prefs(this).vozModo == VOZ_CELULAR
         explorador = ExploradorTactil(window.decorView, voz) { vozCelular && !voz.lectorActivo() }
         vista = findViewById(R.id.vodVideo)
         // Tocar el video: muestra los controles y dice qué se ve y en qué minuto va.

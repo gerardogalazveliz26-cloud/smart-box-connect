@@ -11,6 +11,11 @@ if (conCapturas) {
     apply(plugin = "app.cash.paparazzi")
 }
 
+// SBC TV Voz (app aparte, solo para personas ciegas o con baja visión): se compila con -Pvoz.
+// Mismo código, otro paquete (se instala junto a SBC TV) y su propia versión.
+val versionVoz = project.hasProperty("voz")
+val VERSION_VOZ = "1.0.0"
+
 val keystorePath: String? = System.getenv("SBCTV_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 fun ofuscar(texto: String): String {
     val clave = "SBC-TV-2026".toByteArray()
@@ -25,13 +30,17 @@ android {
     compileSdk = if (conCapturas) 35 else 36
 
     defaultConfig {
-        applicationId = "com.smartboxconnect.sbctv"
+        applicationId = if (versionVoz) "com.smartboxconnect.sbctv.voz" else "com.smartboxconnect.sbctv"
+        manifestPlaceholders["etiqueta"] = if (versionVoz) "SBC TV Voz" else "@string/app_name"
+        buildConfigField("boolean", "VOZ", versionVoz.toString())
         minSdk = 21
         targetSdk = 34
         // Cada compilación de GitHub Actions sube el número (1001 + n.º de ejecución): así cada cambio
         // publicado en main llega como actualización a los equipos (updates/sbc-tv.json).
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1001 + it } ?: 33
         versionName = "3.0.0"
+        // (El workflow lee la línea de arriba: la versión de SBC TV Voz va aparte.)
+        if (versionVoz) versionName = VERSION_VOZ
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
         // Canales que se suman de las cuentas Xtream por nombre («TVN|chile;Otro|pais»).
@@ -55,7 +64,8 @@ android {
         buildConfigField(
             "String",
             "ACTUALIZACION_URL",
-            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv.json\""
+            if (versionVoz) "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-voz.json\""
+            else "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv.json\""
         )
         buildConfigField(
             "String",

@@ -215,9 +215,39 @@
     <string name="voz_apagado">apagado</string>
     <string name="voz_modo_tv">TV Box (control remoto)</string>
     <string name="voz_modo_celular">Celular (pantalla táctil)</string>
-    <string name="voz_opcion_apagado">Apagado</string>
+    <string name="voz_opcion_apagado">Apagado (solo para pruebas, vuelve al abrir)</string>
     <string name="voz_sin_texto">Sin texto</string>
-    <string name="voz_ayuda_celular">Cómo se usa en el celular: toca la pantalla para escuchar lo que hay debajo del dedo, o arrastra el dedo despacio para explorar. Toca dos veces rápido para abrir lo elegido, y toca dos veces dejando el dedo apoyado para guardar un canal en favoritos. Desliza a la derecha o a la izquierda para pasar al siguiente o al anterior. Viendo un canal, desliza hacia arriba o hacia abajo para cambiar de canal y toca una vez para saber qué estás viendo. En la lista, deslizar arriba o abajo recorre los canales. El botón Atrás del celular vuelve. Para hablarle a SBC TV, toca la pantalla con dos dedos a la vez y di por ejemplo: pon el canal trece, pon TVN, siguiente o qué estoy viendo. Para apagar el modo voz: botón Listas, Modo voz, Apagado.</string>
+    <string name="voz_ayuda_panel_titulo">¿Cómo se usa SBC TV Voz?</string>
+    <string name="voz_ayuda_panel_sub">Para personas ciegas o con baja visión: todo se escucha.</string>
+    <string name="voz_ayuda_tv_titulo">Con el control remoto (TV Box)</string>
+    <string-array name="voz_ayuda_tv">
+        <item>Al abrir, suena el último canal en pantalla completa.</item>
+        <item>Arriba y abajo cambian de canal. También puedes marcar el número del canal.</item>
+        <item>OK te dice qué estás viendo, la categoría y la hora.</item>
+        <item>Atrás abre la lista de canales: arriba y abajo la recorren y OK pone el canal.</item>
+        <item>En la lista, mantén OK sobre un canal para guardarlo en favoritos.</item>
+        <item>Menú abre las opciones. Atrás dos veces seguidas sale de la app.</item>
+    </string-array>
+    <string name="voz_ayuda_cel_titulo">Con el dedo (celular)</string>
+    <string-array name="voz_ayuda_cel">
+        <item>Toca la pantalla: escuchas lo que hay debajo del dedo. Arrastra despacio para explorar.</item>
+        <item>Toca dos veces rápido, en cualquier parte, para abrir lo que escuchaste.</item>
+        <item>Desliza a la derecha o a la izquierda para pasar al siguiente o al anterior.</item>
+        <item>En la lista, desliza hacia arriba o hacia abajo para ir de canal en canal.</item>
+        <item>Para mover la lista rápido, arrástrala con dos dedos.</item>
+        <item>Viendo un canal, desliza arriba o abajo para cambiar de canal; un toque te dice qué estás viendo.</item>
+        <item>Doble toque dejando el dedo apoyado: guardar en favoritos. Atrás del celular vuelve.</item>
+    </string-array>
+    <string name="voz_ayuda_hablar_titulo">Háblale a SBC TV Voz</string>
+    <string-array name="voz_ayuda_hablar">
+        <item>TV Box: aprieta el micrófono del control o mantén OK viendo un canal.</item>
+        <item>Celular: toca la pantalla con dos dedos a la vez, sin moverlos.</item>
+        <item>Di el número o el nombre del canal: «pon el canal trece», «pon TVN».</item>
+        <item>También: siguiente, anterior, qué estoy viendo, qué hora es.</item>
+        <item>Súbele o bájale el volumen, silencio, guárdalo en favoritos, mis favoritos.</item>
+        <item>Di «ayuda» para escuchar todo lo que puedes pedir.</item>
+    </string-array>
+    <string name="voz_ayuda_celular">Cómo se usa en el celular: toca la pantalla para escuchar lo que hay debajo del dedo, o arrastra el dedo despacio para explorar. Toca dos veces rápido para abrir lo elegido, y toca dos veces dejando el dedo apoyado para guardar un canal en favoritos. Desliza a la derecha o a la izquierda para pasar al siguiente o al anterior. Viendo un canal, desliza hacia arriba o hacia abajo para cambiar de canal y toca una vez para saber qué estás viendo. En la lista, deslizar arriba o abajo recorre los canales. El botón Atrás del celular vuelve. Para mover la lista rápido, arrástrala con dos dedos. Para hablarle a SBC TV, toca la pantalla con dos dedos a la vez, sin moverlos, y di por ejemplo: pon el canal trece, pon TVN, siguiente o qué estoy viendo.</string>
     <string name="voz_menu_ayuda">Escuchar la ayuda del modo voz</string>
     <string name="voz_activado">Modo voz activado.</string>
     <string name="voz_desactivado">Modo voz apagado</string>

@@ -1,0 +1,99 @@
+name: SBC TV Voz (compilar APK para personas ciegas)
+
+# App aparte (com.smartboxconnect.sbctv.voz): mismo código que SBC TV, compilado con -Pvoz.
+# No toca SBC TV normal ni anuncia actualizaciones a sus clientes.
+on:
+  push:
+    paths:
+      - 'sbc-tv-android/**'
+      - '.github/workflows/sbc-tv-voz.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sbc-tv-voz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sbc-tv-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Preparar la firma
+        env:
+          KEYSTORE_B64: ${{ secrets.SBCTV_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sbctv.jks"
+          else
+            cp "$GITHUB_WORKSPACE/.github/firma/sbctv.jks" "$RUNNER_TEMP/sbctv.jks"
+          fi
+          echo "SBCTV_KEYSTORE_PATH=$RUNNER_TEMP/sbctv.jks" >> "$GITHUB_ENV"
+
+      # Las mismas listas del panel que SBC TV.
+      - name: Clave del panel (comprobada con las listas)
+        env:
+          SBCTV_CLAVE_PANEL: ${{ secrets.SBCTV_CLAVE_PANEL }}
+        run: |
+          python3 -m pip install --quiet cryptography
+          python3 herramientas/clave_panel.py elegir
+
+      - name: Probar y compilar SBC TV Voz
+        env:
+          SBCTV_KEYSTORE_PASSWORD: ${{ secrets.SBCTV_KEYSTORE_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+          SBCTV_KEY_ALIAS: ${{ secrets.SBCTV_KEY_ALIAS || 'sbctv' }}
+          SBCTV_KEY_PASSWORD: ${{ secrets.SBCTV_KEY_PASSWORD || 'FQepXZazrZguHKn8KBHKcB4A' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace -Pvoz testReleaseUnitTest assembleRelease
+          aapt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt"
+          "$aapt" dump badging app/build/outputs/apk/release/app-release.apk | head -3
+          "$aapt" dump badging app/build/outputs/apk/release/app-release.apk | grep -q "package: name='com.smartboxconnect.sbctv.voz'" \
+            || { echo "El paquete no es com.smartboxconnect.sbctv.voz"; exit 1; }
+
+      - name: Verificar que la APK lee las listas del panel
+        run: python3 herramientas/clave_panel.py verificar app/build/outputs/apk/release/app-release.apk
+
+      - name: Preparar el APK
+        id: apk
+        run: |
+          set -euo pipefail
+          name=$(grep -oP 'VERSION_VOZ\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          code=$((1001 + GITHUB_RUN_NUMBER))
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/sbc-tv-voz-$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "file=sbc-tv-voz-$name.apk" >> "$GITHUB_OUTPUT"
+          sha256sum "out/sbc-tv-voz-$name.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbc-tv-voz-apk
+          path: sbc-tv-android/out/*.apk
+
+      # Siempre como versión de prueba (pre-release) mientras se valida con personas ciegas.
+      - name: Publicar en Releases (prueba)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.apk.outputs.name }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          tag="sbc-tv-voz-v$NAME-r${{ steps.apk.outputs.code }}-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "SBC TV Voz $NAME (prueba)" \
+            --notes "SBC TV Voz: versión para personas ciegas o con baja visión. Se instala aparte de SBC TV."
