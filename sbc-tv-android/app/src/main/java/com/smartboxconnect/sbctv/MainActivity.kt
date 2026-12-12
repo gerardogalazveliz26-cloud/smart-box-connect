@@ -256,6 +256,7 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
         videoSoftware = prefs.videoSoftware
         videoTextura = prefs.videoTextura
+        sinHls = prefs.sinHls
         senal.putAll(prefs.senal)
         gamaBaja = Equipo.gamaBaja(this)
         modoTv = prefs.modo?.let { it == MODO_TV } ?: Equipo.pareceTv(this)
@@ -685,6 +686,14 @@ class MainActivity : AppCompatActivity() {
                     player.prepare()
                     return
                 }
+                // El servidor no entrega el canal en HLS: se vuelve al .ts de siempre y se recuerda.
+                val cHls = sonando
+                if (cHls != null && probandoHls && (error.errorCode in 2000..2999 || error.errorCode in 3000..3999)) {
+                    Xtream.hls(cHls.url)?.let { Uri.parse(it).host }?.let { h -> sinHls = sinHls + h; prefs.sinHls = sinHls }
+                    probandoHls = false
+                    reproducir(cHls, esReintento = true)
+                    return
+                }
                 // Canal Xtream que no abre: se prueba la otra forma de su dirección (con o sin «/live/»).
                 val c = sonando
                 if (c != null && error.errorCode in 2000..2999 && c.url !in probadasAlternativa) {
@@ -728,6 +737,10 @@ class MainActivity : AppCompatActivity() {
             else -> estado(getString(R.string.video_no_compatible) + "\n" + infoTecnica())
         }
     }
+
+    /** Servidores Xtream sin HLS (se recuerdan) y si el canal actual se está probando en HLS. */
+    private var sinHls: Set<String> = emptySet()
+    private var probandoHls = false
 
     /** Canales que se dibujan en TextureView (se recuerdan entre sesiones). */
     private var videoTextura: Set<String> = emptySet()
@@ -843,7 +856,11 @@ class MainActivity : AppCompatActivity() {
         http.setDefaultRequestProperties(
             if (c.referer.isNotBlank()) mapOf("Referer" to c.referer) else emptyMap()
         )
-        val urlReal = urlAlternativa[c.url] ?: c.url
+        // Canal Xtream en .ts: se pide primero en HLS (colchón y trozos en paralelo); si el servidor no lo
+        // entrega, se vuelve solo al .ts (ver onPlayerError) y ese servidor queda recordado.
+        val enHls = urlAlternativa[c.url] == null && Xtream.hls(c.url)?.takeIf { Uri.parse(it).host !in sinHls }
+        val urlReal = urlAlternativa[c.url] ?: enHls ?: c.url
+        probandoHls = enHls != null
         val item = MediaItem.Builder().setUri(urlReal).apply {
             if (urlReal.contains("m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
             // En vivo: unos segundos detrás del vivo real (colchón contra cortes), sin acelerar ni frenar el video.

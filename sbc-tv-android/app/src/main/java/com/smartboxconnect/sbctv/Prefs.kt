@@ -63,6 +63,11 @@ class Prefs(ctx: Context) {
         get() = sp.getStringSet("video_software", emptySet())?.toSet() ?: emptySet()
         set(v) = sp.edit().putStringSet("video_software", HashSet(v)).apply()
 
+    /** Servidores Xtream que no entregan HLS: con ellos los canales se piden en .ts directamente. */
+    var sinHls: Set<String>
+        get() = sp.getStringSet("sin_hls", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("sin_hls", HashSet(v)).apply()
+
     /** Canales que se ven dibujando el video en TextureView (equipos donde la pantalla normal queda negra). */
     var videoTextura: Set<String>
         get() = sp.getStringSet("video_textura", emptySet())?.toSet() ?: emptySet()

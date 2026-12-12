@@ -93,6 +93,18 @@ object Xtream {
         return if (live.isNotEmpty()) "$base/$usuario/$clave/$id" else "$base/live/$usuario/$clave/$id${ext.ifEmpty { ".ts" }}"
     }
 
+    /**
+     * El mismo canal Xtream en HLS («/live/usuario/clave/123.m3u8»): llega en trozos, así el reproductor
+     * puede tener colchón y bajar varios a la vez. Null si no es un canal Xtream en .ts o sin extensión.
+     */
+    fun hls(url: String): String? {
+        val m = Regex("^(https?://[^/]+)/(live/)?([^/]+)/([^/]+)/(\\d+)(\\.ts)?$", RegexOption.IGNORE_CASE).find(url.trim())
+            ?: return null
+        val (base, _, usuario, clave, id) = m.destructured
+        if (usuario.equals("movie", true) || usuario.equals("series", true) || usuario.equals("hls", true)) return null
+        return "$base/live/$usuario/$clave/$id.m3u8"
+    }
+
     /** Enlace de UN canal de una cuenta Xtream: http://servidor:puerto/[live/]usuario/clave/123[.ts] */
     private val CANAL = Regex("^(https?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/\\d+(?:\\.\\w+)?$", RegexOption.IGNORE_CASE)
 
