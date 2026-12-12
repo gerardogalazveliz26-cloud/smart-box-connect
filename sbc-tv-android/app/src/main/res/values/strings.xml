@@ -286,5 +286,11 @@
     <string name="voz_pausa">Pausa</string>
     <string name="voz_reproduciendo">Reproduciendo</string>
     <string name="voz_posicion">Minuto %1$d de %2$d</string>
+    <string name="voz_dentro_peliculas">Estás dentro de Películas. Usa las flechas para elegir una película y OK para abrirla. Atrás vuelve a la TV.</string>
+    <string name="voz_dentro_series">Estás dentro de Series. Usa las flechas para elegir una serie y OK para abrirla. Atrás vuelve a la TV.</string>
+    <string name="voz_dentro_peliculas_cel">Estás dentro de Películas. Desliza a la derecha para pasar de una película a otra y toca dos veces para abrirla. Atrás vuelve a la TV.</string>
+    <string name="voz_dentro_series_cel">Estás dentro de Series. Desliza a la derecha para pasar de una serie a otra y toca dos veces para abrirla. Atrás vuelve a la TV.</string>
+    <string name="voz_ficha">%1$s. Para verla, elige Ver.</string>
+    <string name="voz_volviste_tv">Volviste a la TV.</string>
     <string name="voz_vod_error">No se pudo reproducir. Presiona Atrás para volver.</string>
 </resources>

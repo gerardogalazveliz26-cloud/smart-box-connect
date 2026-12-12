@@ -193,7 +193,7 @@ class Voz(ctx: Context) : TextToSpeech.OnInitListener {
     /** Lee en voz alta lo que recibe el foco dentro de una ventana (la pantalla principal o un diálogo). */
     fun vigilar(raiz: View) {
         raiz.viewTreeObserver.addOnGlobalFocusChangeListener { _, nueva ->
-            if (nueva != null) leerFoco(describir(nueva))
+            if (nueva != null && leible(nueva)) leerFoco(describir(nueva))
         }
     }
 
@@ -241,6 +241,13 @@ class Voz(ctx: Context) : TextToSpeech.OnInitListener {
     }
 
     companion object {
+        /**
+         * Solo se lee lo que se puede elegir o un texto: una lista o un contenedor que recibe el foco de paso
+         * (por ejemplo, las filas de Películas) no se lee entero, porque diría todo lo que hay en pantalla.
+         */
+        fun leible(v: View): Boolean =
+            v.isClickable || v.isLongClickable || v is TextView || !v.contentDescription.isNullOrBlank()
+
         /** Símbolos que la voz leería mal («★» se oye como «estrella negra»). */
         fun paraDecir(texto: String): String =
             texto.replace("★", "").replace(Regex("\\s*·\\s*"), ", ").replace(Regex("\\s+"), " ").trim()

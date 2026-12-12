@@ -228,6 +228,11 @@ class PantallaCatalogo(
 
     val visible get() = panel.visibility == View.VISIBLE
 
+    /** Avisos para el Modo Voz: al entrar (true = series), al salir y al abrir la ficha de un título. */
+    var alAbrir: ((series: Boolean) -> Unit)? = null
+    var alSalir: (() -> Unit)? = null
+    var alAbrirFicha: ((Titulo) -> Unit)? = null
+
     /** Tamaños según la pantalla: celular vertical (3 portadas a lo ancho) o TV/horizontal. */
     private fun medidas(): Triple<Int, Int, Int> {
         val ancho = act.resources.displayMetrics.widthPixels
@@ -262,17 +267,21 @@ class PantallaCatalogo(
         act.findViewById<View>(R.id.catCabecera).setPadding(((if (vertical) 16 else 28) * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
         filas.setPadding(((if (vertical) 12 else 22) * dp).toInt(), 0, 0, (28 * dp).toInt())
         buscar.setText("")
+        val yaAbierto = panel.visibility == View.VISIBLE
         panel.visibility = View.VISIBLE
         pintar()
+        if (!yaAbierto) alAbrir?.invoke(series)
         filas.post { filas.requestFocus() }
     }
 
     fun cerrar() {
-        val eraAdultos = modoAdultos && panel.visibility == View.VISIBLE
+        val estabaAbierto = panel.visibility == View.VISIBLE
+        val eraAdultos = modoAdultos && estabaAbierto
         detalle.visibility = View.GONE
         panel.visibility = View.GONE
         abierto = null
         if (eraAdultos) { modoAdultos = false; alCerrar(true) }
+        if (estabaAbierto) alSalir?.invoke()
     }
 
     /** Atrás: primero cierra la ficha, luego el catálogo. Devuelve false si no había nada abierto. */
@@ -338,6 +347,7 @@ class PantallaCatalogo(
         detalle.visibility = View.VISIBLE
         act.findViewById<View>(R.id.detScroll).scrollTo(0, 0)
         mostrarDetalle(t, recargar = true)
+        alAbrirFicha?.invoke(t)
         act.findViewById<View>(R.id.detVer).post { act.findViewById<View>(R.id.detVer).requestFocus() }
     }
 

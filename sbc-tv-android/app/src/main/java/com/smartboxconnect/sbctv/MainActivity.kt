@@ -382,6 +382,24 @@ class MainActivity : AppCompatActivity() {
             // Al salir del catálogo +18 se vuelve a pedir la clave (salvo que se esté en los canales +18).
             if (eraAdultos && categorias.getOrNull(catActual) != ADULTOS) adultosDesbloqueado = false
         }
+        // SBC TV Voz: al entrar a Películas o Series se deja la TV (silencio total, sin avisos del canal)
+        // y solo se dice dónde se está; al salir, vuelve el canal que se estaba viendo.
+        pantallaCatalogo.alAbrir = { series ->
+            if (BuildConfig.VOZ) dejarTv()
+            voz.anunciar(getString(when {
+                vozModo == VOZ_CELULAR && series -> R.string.voz_dentro_series_cel
+                vozModo == VOZ_CELULAR -> R.string.voz_dentro_peliculas_cel
+                series -> R.string.voz_dentro_series
+                else -> R.string.voz_dentro_peliculas
+            }))
+        }
+        pantallaCatalogo.alSalir = {
+            if (BuildConfig.VOZ) volverATv()
+        }
+        pantallaCatalogo.alAbrirFicha = { t ->
+            val datos = listOf(t.nombre, t.anio, t.categoria).filter { it.isNotBlank() }.joinToString(", ")
+            voz.anunciar(getString(R.string.voz_ficha, datos))
+        }
         findViewById<View>(R.id.secPeliculas).setOnClickListener { pantallaCatalogo.abrir(series = false) }
         transmision = Transmision(
             this, findViewById(R.id.botonCast),
@@ -1827,6 +1845,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** SBC TV Voz: deja la TV en vivo (Películas y Series): sin sonido del canal ni avisos de carga o señal. */
+    private fun dejarTv() {
+        handler.removeCallbacks(reintentar)
+        handler.removeCallbacks(vigilarCarga)
+        handler.removeCallbacks(vigilarVideo)
+        handler.removeCallbacks(avisoCargando)
+        avisadoSinSenal = false
+        player.stop()
+        pbCargando.visibility = View.GONE
+    }
+
+    /** Al salir de Películas o Series vuelve el canal que se estaba viendo. */
+    private fun volverATv() {
+        val c = sonando
+        if (c == null) { voz.anunciar(getString(R.string.voz_volviste_tv)); return }
+        voz.anunciar(getString(R.string.voz_volviste_tv) + " " + getString(R.string.voz_canal, c.numero, c.nombre))
+        reproducir(c, esReintento = true)
+    }
+
     /** «¿Qué estoy viendo?»: canal, categoría, país, si es favorito y la hora. */
     private fun decirQueSeVe(c: Canal) = voz.anunciar(textoQueSeVe(c))
 
@@ -2361,7 +2398,9 @@ class MainActivity : AppCompatActivity() {
         alAbrir = true
         programarRevisionActualizacion(2_500)
         // Mientras se transmite a la TV, el celular no reproduce.
-        if (sonando != null && !(::transmision.isInitialized && transmision.transmitiendo)) { player.prepare(); player.play() }
+        // SBC TV Voz: al volver de una película a Películas/Series, la TV sigue en silencio hasta salir.
+        val enCatalogo = BuildConfig.VOZ && ::pantallaCatalogo.isInitialized && pantallaCatalogo.visible
+        if (sonando != null && !enCatalogo && !(::transmision.isInitialized && transmision.transmitiendo)) { player.prepare(); player.play() }
         // Al volver a la app se revisa el panel; luego cada 15 minutos.
         handler.removeCallbacks(revisarPanel)
         if (iniciado) revisarPanel.run() else handler.postDelayed(revisarPanel, REVISAR_PANEL_MS)
