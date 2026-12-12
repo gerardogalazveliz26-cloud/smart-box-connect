@@ -210,7 +210,7 @@ class DescargaParalela private constructor(
                     // Este servidor no aguanta varias conexiones: una sola desde aquí y en adelante.
                     soloUna += host
                     val c = e.cause
-                    motivo = "trozo falló: " + (if (c is HttpDataSource.InvalidResponseCodeException) "HTTP ${c.responseCode}" else c?.javaClass?.simpleName.orEmpty())
+                    motivo = "trozo falló: " + (if (c is HttpDataSource.InvalidResponseCodeException) "HTTP ${c.responseCode}" else (c?.message ?: c?.javaClass?.simpleName).orEmpty().take(60))
                     return pasarASimple(inicioDe(actual), buffer, offset, length)
                 }
                 buf = datos

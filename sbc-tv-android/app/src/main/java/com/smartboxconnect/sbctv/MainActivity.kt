@@ -2051,6 +2051,13 @@ class MainActivity : AppCompatActivity() {
         player.stop()
     }
 
+    @Deprecated("Se usa para el permiso de guardar descargas en Android 9 o anterior")
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        GuardarVideos.alResponderPermiso(this, requestCode, grantResults)
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         player.release()

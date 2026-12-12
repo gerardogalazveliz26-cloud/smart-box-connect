@@ -1,5 +1,5 @@
-• Películas y series de corrido: se descargan por varias conexiones a la vez (muchos servidores limitan cada conexión) y la app carga lo justo para no cortarse.
+• Descarga películas y temporadas completas a la carpeta Download/SBC TV para verlas sin internet.
+• Películas y series de corrido: se descargan por varias conexiones a la vez y la app carga lo justo para no cortarse.
 • Muestra «Cargando para verla de corrido… %» y avisa si el servidor de un video está lento.
 • Si la conexión se corta o el servidor se queda pegado, se reconecta solo en el mismo minuto.
-• Adelantar y retroceder es más rápido.
 • La lista de canales aparece al instante al abrir la app y se actualiza sola en segundo plano.

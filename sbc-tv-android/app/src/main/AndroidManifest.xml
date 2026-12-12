@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Solo Android 9 o anterior: guardar películas y capítulos descargados en la carpeta Download. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <!-- Actualizaciones dentro de la app: descarga la versión nueva y abre el instalador del sistema. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

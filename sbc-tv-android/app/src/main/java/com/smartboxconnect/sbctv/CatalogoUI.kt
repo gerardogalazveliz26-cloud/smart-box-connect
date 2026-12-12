@@ -380,6 +380,12 @@ class PantallaCatalogo(
             val pos = progreso.posicion(t.url)
             ver.text = if (pos > 15_000) act.getString(R.string.cat_continuar, tiempo(pos)) else act.getString(R.string.cat_ver_ahora)
             ver.setOnClickListener { ReproductorActivity.abrir(act, t.id, t.nombre, listOf(t.nombre to t.url), t.userAgent, t.referer) }
+            act.findViewById<TextView>(R.id.detDescargar).apply {
+                visibility = View.VISIBLE
+                text = act.getString(R.string.desc_boton)
+                val nombre = if (t.anio.isNotBlank() && t.anio !in t.nombre) "${t.nombre} (${t.anio})" else t.nombre
+                setOnClickListener { GuardarVideos.descargar(act, listOf(nombre to t.url), t.userAgent, t.referer) }
+            }
             if (recargar && "/movie/" in t.url) cargarFicha(t)
             return
         }
@@ -430,7 +436,8 @@ class PantallaCatalogo(
         val ver = act.findViewById<TextView>(R.id.detVer)
         val temporadasScroll = act.findViewById<View>(R.id.detTemporadasScroll)
         val contTemp = act.findViewById<LinearLayout>(R.id.detTemporadas)
-        if (caps.isEmpty()) { ver.text = act.getString(R.string.cat_ver_ahora); ver.setOnClickListener(null); return }
+        val descargar = act.findViewById<TextView>(R.id.detDescargar)
+        if (caps.isEmpty()) { ver.text = act.getString(R.string.cat_ver_ahora); ver.setOnClickListener(null); descargar.visibility = View.GONE; return }
         // Dónde quedó: el último capítulo visto de esta serie (si no, el primero).
         val visto = progreso.vistos().firstOrNull { it.tituloId == t.id }
         val desde = visto?.let { v -> caps.indexOfFirst { it.url == v.url } }?.takeIf { it >= 0 } ?: 0
@@ -447,6 +454,15 @@ class PantallaCatalogo(
             chip.isActivated = n == temporada
             chip.setOnClickListener { temporada = n; pintarCapitulos(t) }
             contTemp.addView(chip)
+        }
+        // Descarga la temporada que se está viendo, capítulo por capítulo, a Download/SBC TV.
+        descargar.visibility = View.VISIBLE
+        descargar.text = act.getString(R.string.desc_boton_temporada, temporada)
+        descargar.setOnClickListener {
+            val lista = caps.filter { it.temporada == temporada }.map { c ->
+                "%s T%02dE%02d".format(t.nombre, c.temporada, c.numero) + (if (c.nombre.isNotBlank() && c.nombre != t.nombre) " ${c.nombre}" else "") to c.url
+            }
+            GuardarVideos.descargar(act, lista, t.userAgent, t.referer)
         }
         val cont = act.findViewById<LinearLayout>(R.id.detCapitulos)
         cont.removeAllViews()
