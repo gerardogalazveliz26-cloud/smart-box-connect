@@ -36,6 +36,8 @@ android {
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
         // Canales que se suman de las cuentas Xtream por nombre («TVN|chile;Otro|pais»).
         buildConfigField("String", "INCLUIR", "\"${(project.findProperty("sbctv.incluir") as String?).orEmpty().replace("\"", "")}\"")
+        // Versión de prueba (compilada desde una rama, no main): muestra el medidor de velocidad del reproductor.
+        buildConfigField("boolean", "PRUEBA", ((System.getenv("GITHUB_REF_NAME") ?: "main") != "main").toString())
         buildConfigField("boolean", "CATEGORIAS", (project.findProperty("sbctv.categorias") as String? ?: "true").toBoolean().toString())
         // Clave del panel (secreto SBCTV_CLAVE_PANEL): descifra las listas que se administran desde panel/sbc-tv.html.
         buildConfigField("String", "CLAVE_PANEL", "\"${ofuscar(System.getenv("SBCTV_CLAVE_PANEL").orEmpty().trim())}\"")

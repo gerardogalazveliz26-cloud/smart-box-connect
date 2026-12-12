@@ -103,6 +103,31 @@ class ReproductorActivity : AppCompatActivity() {
         }
     }
 
+    /** Solo en versiones de prueba: velocidad del servidor, peso del video, colchón y cortes. */
+    private var medidorVisible: TextView? = null
+    private var cortes = 0
+    private var estabaCargando = false
+
+    private fun mostrarMedidor(cargando: Boolean) {
+        if (!BuildConfig.PRUEBA) return
+        val tv = medidorVisible ?: TextView(this).apply {
+            setTextColor(0xFFFFFFFF.toInt()); textSize = 13f
+            setBackgroundColor(0xAA000000.toInt()); setPadding(16, 8, 16, 8)
+            (vista.parent as android.view.ViewGroup).addView(this, android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM or android.view.Gravity.START).apply { setMargins(24, 0, 0, 120) })
+            medidorVisible = this
+        }
+        if (cargando && !estabaCargando && player.currentPosition > 0) cortes++
+        estabaCargando = cargando
+        val mbps = { v: Long -> if (v <= 0) "?" else "%.1f".format(v / 1_000_000.0) }
+        val colchon = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
+        val necesario = (carga?.necesarioUs(true) ?: 0) / 1_000_000
+        tv.text = "Servidor ${mbps(carga?.velocidad ?: 0)} Mbps · Video ${mbps(carga?.tasaVideo ?: 0)} Mbps\n" +
+            "Colchón ${colchon}s (pide ${necesario}s) · Cortes $cortes" +
+            (player.videoFormat?.let { "\n${it.sampleMimeType?.substringAfter('/')} ${it.width}x${it.height}" } ?: "")
+    }
+
     private fun medir() {
         val ahora = System.currentTimeMillis()
         val bytes = medidor.bytes.get()
@@ -122,6 +147,7 @@ class ReproductorActivity : AppCompatActivity() {
         if (tramo >= 4_000 && bytes > tramoBytes) carga?.tasaVideo = (bytes - tramoBytes) * 8_000 / tramo
 
         val cargando = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
+        mostrarMedidor(cargando)
         if (cargando) {
             if (cargandoDesde == 0L) cargandoDesde = ahora
             val sinDatos = ahora - max(ultimoByteCuando, cargandoDesde)
