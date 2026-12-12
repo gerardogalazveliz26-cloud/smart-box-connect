@@ -1,4 +1,5 @@
-• Películas y series más fluidas: carga más video por adelantado y no se pegan cada pocos segundos.
+• Películas y series de corrido: la app mide la velocidad del servidor y carga lo justo para verla sin cortes (empieza al instante si la conexión alcanza).
+• Muestra «Cargando para verla de corrido… %» mientras prepara.
 • Si la conexión se corta o el servidor se queda pegado, se reconecta solo en el mismo minuto.
 • Adelantar y retroceder es más rápido.
 • La lista de canales aparece al instante al abrir la app y se actualiza sola en segundo plano.

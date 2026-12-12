@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
 
 /**
  * Reproductor de películas y capítulos: controles para adelantar y retroceder, retoma donde quedó
@@ -74,21 +75,63 @@ class ReproductorActivity : AppCompatActivity() {
     private var reconexiones = 0
     /** Desde cuándo está detenido cargando (0 = no está cargando). */
     private var cargandoDesde = 0L
-    private var posicionAlCargar = 0L
+
+    /** Medición de la velocidad del servidor y del peso del video (para [carga]). */
+    private val medidor = Medidor()
+    private var carga: CargaInteligente? = null
+    private val muestras = ArrayDeque<Pair<Long, Long>>()
+    private var ultimoByte = 0L
+    private var ultimoByteCuando = 0L
+    private var tramoBytes = 0L
+    private var tramoPos = 0L
+
+    /** Empieza a medir de nuevo el peso del video (al abrir, adelantar o reconectar). */
+    private fun nuevoTramo(pos: Long) {
+        tramoBytes = medidor.bytes.get(); tramoPos = pos
+        muestras.clear()
+    }
 
     /**
-     * Vigilante: muchos servidores IPTV dejan la conexión «colgada» sin cortarla. Si el video lleva
-     * [ATASCO_MS] cargando sin avanzar, se reconecta en el mismo punto en vez de esperar indefinidamente.
+     * Cada segundo: mide la velocidad real del servidor y cuánto pesa el video, actualiza
+     * «Cargando… N %» y, si el servidor deja la conexión colgada (no llega ningún dato en [ATASCO_MS]),
+     * reconecta en el mismo punto en vez de esperar indefinidamente.
      */
     private val vigilante = object : Runnable {
         override fun run() {
-            if (::player.isInitialized && player.playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
-                val ahora = System.currentTimeMillis()
-                if (cargandoDesde == 0L) { cargandoDesde = ahora; posicionAlCargar = player.currentPosition }
-                else if (ahora - cargandoDesde > ATASCO_MS && player.currentPosition == posicionAlCargar) reconectar()
-            } else cargandoDesde = 0L
-            handler.postDelayed(this, 2_000)
+            if (::player.isInitialized) medir()
+            handler.postDelayed(this, 1_000)
         }
+    }
+
+    private fun medir() {
+        val ahora = System.currentTimeMillis()
+        val bytes = medidor.bytes.get()
+        if (bytes != ultimoByte) { ultimoByte = bytes; ultimoByteCuando = ahora }
+        // Velocidad: solo mientras está descargando (con el colchón lleno no llegan datos y no cuenta).
+        if (player.isLoading) {
+            muestras.addLast(ahora to bytes)
+            while (muestras.size > 2 && ahora - muestras.first().first > 12_000) muestras.removeFirst()
+            if (muestras.size >= 3) {
+                val (t0, b0) = muestras.first()
+                val dt = ahora - t0
+                if (dt >= 2_000) carga?.velocidad = (bytes - b0) * 8_000 / dt
+            }
+        } else muestras.clear()
+        // Peso del video: bytes descargados / segundos de video que representan.
+        val tramo = player.bufferedPosition - tramoPos
+        if (tramo >= 4_000 && bytes > tramoBytes) carga?.tasaVideo = (bytes - tramoBytes) * 8_000 / tramo
+
+        val cargando = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
+        if (cargando) {
+            if (cargandoDesde == 0L) cargandoDesde = ahora
+            val sinDatos = ahora - max(ultimoByteCuando, cargandoDesde)
+            if (sinDatos > ATASCO_MS) { reconectar(); return }
+            if (ahora - cargandoDesde > 800 && reconexiones == 0) {
+                val p = carga?.progreso ?: 0
+                tvEstado.text = if (p in 1..99) getString(R.string.vod_cargando_pct, p) else getString(R.string.vod_cargando)
+                tvEstado.visibility = View.VISIBLE
+            }
+        } else cargandoDesde = 0L
     }
 
     private val guardarCada = object : Runnable {
@@ -147,23 +190,32 @@ class ReproductorActivity : AppCompatActivity() {
             .readTimeout(if (enVivo) 30 else 15, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
-        val http = OkHttpDataSource.Factory(cliente).setUserAgent(userAgent)
+        val http = OkHttpDataSource.Factory(cliente).setUserAgent(userAgent).setTransferListener(medidor)
         if (referer.isNotBlank()) http.setDefaultRequestProperties(mapOf("Referer" to referer))
         // Películas y series: colchón grande (los servidores IPTV entregan a tirones) y, tras un corte,
         // se espera a juntar 8 s antes de seguir, para no pegarse cada pocos segundos.
         // Se guardan los últimos segundos vistos: retroceder un poco es instantáneo.
         // En vivo (deportes) se mantiene el colchón corto de antes.
-        val carga = when {
+        // Memoria para el colchón: un tercio de la que Android da a la app (con tope), para no quedarse sin memoria.
+        val memoria = (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).largeMemoryClass * 1024L * 1024
+        val bytesColchon = (memoria / 3).coerceIn(32L * 1024 * 1024, if (gamaBaja) 64L * 1024 * 1024 else 160L * 1024 * 1024)
+        val control: androidx.media3.exoplayer.LoadControl = when {
             enVivo && gamaBaja -> DefaultLoadControl.Builder()
                 .setBufferDurationsMs(15_000, 30_000, 2_000, 4_000)
                 .setTargetBufferBytes(32 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
             enVivo -> DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).build()
-            gamaBaja -> DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30_000, 90_000, 2_500, 8_000).setBackBuffer(15_000, true)
-                .setTargetBufferBytes(48 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
-            else -> DefaultLoadControl.Builder()
-                .setBufferDurationsMs(45_000, 150_000, 2_500, 8_000).setBackBuffer(30_000, true)
-                .setTargetBufferBytes(96 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).build()
+            gamaBaja -> CargaInteligente(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(30_000, 120_000, 2_000, 2_000).setBackBuffer(15_000, true)
+                    .setTargetBufferBytes(bytesColchon.toInt()).setPrioritizeTimeOverSizeThresholds(false).build(),
+                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 60_000_000, maxBytes = bytesColchon,
+            ).also { this@ReproductorActivity.carga = it }
+            else -> CargaInteligente(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(50_000, 240_000, 2_000, 2_000).setBackBuffer(30_000, true)
+                    .setTargetBufferBytes(bytesColchon.toInt()).setPrioritizeTimeOverSizeThresholds(false).build(),
+                inicioUs = 2_000_000, reanudarUs = 6_000_000, maxEsperaUs = 90_000_000, maxBytes = bytesColchon,
+            ).also { this@ReproductorActivity.carga = it }
         }
         val selector = DefaultTrackSelector(this).apply {
             if (gamaBaja) setParameters(buildUponParameters().setMaxVideoSize(1280, 720))
@@ -176,7 +228,7 @@ class ReproductorActivity : AppCompatActivity() {
                     // Cortes breves de red: se reintenta varias veces antes de dar error.
                     .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
             )
-            .setLoadControl(carga)
+            .setLoadControl(control)
             .setTrackSelector(selector)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000)
@@ -196,6 +248,11 @@ class ReproductorActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // Al adelantar o retroceder se mide de nuevo desde ese punto.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) nuevoTramo(newPosition.positionMs)
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) { reconexiones = 0; tvEstado.visibility = View.GONE }
             }
@@ -210,7 +267,7 @@ class ReproductorActivity : AppCompatActivity() {
         })
         pantallaCompleta()
         reproducir(0)
-        handler.postDelayed(vigilante, 2_000)
+        handler.postDelayed(vigilante, 1_000)
     }
 
     /** Vuelve a conectar el mismo video en el punto donde iba. */
@@ -219,6 +276,7 @@ class ReproductorActivity : AppCompatActivity() {
         reconexiones++
         cargandoDesde = 0L
         val pos = player.currentPosition
+        nuevoTramo(pos)
         tvEstado.text = getString(R.string.vod_reconectando)
         tvEstado.visibility = View.VISIBLE
         handler.postDelayed({
@@ -233,6 +291,7 @@ class ReproductorActivity : AppCompatActivity() {
         actual = i
         reconexiones = 0
         cargandoDesde = 0L
+        nuevoTramo(0)
         findViewById<TextView>(R.id.vodTitulo).text = titulo
         findViewById<TextView>(R.id.vodSubtitulo).text = nombres.getOrNull(i).orEmpty().takeIf { it != titulo }.orEmpty()
         btnSiguiente.visibility = if (i + 1 < urls.size) View.VISIBLE else View.GONE
