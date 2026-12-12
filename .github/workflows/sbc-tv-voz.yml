@@ -85,8 +85,9 @@ jobs:
           name: sbc-tv-voz-apk
           path: sbc-tv-android/out/*.apk
 
-      # Siempre como versión de prueba (pre-release) mientras se valida con personas no videntes.
-      - name: Publicar en Releases (prueba)
+      # Ramas de trabajo: versión de prueba (pre-release). main: versión para los clientes.
+      - name: Publicar en Releases
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ steps.apk.outputs.name }}
@@ -94,9 +95,52 @@ jobs:
         run: |
           set -euo pipefail
           tag="sbc-tv-voz-v$NAME-r${{ steps.apk.outputs.code }}-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "SBC TV Voz $NAME (prueba)" \
-            --notes "SBC TV Voz: versión para personas no videntes o con baja visión. Se instala aparte de SBC TV."
+          pre=""; titulo="SBC TV Voz $NAME"
+          [ "$GITHUB_REF_NAME" = "main" ] || { pre="--prerelease"; titulo="$titulo (prueba)"; }
+          notas="SBC TV Voz: versión para personas no videntes o con baja visión. Se instala aparte de SBC TV."
+          [ -f NOVEDADES-VOZ.txt ] && notas=$(cat NOVEDADES-VOZ.txt)
+          gh release create "$tag" "out/$FILE" --target "$GITHUB_SHA" $pre --latest=false --title "$titulo" --notes "$notas"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # Igual que SBC TV: cada compilación de main se anuncia en updates/sbc-tv-voz.json; las apps instaladas
+      # lo ven al abrir (y cada 3 horas), muestran el aviso y se actualizan encima. Novedades: NOVEDADES-VOZ.txt.
+      - name: Anunciar actualización a los clientes (solo main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+          CODE: ${{ steps.apk.outputs.code }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          set -euo pipefail
+          sha=$(sha256sum "out/$FILE" | cut -d' ' -f1)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/${{ steps.release.outputs.tag }}/$FILE"
+          for i in 1 2 3 4 5; do
+            remoto=$(curl -sfL "$url" | sha256sum | cut -d' ' -f1 || true)
+            [ "$remoto" = "$sha" ] && break
+            sleep 10
+          done
+          [ "$remoto" = "$sha" ] || { echo "El APK publicado no coincide"; exit 1; }
+          notas=""
+          [ -f NOVEDADES-VOZ.txt ] && notas=$(cat NOVEDADES-VOZ.txt)
+          cd "$GITHUB_WORKSPACE"
+          git pull --ff-only origin main
+          python3 - "$CODE" "$NAME" "$url" "$sha" "$notas" "$GITHUB_REPOSITORY" <<'PY'
+          import json, os, sys
+          code, name, url, sha, notas, repo = sys.argv[1:]
+          cartel = ""
+          for f in ("sbc-tv-voz-cartel.jpg", "sbc-tv-voz-cartel.png", "sbc-tv-voz-cartel.webp"):
+              if os.path.exists("updates/" + f):
+                  cartel = f"https://raw.githubusercontent.com/{repo}/main/updates/{f}?v={code}"
+                  break
+          data = {"enabled": True, "versionCode": int(code), "versionName": name, "url": url,
+                  "sha256": sha, "notes": notas.strip(), "cartel": cartel}
+          open("updates/sbc-tv-voz.json", "w").write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+          PY
+          cat updates/sbc-tv-voz.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add updates/sbc-tv-voz.json
+          git diff --cached --quiet || { git commit -m "Anunciar SBC TV Voz $NAME ($CODE)"; git push origin HEAD:main; }
 
       # Enlace fijo (para Downloader, web o WhatsApp): siempre la última SBC TV Voz compilada.
       # https://github.com/<repo>/releases/download/sbc-tv-voz-descarga/sbc-tv-voz.apk

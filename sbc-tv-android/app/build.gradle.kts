@@ -53,12 +53,13 @@ android {
         buildConfigField(
             "String",
             "ARCHIVOS_URL",
-            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-archivos/\""
+            // SBC TV Voz tiene su propio panel (panel-sbc-tv-voz/): sus listas, archivos y ajustes van aparte.
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/${if (versionVoz) "sbc-tv-voz-archivos" else "sbc-tv-archivos"}/\""
         )
         buildConfigField(
             "String",
             "PANEL_URL",
-            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-listas.json\""
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/${if (versionVoz) "sbc-tv-voz-listas.json" else "sbc-tv-listas.json"}\""
         )
         // Aviso de actualizaciones (lo escribe el workflow en cada compilación de main).
         buildConfigField(
@@ -70,7 +71,7 @@ android {
         buildConfigField(
             "String",
             "CONFIG_URL",
-            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-config.json\""
+            "\"https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/${if (versionVoz) "sbc-tv-voz-config.json" else "sbc-tv-config.json"}\""
         )
         // Todos los procesadores: ARM (casi todos los equipos) y x86 (algunos TV Box, Chromebooks y emuladores).
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
