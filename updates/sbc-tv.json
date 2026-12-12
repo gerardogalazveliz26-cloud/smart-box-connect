@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1102,
+  "versionCode": 1115,
   "versionName": "3.0.0",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v3.0.0-r1102-1/sbc-tv-3.0.0.apk",
-  "sha256": "27dac040643b048a5e740f47a088014fd875ced65dc913f7831f14a6288a9c51",
-  "notes": "• Corregido: las películas y series ya no se pegan. La app mide la velocidad del servidor y carga lo justo para verlas de corrido; si la conexión se corta, se reconecta sola en el mismo minuto.\n• Más rápido al abrir: la lista de canales aparece al instante y se actualiza sola en segundo plano.\n• Nuevo diseño premium: tonos grafito y titanio con detalles azul zafiro, botones redondos y parejos, accesos a Películas, Series y Deportes más elegantes, lista de canales más limpia y marco del video renovado.\n• Pantalla de inicio a pantalla completa en celulares verticales.\n• Descarga películas y temporadas completas a la carpeta Download/SBC TV para verlas sin internet.\n• Adelantar y retroceder es más rápido.",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1102"
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v3.0.0-r1115-1/sbc-tv-3.0.0.apk",
+  "sha256": "ddecf171c2175eb45ff04dfe89769312cad673515a1e8665dd8b4106778e8193",
+  "notes": "• Mejor compatibilidad con TalkBack: la app avisa en voz alta el canal, si está cargando o sin señal, y los favoritos.\n• Corregido: las películas y series ya no se pegan. La app mide la velocidad del servidor y carga lo justo para verlas de corrido; si la conexión se corta, se reconecta sola en el mismo minuto.\n• Más rápido al abrir: la lista de canales aparece al instante y se actualiza sola en segundo plano.\n• Nuevo diseño premium: tonos grafito y titanio con detalles azul zafiro, botones redondos y parejos, accesos a Películas, Series y Deportes más elegantes, lista de canales más limpia y marco del video renovado.\n• Pantalla de inicio a pantalla completa en celulares verticales.\n• Descarga películas y temporadas completas a la carpeta Download/SBC TV para verlas sin internet.\n• Adelantar y retroceder es más rápido.",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1115"
 }
