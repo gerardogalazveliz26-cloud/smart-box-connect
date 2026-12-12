@@ -210,8 +210,14 @@
     <string name="eventos_deportivos">Eventos deportivos</string>
 
     <!-- Modo Voz: personas ciegas o con baja visión -->
-    <string name="voz_menu_activar">Modo voz para personas ciegas: apagado</string>
-    <string name="voz_menu_desactivar">Modo voz para personas ciegas: encendido</string>
+    <string name="voz_menu">Modo voz para personas ciegas: %1$s</string>
+    <string name="voz_titulo">Modo voz para personas ciegas</string>
+    <string name="voz_apagado">apagado</string>
+    <string name="voz_modo_tv">TV Box (control remoto)</string>
+    <string name="voz_modo_celular">Celular (pantalla táctil)</string>
+    <string name="voz_opcion_apagado">Apagado</string>
+    <string name="voz_sin_texto">Sin texto</string>
+    <string name="voz_ayuda_celular">Cómo se usa en el celular: toca la pantalla para escuchar lo que hay debajo del dedo, o arrastra el dedo despacio para explorar. Toca dos veces rápido para abrir lo elegido, y toca dos veces dejando el dedo apoyado para guardar un canal en favoritos. Desliza a la derecha o a la izquierda para pasar al siguiente o al anterior. Viendo un canal, desliza hacia arriba o hacia abajo para cambiar de canal y toca una vez para saber qué estás viendo. En la lista, deslizar arriba o abajo recorre los canales. El botón Atrás del celular vuelve. Para apagar el modo voz: botón Listas, Modo voz, Apagado.</string>
     <string name="voz_menu_ayuda">Escuchar la ayuda del modo voz</string>
     <string name="voz_activado">Modo voz activado.</string>
     <string name="voz_desactivado">Modo voz apagado</string>

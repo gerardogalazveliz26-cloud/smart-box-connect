@@ -40,7 +40,10 @@ En el celular: toca un canal para verlo, y toca el video para ponerlo en pantall
 
 ## Modo voz (personas ciegas o con baja visión)
 
-Se enciende en **Listas → Modo voz para personas ciegas** (lo deja listo un familiar) y se enciende solo la primera vez si el equipo ya usa TalkBack.
+Se enciende **solo desde la app**: **Listas → Modo voz para personas ciegas**, y se elige uno de dos modos (o *Apagado*). No cambia nada del sistema: al salir de SBC TV el equipo queda igual.
+
+- **TV Box (control remoto):** lee lo que tiene el foco al moverse con ▲▼◀▶.
+- **Celular (pantalla táctil):** lector táctil propio, como TalkBack pero solo dentro de SBC TV. Tocar lee lo que hay debajo del dedo (con un recuadro azul) y arrastrar despacio explora; doble toque abre lo marcado; doble toque manteniendo el dedo = favorito; deslizar ◀▶ pasa al anterior/siguiente; deslizar ▲▼ cambia de canal en pantalla completa o recorre la lista. Para apagarlo: tocar Listas, doble toque, y elegir *Apagado* igual.
 
 - La app habla en español: el canal que empieza («Canal 7, TVN»), lo que tiene el foco, «Cargando», «Sin señal, reintentando», favoritos, número marcado, pista de audio y los diálogos (opciones y botones). Mientras habla, el volumen del canal baja.
 - Al abrir, va directo al último canal en **pantalla completa**: ▲▼ cambian de canal, **OK** dice qué se está viendo, la categoría, el país y la hora.

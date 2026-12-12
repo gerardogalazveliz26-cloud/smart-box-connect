@@ -90,6 +90,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     /** Modo Voz (personas ciegas o con baja visión) y avisos para TalkBack. */
     private lateinit var voz: Voz
+    /** Modo Voz elegido: VOZ_TV, VOZ_CELULAR o null (apagado). */
+    private var vozModo: String? = null
+    /** Lector táctil propio (Modo Voz celular): como TalkBack, pero solo dentro de SBC TV. */
+    private lateinit var explorador: ExploradorTactil
     /** Modo Voz: Atrás dos veces para salir (se avisa la primera vez). */
     private var ultimoAtras = 0L
     /** Ya se dijo «sin señal» para este canal (no se repite en cada reintento). */
@@ -266,13 +270,15 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
         voz = Voz(this)
-        // Si el equipo ya usa TalkBack, el Modo Voz se enciende solo la primera vez.
-        if (prefs.modoVoz == null && voz.lectorActivo()) prefs.modoVoz = true
+        // El Modo Voz solo se enciende desde la app (Listas → Modo voz); nunca solo.
+        vozModo = prefs.vozModo
         voz.vista = window.decorView
         voz.alHablar = { hablando -> if (::player.isInitialized) player.volume = if (hablando) 0.25f else 1f }
         voz.alFaltarVoz = { mostrarFaltaVoz() }
-        voz.activo = prefs.modoVoz == true
+        voz.activo = vozModo != null
         voz.vigilar(window.decorView)
+        // Con TalkBack del sistema encendido, el lector táctil propio se aparta (TalkBack ya maneja los toques).
+        explorador = ExploradorTactil(window.decorView, voz) { vozModo == VOZ_CELULAR && !voz.lectorActivo() }
         voz.anunciar(if (voz.activo) getString(R.string.voz_inicio) else null)
         videoSoftware = prefs.videoSoftware
         senal.putAll(prefs.senal)
@@ -402,6 +408,12 @@ class MainActivity : AppCompatActivity() {
         pantalla.setOnClickListener { if (sonando != null) pantallaCompleta(!completa) }
         video.contentDescription = getString(R.string.voz_video)
         prepararGestos()
+        explorador.alDeslizarVertical = { paso -> deslizarConVoz(paso) }
+        explorador.describirEspecial = { v ->
+            // Viendo un canal en pantalla completa, tocar el video dice qué se está viendo.
+            val c = sonando
+            if (completa && c != null && (v === pantalla || v === video)) textoQueSeVe(c) else null
+        }
 
         crearPlayer()
 
@@ -1236,7 +1248,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Modo Voz / TalkBack: el diálogo se lee al abrirse y se lee cada opción o botón que recibe el foco. */
-    private fun AlertDialog.conVoz(): AlertDialog = also { voz.vigilar(it) }
+    private fun AlertDialog.conVoz(): AlertDialog = also { d ->
+        voz.vigilar(d)
+        d.window?.let { w -> ExploradorTactil.instalar(w, voz) { vozModo == VOZ_CELULAR && !voz.lectorActivo() } }
+    }
 
     private fun AlertDialog.marcarOpcion(indice: Int) {
         conVoz()
@@ -1732,7 +1747,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** «¿Qué estoy viendo?»: canal, categoría, país, si es favorito y la hora. */
-    private fun decirQueSeVe(c: Canal) {
+    private fun decirQueSeVe(c: Canal) = voz.anunciar(textoQueSeVe(c))
+
+    private fun textoQueSeVe(c: Canal): String {
         val pais = Paises.de(c)
         val hora = Calendar.getInstance()
         val partes = listOfNotNull(
@@ -1743,18 +1760,34 @@ class MainActivity : AppCompatActivity() {
             if (c.url in favUrls) getString(R.string.voz_es_favorito) else null,
             getString(R.string.voz_hora, hora.get(Calendar.HOUR_OF_DAY), hora.get(Calendar.MINUTE)),
         )
-        voz.anunciar(partes.joinToString(" "))
+        return partes.joinToString(" ")
     }
 
-    private fun cambiarModoVoz(si: Boolean) {
-        prefs.modoVoz = si
-        voz.activo = si
-        adCanales.grande = si
-        if (si) {
-            voz.anunciar(getString(R.string.voz_activado) + " " + getString(R.string.voz_ayuda))
+    private fun ayudaVoz() = getString(if (vozModo == VOZ_CELULAR) R.string.voz_ayuda_celular else R.string.voz_ayuda)
+
+    /** Modo voz: Apagado, TV Box (control remoto) o Celular (pantalla táctil). */
+    private fun elegirModoVoz() {
+        val modos = listOf(null, VOZ_TV, VOZ_CELULAR)
+        val nombres = arrayOf(getString(R.string.voz_opcion_apagado), getString(R.string.voz_modo_tv), getString(R.string.voz_modo_celular))
+        val actual = modos.indexOf(vozModo).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.voz_titulo)
+            .setItems(nombres.mapIndexed { i, n -> if (i == actual) "✓ $n" else "    $n" }.toTypedArray()) { _, i ->
+                cambiarModoVoz(modos[i])
+            }
+            .show().marcarOpcion(actual)
+    }
+
+    private fun cambiarModoVoz(modo: String?) {
+        vozModo = modo
+        prefs.vozModo = modo
+        voz.activo = modo != null
+        adCanales.grande = modo != null
+        if (modo == null) explorador.ocultarMarco()
+        if (modo != null) {
+            voz.anunciar(getString(R.string.voz_activado) + " " + ayudaVoz())
         } else {
             Toast.makeText(this, R.string.voz_desactivado, Toast.LENGTH_SHORT).show()
-            voz.anunciar(getString(R.string.voz_desactivado))
         }
     }
 
@@ -1924,10 +1957,12 @@ class MainActivity : AppCompatActivity() {
             elegirModo(primeraVez = false)
         }
         // Modo Voz: lo enciende un familiar (o se enciende solo si el equipo usa TalkBack).
-        opciones += getString(if (voz.activo) R.string.voz_menu_desactivar else R.string.voz_menu_activar) to {
-            cambiarModoVoz(!voz.activo)
-        }
-        if (voz.activo) opciones += getString(R.string.voz_menu_ayuda) to { voz.anunciar(getString(R.string.voz_ayuda)) }
+        opciones += getString(R.string.voz_menu, getString(when (vozModo) {
+            VOZ_TV -> R.string.voz_modo_tv
+            VOZ_CELULAR -> R.string.voz_modo_celular
+            else -> R.string.voz_apagado
+        })) to { elegirModoVoz() }
+        if (voz.activo) opciones += getString(R.string.voz_menu_ayuda) to { voz.anunciar(ayudaVoz()) }
         opciones += getString(R.string.act_buscar, BuildConfig.VERSION_NAME) to { revisarActualizacion(manual = true) }
         if (actual != null) opciones += getString(R.string.actualizar_lista) to { cargarLista() }
         // La lista principal no se puede borrar.
@@ -1996,6 +2031,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     /* ---------------- Control remoto ---------------- */
+
+    /** Modo Voz celular: los toques pasan primero por el lector táctil propio. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (::explorador.isInitialized && explorador.tocar(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * Modo Voz celular, deslizar arriba (+1) o abajo (−1): en pantalla completa cambia de canal; en la lista
+     * pasa al canal siguiente o anterior (con desplazamiento). false = el lector pasa al siguiente elemento.
+     */
+    private fun deslizarConVoz(paso: Int): Boolean {
+        if (pantallaCatalogo.visible || panelCategorias.visibility == View.VISIBLE ||
+            panelAyuda.visibility == View.VISIBLE || panelSocial.visibility == View.VISIBLE) return false
+        if (completa) {
+            if (sonando == null) return false
+            zapping(paso)
+            return true
+        }
+        if (visibles.isEmpty() || listaWrap.visibility != View.VISIBLE) return false
+        val actual = explorador.elegidoVista()?.takeIf { it.parent === lista }?.let { lista.getChildAdapterPosition(it) }
+            ?.takeIf { it >= 0 } ?: foco
+        // Deslizar hacia arriba = canal siguiente (más abajo en la lista), igual que en pantalla completa.
+        val destino = actual + paso
+        if (destino !in visibles.indices) { voz.tono(Voz.Tono.ERROR); return true }
+        foco = destino
+        lista.scrollToPosition(destino)
+        lista.post { lista.findViewHolderForAdapterPosition(destino)?.itemView?.let { explorador.elegir(it) } }
+        return true
+    }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)

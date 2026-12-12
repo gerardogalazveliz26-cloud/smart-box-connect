@@ -60,6 +60,7 @@ class ReproductorActivity : AppCompatActivity() {
     private val enVivo by lazy { intent.getBooleanExtra("enVivo", false) }
     private lateinit var player: ExoPlayer
     private lateinit var voz: Voz
+    private lateinit var explorador: ExploradorTactil
     private lateinit var vista: PlayerView
     private lateinit var progreso: Progreso
     private lateinit var tvEstado: TextView
@@ -200,10 +201,16 @@ class ReproductorActivity : AppCompatActivity() {
         voz = Voz(this).apply {
             this.vista = window.decorView
             alHablar = { hablando -> if (::player.isInitialized) player.volume = if (hablando) 0.25f else 1f }
-            activo = Prefs(this@ReproductorActivity).modoVoz == true
+            activo = Prefs(this@ReproductorActivity).vozModo != null
             vigilar(window.decorView)
         }
+        val vozCelular = Prefs(this).vozModo == VOZ_CELULAR
+        explorador = ExploradorTactil(window.decorView, voz) { vozCelular && !voz.lectorActivo() }
         vista = findViewById(R.id.vodVideo)
+        // Tocar el video: muestra los controles y dice qué se ve y en qué minuto va.
+        explorador.describirEspecial = { v ->
+            if (v === vista && !vista.isControllerFullyVisible) { vista.showController(); textoEstado() } else null
+        }
         tvEstado = findViewById(R.id.vodEstado)
         btnSiguiente = findViewById(R.id.vodSiguiente)
         val arriba = findViewById<View>(R.id.vodArriba)
@@ -408,6 +415,21 @@ class ReproductorActivity : AppCompatActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Modo Voz celular: los toques pasan primero por el lector táctil propio. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (::explorador.isInitialized && explorador.tocar(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** «Título. Reproduciendo. Minuto 12 de 95». */
+    private fun textoEstado(): String {
+        val partes = mutableListOf(listOf(titulo, nombres.getOrNull(actual).orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(". "))
+        partes += getString(if (player.playWhenReady) R.string.voz_reproduciendo else R.string.voz_pausa)
+        val dur = player.duration
+        if (!enVivo && dur > 0) partes += getString(R.string.voz_posicion, (player.currentPosition / 60_000).toInt(), (dur / 60_000).toInt())
+        return partes.filter { it.isNotBlank() }.joinToString(". ")
     }
 
     /** Modo Voz: al adelantar o retroceder se dice «Minuto 12 de 95». */

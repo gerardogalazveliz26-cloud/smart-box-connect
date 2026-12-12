@@ -158,6 +158,13 @@ class Voz(ctx: Context) : TextToSpeech.OnInitListener {
         hablar(t, interrumpir = !reciente)
     }
 
+    /** Lee lo que se tocó con el lector táctil (siempre interrumpe lo anterior). */
+    fun leer(texto: String?) {
+        if (!vozPropia()) return
+        val t = texto?.trim().orEmpty()
+        if (t.isNotEmpty()) hablar(t, interrumpir = true)
+    }
+
     /** Muestra un aviso breve y además lo dice (si TalkBack está encendido, él mismo lee el aviso). */
     fun avisar(ctx: Context, texto: String, largo: Boolean = false) {
         Toast.makeText(ctx, texto, if (largo) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
