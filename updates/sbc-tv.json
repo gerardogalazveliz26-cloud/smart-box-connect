@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "versionCode": 1083,
-  "versionName": "2.9.9",
-  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v2.9.9/sbc-tv-2.9.9.apk",
-  "sha256": "62e4e6b28472d404537dbfccd0c0dfa19009b4672371b229f9db718234417cb6",
-  "notes": "• Vuelven las listas del panel: la app las lee otra vez en celular y TV Box.\n• El aviso de actualización aparece apenas se abre la app.\n• Películas, Series y Eventos deportivos con acceso directo, búsqueda con el teclado de la TV y envío al televisor con Web Video Caster.",
-  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1083"
+  "versionCode": 1098,
+  "versionName": "3.0.0",
+  "url": "https://github.com/gerardogalazveliz26-cloud/smart-box-connect/releases/download/sbc-tv-android-v3.0.0/sbc-tv-3.0.0.apk",
+  "sha256": "cbda1b7c2fa7d08ca81aa1a9bebcefc10a163548617878b043d3bbd2686e34cb",
+  "notes": "• Corregido: las películas y series ya no se pegan. La app mide la velocidad del servidor y carga lo justo para verlas de corrido; si la conexión se corta, se reconecta sola en el mismo minuto.\n• Más rápido al abrir: la lista de canales aparece al instante y se actualiza sola en segundo plano.\n• Nuevo diseño premium: tonos grafito y titanio con detalles azul zafiro, botones redondos y parejos, accesos a Películas, Series y Deportes más elegantes, lista de canales más limpia y marco del video renovado.\n• Pantalla de inicio a pantalla completa en celulares verticales.\n• Descarga películas y temporadas completas a la carpeta Download/SBC TV para verlas sin internet.\n• Adelantar y retroceder es más rápido.",
+  "cartel": "https://raw.githubusercontent.com/gerardogalazveliz26-cloud/smart-box-connect/main/updates/sbc-tv-cartel.jpg?v=1098"
 }
