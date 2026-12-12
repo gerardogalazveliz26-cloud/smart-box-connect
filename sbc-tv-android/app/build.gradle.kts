@@ -31,7 +31,7 @@ android {
         // Cada compilación de GitHub Actions sube el número (1001 + n.º de ejecución): así cada cambio
         // publicado en main llega como actualización a los equipos (updates/sbc-tv.json).
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1001 + it } ?: 33
-        versionName = "3.0.0"
+        versionName = "3.0.1"
         // Lista principal: canales excluidos ("A|B|C") y si se muestran categorías (respaldo si no se lee la config remota).
         buildConfigField("String", "EXCLUIR", "\"${(project.findProperty("sbctv.excluir") as String?).orEmpty().replace("\"", "")}\"")
         // Canales que se suman de las cuentas Xtream por nombre («TVN|chile;Otro|pais»).

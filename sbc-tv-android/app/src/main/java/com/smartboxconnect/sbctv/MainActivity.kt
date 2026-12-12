@@ -79,7 +79,10 @@ class MainActivity : AppCompatActivity() {
         private const val CLAVE_ADULTOS = "1234"
         private const val UA = "SBCTV/1.0 (Linux; Android) ExoPlayer"
         private const val REINTENTO_MS = 5_000L
-        private const val CARGA_MAX_MS = 20_000L
+        // Si un canal queda 12 s cargando sin avanzar, se reconecta solo (antes 20 s).
+        private const val CARGA_MAX_MS = 12_000L
+        /** Canales en vivo (HLS): se ven este tiempo detrás del vivo real; ese colchón tapa los tirones del servidor. */
+        private const val ATRASO_VIVO_MS = 15_000L
         private const val VIGILAR_VIDEO_MS = 6_000L
         private const val REVISAR_PANEL_MS = 15 * 60_000L
         private const val REVISAR_ACTUALIZACION_MS = 3 * 60 * 60_000L
@@ -378,6 +381,7 @@ class MainActivity : AppCompatActivity() {
         prepararGestos()
 
         crearPlayer()
+        if (BuildConfig.PRUEBA) handler.post(medidorVivo)
 
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -551,6 +555,32 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- Reproductor ---------------- */
 
+    /** Solo versiones de prueba: colchón del canal, atraso respecto del vivo y cortes. */
+    private var medidorTexto: TextView? = null
+    private var cortesVivo = 0
+    private var cargandoAntes = false
+    private val medidorVivo = object : Runnable {
+        override fun run() {
+            runCatching {
+                val tv = medidorTexto ?: TextView(this@MainActivity).apply {
+                    setTextColor(0xFFFFFFFF.toInt()); textSize = 12f
+                    setBackgroundColor(0xAA000000.toInt()); setPadding(12, 6, 12, 6)
+                    (video.parent as ViewGroup).addView(this, android.widget.FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                        android.view.Gravity.BOTTOM or android.view.Gravity.START))
+                    medidorTexto = this
+                }
+                val cargando = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
+                if (cargando && !cargandoAntes && primerCuadro) cortesVivo++
+                cargandoAntes = cargando
+                val colchon = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
+                val atraso = if (player.isCurrentMediaItemLive) "${player.currentLiveOffset.coerceAtLeast(0) / 1000}s" else "—"
+                tv.text = "Colchón ${colchon}s · Atraso $atraso · Cortes $cortesVivo"
+            }
+            handler.postDelayed(this, 1_000)
+        }
+    }
+
     private fun crearPlayer() {
         http = OkHttpDataSource.Factory(cliente).setUserAgent(UA)
         val extractores = DefaultExtractorsFactory().setTsExtractorFlags(
@@ -565,21 +595,28 @@ class MainActivity : AppCompatActivity() {
         }
         val renderers = RenderersConAudio(this).setMediaCodecSelector(selectorCodecs)
         // Gama baja: búfer limitado por tamaño y video hasta 720p, para que no se trabe ni se cierre por memoria.
+        // Tras un corte se espera a juntar 6 s antes de seguir (antes 3-4 s): menos cortes seguidos.
         val carga = if (gamaBaja) DefaultLoadControl.Builder()
-            .setBufferDurationsMs(12_000, 25_000, 1_500, 3_000)
+            .setBufferDurationsMs(15_000, 30_000, 2_000, 6_000)
             .setTargetBufferBytes(24 * 1024 * 1024)
             .setPrioritizeTimeOverSizeThresholds(false)
             .build()
         else DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 50_000, 2_000, 4_000)
+            .setBufferDurationsMs(20_000, 50_000, 2_500, 6_000)
             .build()
         val selector = DefaultTrackSelector(this).apply {
             // Gama baja: se prefiere hasta 720p, pero si el canal solo trae una calidad mayor se reproduce igual.
             if (gamaBaja) setParameters(buildUponParameters().setMaxVideoSize(1280, 720))
         }
         player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractores))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http), extractores)
+                    // Fallas breves (un trozo que no llega a tiempo): se reintenta varias veces antes de dar error.
+                    .setLoadErrorHandlingPolicy(androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(6))
+            )
             .setLoadControl(carga)
+            // Mantiene el Wi-Fi despierto mientras se ve (muchos TV Box lo «duermen» y el canal se pega).
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .setTrackSelector(selector)
             .setHandleAudioBecomingNoisy(true)
             .build()
@@ -712,6 +749,7 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(vigilarCarga)
         handler.removeCallbacks(vigilarVideo)
         primerCuadro = false
+        if (!esReintento) cortesVivo = 0
         decodificadorVideo = ""
         usarVideoSoftware = c.url in videoSoftware
         val anterior = sonando
@@ -735,6 +773,14 @@ class MainActivity : AppCompatActivity() {
         val urlReal = urlAlternativa[c.url] ?: c.url
         val item = MediaItem.Builder().setUri(urlReal).apply {
             if (urlReal.contains("m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
+            // En vivo: unos segundos detrás del vivo real (colchón contra cortes), sin acelerar ni frenar el video.
+            setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(ATRASO_VIVO_MS)
+                    .setMinOffsetMs(ATRASO_VIVO_MS / 2)
+                    .setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f)
+                    .build()
+            )
         }.build()
         if (anterior !== c || esReintento) {
             player.stop()
