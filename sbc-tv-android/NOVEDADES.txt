@@ -1,5 +1,5 @@
-• Descarga películas y temporadas completas a la carpeta Download/SBC TV para verlas sin internet.
-• Películas y series de corrido: se descargan por varias conexiones a la vez y la app carga lo justo para no cortarse.
-• Muestra «Cargando para verla de corrido… %» y avisa si el servidor de un video está lento.
-• Si la conexión se corta o el servidor se queda pegado, se reconecta solo en el mismo minuto.
-• La lista de canales aparece al instante al abrir la app y se actualiza sola en segundo plano.
+• Nuevo diseño metalizado: grafito y titanio con detalles en azul zafiro, más sobrio y elegante.
+• Descarga películas y temporadas completas a la carpeta Download/SBC TV.
+• Películas y series de corrido: varias conexiones a la vez y carga justa para no cortarse.
+• Si la conexión se corta, se reconecta solo en el mismo minuto.
+• La lista de canales aparece al instante al abrir la app.

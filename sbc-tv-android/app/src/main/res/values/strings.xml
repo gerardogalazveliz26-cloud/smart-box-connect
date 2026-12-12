@@ -157,8 +157,8 @@
     <string name="cat_ver_ahora">▶ Ver ahora</string>
     <string name="cat_continuar">▶ Continuar %1$s</string>
     <string name="deportes_corto">Deportes</string>
-    <string name="desc_boton">⬇ Descargar</string>
-    <string name="desc_boton_temporada">⬇ Descargar temporada %1$d</string>
+    <string name="desc_boton">Descargar</string>
+    <string name="desc_boton_temporada">Descargar temporada %1$d</string>
     <string name="desc_una">Descargando «%1$s» en Download/%2$s. Mira el avance en las notificaciones.</string>
     <string name="desc_varias">Descargando %1$d capítulos en Download/%2$s. Mira el avance en las notificaciones.</string>
     <string name="desc_error">No se pudo iniciar la descarga.</string>
