@@ -1,0 +1,29 @@
+name: Restaurar descarga de SBC TV (una sola vez)
+
+# Vuelve a poner la APK de SBC TV 3.0.0 (1102) en el enlace fijo de descarga (sbc-tv-descarga),
+# porque la 1115 se publicó sin querer. Solo corre cuando cambia este archivo.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/restaurar-descarga-sbc-tv.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restaurar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reponer la APK 1102
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          gh release download sbc-tv-android-v3.0.0-r1102-1 -R "$GITHUB_REPOSITORY" -p 'sbc-tv-3.0.0.apk' -D out
+          echo "27dac040643b048a5e740f47a088014fd875ced65dc913f7831f14a6288a9c51  out/sbc-tv-3.0.0.apk" | sha256sum -c
+          cp out/sbc-tv-3.0.0.apk out/sbc-tv.apk
+          gh release upload sbc-tv-descarga out/sbc-tv.apk --clobber -R "$GITHUB_REPOSITORY"
+          gh release edit sbc-tv-descarga -R "$GITHUB_REPOSITORY" --notes "SBC TV 3.0.0. Enlace fijo: https://github.com/$GITHUB_REPOSITORY/releases/download/sbc-tv-descarga/sbc-tv.apk"
