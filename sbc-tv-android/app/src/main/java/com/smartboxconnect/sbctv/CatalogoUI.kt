@@ -367,6 +367,7 @@ class PantallaCatalogo(
             if (!gamaBaja) fondo.load(t.poster) { size(480, 270) } else fondo.setImageDrawable(null)
         } else { poster.setImageDrawable(null); fondo.setImageDrawable(null) }
         pintarMiLista(t)
+        acomodarBotones(vertical)
         val ver = act.findViewById<TextView>(R.id.detVer)
         val temporadas = act.findViewById<View>(R.id.detTemporadasScroll)
         val contCaps = act.findViewById<LinearLayout>(R.id.detCapitulos)
@@ -391,6 +392,29 @@ class PantallaCatalogo(
         }
         // Serie: capítulos de la lista o, si es de una cuenta Xtream, se piden ahora.
         if (recargar && t.url.startsWith("xtserie:")) cargarCapitulos(t) else pintarCapitulos(t)
+    }
+
+    /**
+     * Celular vertical: «Ver ahora», «Mi lista» y «Descargar» uno debajo del otro y a lo ancho
+     * (en fila no caben y se aplastan). TV/horizontal: en fila, como siempre.
+     */
+    private fun acomodarBotones(vertical: Boolean) {
+        val ver = act.findViewById<TextView>(R.id.detVer)
+        val fila = ver.parent as? LinearLayout ?: return
+        fila.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        fila.layoutParams = fila.layoutParams.apply { width = if (vertical) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT }
+        for (i in 0 until fila.childCount) {
+            val b = fila.getChildAt(i) as? TextView ?: continue
+            val lp = b.layoutParams as LinearLayout.LayoutParams
+            lp.width = if (vertical) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
+            lp.topMargin = if (vertical && i > 0) (10 * dp).toInt() else 0
+            lp.marginStart = if (!vertical && i > 0 && b.id == R.id.detDescargar) (12 * dp).toInt() else 0
+            lp.marginEnd = if (!vertical && b.id == R.id.detVer) (12 * dp).toInt() else 0
+            b.layoutParams = lp
+            b.gravity = android.view.Gravity.CENTER
+            b.maxLines = 1
+            b.ellipsize = android.text.TextUtils.TruncateAt.END
+        }
     }
 
     private fun pintarMiLista(t: Titulo) {
